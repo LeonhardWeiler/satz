@@ -245,7 +245,7 @@ export function Layers({ editor }: { editor: Editor }) {
                 {!collapsed.has(p.id) && <ul role="group">{rows(p.children, 2)}</ul>}
               </li>
             ))
-          : rows(page.children, 1)}
+          : pages[0] && rows(pages[0].children, 1)}
       </ul>
     </nav>
   )

@@ -278,6 +278,8 @@ test('the headers add pages and masters, and the left panel shows the layers of 
   await option(page, 1).click({ modifiers: ['Control'] })
   await expect(layers.getByRole('treeitem')).toHaveCount(0)
   await expect(page.getByText('No layers yet')).toHaveCount(0)
+  await option(page, 2).click({ modifiers: ['Control'] })
+  await expect(layers.getByRole('button', { name: 'Sun' })).toBeVisible()
   await expect(pages.locator('.ov-add')).toHaveCount(0)
   await pages.getByRole('button', { name: 'New master' }).click()
   await expect(pages).toHaveCount(0)
