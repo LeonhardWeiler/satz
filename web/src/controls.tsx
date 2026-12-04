@@ -488,7 +488,9 @@ export function Keys({ keys }: { keys: string }) {
   return <span className="keys">{parts.map(([cap, t]) => (cap ? <kbd key={t}>{t}</kbd> : <em key={t}>{t}</em>))}</span>
 }
 
-export function useRowKeys<T>(list: T[]): [number[], (i: number) => T[]] {
+const move = <T,>(list: T[], from: number, to: number) => list.toSpliced(from, 1).toSpliced(to, 0, ...list.slice(from, from + 1))
+
+export function useRowKeys<T>(list: T[]): [number[], (i: number) => T[], (from: number, to: number) => T[]] {
   const [kept, setKept] = useState<number[]>([])
   const top = Math.max(-1, ...kept)
   const keys = list.map((_, j) => kept[j] ?? top + 1 + j - kept.length)
@@ -497,6 +499,10 @@ export function useRowKeys<T>(list: T[]): [number[], (i: number) => T[]] {
     (i) => {
       setKept(keys.toSpliced(i, 1))
       return list.toSpliced(i, 1)
+    },
+    (from, to) => {
+      setKept(move(keys, from, to))
+      return move(list, from, to)
     },
   ]
 }

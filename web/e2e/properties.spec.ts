@@ -60,20 +60,32 @@ test('the text style specimen opens a menu of the styles set at their size, mark
   await expect(specimen).toContainText('No style')
 })
 
-test('a fill is dragged below another to reorder them', async ({ page }) => {
+test('a fill is dragged below another to reorder them and keeps its selected stop', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
   await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle', exact: true }).last().click()
   const fills = panel.getByRole('region', { name: 'Fill' })
   await fills.getByRole('button', { name: 'Add fill' }).click()
-  await fills.getByRole('button', { name: 'Fill color' }).first().click()
-  await page.getByRole('dialog', { name: 'Fill color' }).getByRole('radio', { name: 'Linear' }).click()
-  await page.keyboard.press('Escape')
-  const angles = (n: number) => fills.getByRole('listitem').nth(n).getByRole('textbox', { name: 'Fill angle in °' })
+  const row = (n: number) => fills.getByRole('listitem').nth(n)
+  const picker = page.getByRole('dialog', { name: 'Fill color' })
+  const pick = async (n: number, type: string, stop: string) => {
+    await row(n).getByRole('button', { name: 'Fill color' }).click()
+    await picker.getByRole('radio', { name: type }).click()
+    await picker.getByRole('button', { name: stop }).click()
+    await page.keyboard.press('Escape')
+  }
+  await pick(1, 'Radial', 'Stop 1')
+  await pick(0, 'Linear', 'Stop 2')
+  const angles = (n: number) => row(n).getByRole('textbox', { name: 'Fill angle in °' })
   await expect(angles(0)).toHaveCount(1)
-  await fills.getByRole('listitem').first().getByText('Linear', { exact: true }).dragTo(fills.getByRole('listitem').last())
+  await row(0).getByText('Linear', { exact: true }).dragTo(row(1))
   await expect(angles(0)).toHaveCount(0)
   await expect(angles(1)).toHaveCount(1)
+  for (const [n, stop] of [[0, 'Stop 1'], [1, 'Stop 2']] as const) {
+    await row(n).getByRole('button', { name: 'Fill color' }).click()
+    await expect(picker.getByRole('button', { name: stop })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+  }
 })
 
 test('properties the selected layers share are edited together', async ({ page }) => {
