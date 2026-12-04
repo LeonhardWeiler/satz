@@ -85,3 +85,23 @@ test('dragging a label stops at the bounds of its field', async ({ page }) => {
   await expect(count).toHaveValue('3')
   await expect(page.locator('.status')).toBeEmpty()
 })
+
+test('scrubbing a field in a popover dialog is one undo step', async ({ page }) => {
+  await open(page)
+  const panel = page.getByRole('complementary', { name: 'Properties' })
+  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle', exact: true }).last().click()
+  await panel.getByRole('button', { name: 'Add effect' }).press('Enter')
+  await panel.getByRole('region', { name: 'Effects' }).getByRole('button', { name: 'Effect settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Effect settings' })
+  const blur = settings.getByRole('textbox', { name: 'Blur in mm' })
+  const before = Number(await blur.inputValue())
+  const label = (await settings.getByTitle('Blur in mm').getByText('Blur', { exact: true }).boundingBox())!
+  await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2)
+  await page.mouse.down()
+  for (const dx of [4, 8, 12, 16, 20]) await page.mouse.move(label.x + label.width / 2 + dx, label.y + label.height / 2)
+  await page.mouse.up()
+  await expect.poll(async () => Number(await blur.inputValue())).toBeCloseTo(before + 10)
+  await expect(settings).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => Number(await blur.inputValue())).toBeCloseTo(before)
+})
