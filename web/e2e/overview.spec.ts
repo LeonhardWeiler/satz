@@ -89,7 +89,7 @@ test('delete removes the selected pages with a toast, and undo restores them', a
   await expect(page.getByText('A document keeps at least 1 page')).toBeVisible()
 })
 
-test('new master and master like page open a new master, and escape leaves it', async ({ page }) => {
+test('new master and master like page open a new master, escape leaves it, and the menu deletes the selected masters', async ({ page }) => {
   await open(page)
   const banner = page.getByText(/Editing master/)
   await addMaster(page)
@@ -102,6 +102,13 @@ test('new master and master like page open a new master, and escape leaves it', 
   await option(page, 1).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Create master from page' }).click()
   await expect(banner).toContainText('B-Master')
+
+  const masters = (await overview(page)).getByRole('listbox', { name: 'Masters' }).getByRole('option')
+  await masters.first().click({ modifiers: ['Shift'] })
+  for (const m of await masters.all()) await expect(m).toHaveAttribute('aria-selected', 'true')
+  await masters.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete master' }).click()
+  await expect(masters).toHaveCount(0)
 })
 
 test('page keys move between spreads and fit them, and shift+2 and ctrl+0 zoom', async ({ page }) => {

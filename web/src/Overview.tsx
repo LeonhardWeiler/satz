@@ -247,6 +247,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     const [id] = editor.apply({ type: 'addMaster', like, layers })
     if (id) openPage(id)
   }
+  const deleteMasters = (del: string[]) => editor.batch(() => del.forEach((id) => editor.apply({ type: 'deleteMaster', id })))
   const rename = (id: string, name: string | null) => {
     if (name) editor.apply({ type: 'setMaster', id, name })
     setRenaming(null)
@@ -268,7 +269,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (to) select(e.shiftKey ? [...mine.filter((id) => id !== to), to] : [to])
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (all === ids) editor.deletePages(mine.length ? mine : all.slice(i, i + 1))
-      else if (mine.length) editor.batch(() => mine.forEach((id) => editor.apply({ type: 'deleteMaster', id })))
+      else if (mine.length) deleteMasters(mine)
     } else if (e.key === 'Enter' && all[i]) openPage(all[i])
     else if (e.key === 'F2' && all === masterIds && all[i]) setRenaming(all[i])
     else return
@@ -477,7 +478,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
                 ? [
                     ['Rename master', () => setRenaming(menu.id), true],
                     ['Duplicate master', () => addMaster(menu.id, true), true],
-                    ['Delete master', () => editor.apply({ type: 'deleteMaster', id: menu.id }), true],
+                    ['Delete master', () => deleteMasters(selected), true],
                   ]
                 : [
                     ['Insert page', () => show(editor.apply({ type: 'addPage', after: menu.id })[0]), true],
