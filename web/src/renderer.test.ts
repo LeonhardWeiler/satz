@@ -107,3 +107,23 @@ test('text in a missing font is highlighted pink', () => {
   expect(pink()).toBeGreaterThan(before + 500)
   renderer.delete()
 })
+
+test('a sweep drops the display lists of pages not drawn since the last sweep', () => {
+  const engine = Engine.sample()
+  const page = firstPage(engine)
+  let decoded = 0
+  const displayList = engine.displayList.bind(engine)
+  engine.displayList = (id) => (decoded++, displayList(id))
+  const renderer = new Renderer(ck, engine, () => {})
+  const canvas = ck.MakeSurface(300, 400)!.getCanvas()
+  const draw = (lists: (typeof page)[]) => {
+    decoded = 0
+    renderer.draw(canvas, lists, [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
+    renderer.sweep()
+    return decoded
+  }
+  expect(draw([page])).toBe(1)
+  expect(draw([page])).toBe(0)
+  draw([])
+  expect(draw([page])).toBe(1)
+})
