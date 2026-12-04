@@ -68,7 +68,7 @@ export function Dialog({ label, at, className, onClose, children }: { label: str
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => void dispatchEvent(new CustomEvent('cover', { detail: ref.current!.getBoundingClientRect() })), [])
   return createPortal(
-    <div className="menu-backdrop" onPointerDown={onClose}>
+    <div className="menu-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <Popover
         ref={ref}
         anchor={docked(at)}
@@ -77,7 +77,6 @@ export function Dialog({ label, at, className, onClose, children }: { label: str
         role="dialog"
         aria-label={label}
         tabIndex={-1}
-        onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return
           e.stopPropagation()
