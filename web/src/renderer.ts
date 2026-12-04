@@ -138,6 +138,7 @@ export class Renderer {
   private recorded = false
   private scene?: { surface: Surface; key: unknown[] }
   private lists = new Map<string, { version: number; ops: Op[] }>()
+  private drawn = new Set<string>()
   private bleed?: { key: string; path: Path }
   private paint: Paint
   private chrome: Paint
@@ -190,10 +191,12 @@ export class Renderer {
       if (!overlay?.pasteboard) c.clipPath(bleed, ck.ClipOp.Intersect, true)
       for (const { id, x } of lists) {
         const version = this.engine.listVersion(id)
-        let list = this.lists.get(`${id} ${plate}`)
+        const key = `${id} ${plate}`
+        this.drawn.add(key)
+        let list = this.lists.get(key)
         if (list?.version !== version) {
           list = { version, ops: decode((plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)).slice()) }
-          this.lists.set(`${id} ${plate}`, list)
+          this.lists.set(key, list)
         }
         const { ops } = list
         for (const op of ops) {
@@ -326,8 +329,10 @@ export class Renderer {
       this.images.delete(id)
     }
     for (const id of this.sources.keys()) if (!this.shown.has(id)) this.sources.delete(id)
+    for (const key of this.lists.keys()) if (!this.drawn.has(key)) this.lists.delete(key)
     this.live.clear()
     this.shown.clear()
+    this.drawn.clear()
   }
 
   private source(id: number) {
