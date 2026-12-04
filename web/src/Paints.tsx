@@ -31,11 +31,6 @@ function retype(p: Fill, type: Fill['type']): Fill {
 }
 
 const update = <T,>(list: T[], i: number, f: (v: T) => T) => list.map((v, j) => (j === i ? f(v) : v))
-const move = <T,>(list: T[], from: number, to: number) => {
-  const out = list.filter((_, j) => j !== from)
-  out.splice(to, 0, ...list.slice(from, from + 1))
-  return out
-}
 
 export function gradient(p: Fill, scope: Scope) {
   const stops = p.stops.map((s) => `${css(s.color, scope)} ${s.at * 100}%`)
@@ -71,6 +66,7 @@ export function PaintList({
   children?: ReactNode
 }) {
   const [dragged, setDragged] = useState<number | null>(null)
+  const [keys, without, moved] = useRowKeys(paints ?? [])
   return (
     <Section title={title} actions={actions} onAdd={() => onChange([...(paints ?? []), added])}>
       {!paints && <p className="empty" title="Adding one replaces them on all layers">Mixed</p>}
@@ -83,7 +79,7 @@ export function PaintList({
               const set = (next: Fill) => onChange(update(paints, i, () => next))
               return (
                 <li
-                  key={i}
+                  key={keys[i]}
                   className="paint"
                   data-hidden={!p.visible || undefined}
                   data-dragged={dragged === i || undefined}
@@ -93,7 +89,7 @@ export function PaintList({
                     setDragged(i)
                   }}
                   onDragOver={(e) => dragged !== null && e.preventDefault()}
-                  onDrop={() => dragged !== null && dragged !== i && onChange(move(paints, dragged, i))}
+                  onDrop={() => dragged !== null && dragged !== i && onChange(moved(dragged, i))}
                   onDragEnd={() => setDragged(null)}
                 >
                   <PaintRow
@@ -106,7 +102,7 @@ export function PaintList({
                     images={images}
                     image={image}
                     set={set}
-                    onRemove={() => onChange(paints.filter((_, j) => j !== i))}
+                    onRemove={() => onChange(without(i))}
                   />
                 </li>
               )
