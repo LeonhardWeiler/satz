@@ -24,11 +24,10 @@ export function Tooltip() {
         return null
       })
     }
-    const over = (e: PointerEvent) => {
-      const t = e.target instanceof Element ? e.target.closest<HTMLElement>('[title], [data-tip]') : null
+    const start = (t: HTMLElement | null) => {
       if (t === el) return
       hide()
-      if (!t?.title || e.pointerType === 'touch') return
+      if (!t?.title) return
       const tip = t.title
       el = t
       t.dataset.tip = tip
@@ -41,17 +40,24 @@ export function Tooltip() {
       if (performance.now() - shown < DELAY) show()
       else timer = window.setTimeout(show, DELAY)
     }
+    const over = (e: PointerEvent) => start(e.pointerType === 'touch' || !(e.target instanceof Element) ? null : e.target.closest<HTMLElement>('[title], [data-tip]'))
+    const focus = (e: FocusEvent) => e.target instanceof HTMLElement && !document.documentElement.hasAttribute('data-pointer') && e.target.matches(':focus-visible') && start(e.target)
+    const blur = (e: FocusEvent) => e.target === el && hide()
     const cancel = () => {
       hide()
       shown = 0
     }
     document.addEventListener('pointerover', over)
+    document.addEventListener('focusin', focus)
+    document.addEventListener('focusout', blur)
     document.addEventListener('pointerdown', cancel, true)
     document.addEventListener('keydown', cancel, true)
     document.addEventListener('wheel', cancel, true)
     return () => {
       hide()
       document.removeEventListener('pointerover', over)
+      document.removeEventListener('focusin', focus)
+      document.removeEventListener('focusout', blur)
       document.removeEventListener('pointerdown', cancel, true)
       document.removeEventListener('keydown', cancel, true)
       document.removeEventListener('wheel', cancel, true)
