@@ -140,7 +140,7 @@ test('the palette inserts the date into the edited text', async ({ page }) => {
 
 test('a command that opens a dialog keeps it open, and its close button closes it', async ({ page }) => {
   await open(page)
-  for (const name of ['Version history', 'Settings']) {
+  for (const name of ['Settings', 'Version history']) {
     await page.keyboard.press('Control+k')
     await palette(page).getByRole('textbox', { name: 'Search' }).fill(name)
     await expect(palette(page).getByRole('option').first()).toContainText(name)

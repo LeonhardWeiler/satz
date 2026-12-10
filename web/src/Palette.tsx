@@ -111,7 +111,6 @@ export function Palette({ editor, onClose }: { editor: Editor; onClose: () => vo
   const shown = query ? ranked.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group)).slice(0, 40) : ranked.filter((x) => x.group === 'Commands').slice(0, 9)
   const run = (x?: Item) => {
     if (!x || x.off) return
-    ref.current!.close()
     onClose()
     x.run()
   }

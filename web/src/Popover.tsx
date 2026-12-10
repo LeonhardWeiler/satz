@@ -22,17 +22,18 @@ const layers: Layer[] = []
 const down = (e: PointerEvent) => {
   const t = e.target as Element
   for (const l of layers.toReversed()) {
-    if (l.el.contains(t) || l.owner()?.contains(t)) return
+    if (l.el instanceof HTMLDialogElement || l.el.contains(t) || l.owner()?.contains(t)) return
     l.close(false)
     if (t === l.el.parentElement && t.matches('.menu-backdrop')) return
   }
 }
 
 const escape = (e: KeyboardEvent) => {
-  if (e.key !== 'Escape' || e.defaultPrevented) return
+  const top = layers.at(-1)!
+  if (e.key !== 'Escape' || e.defaultPrevented || (e.target as Element).closest('dialog')?.contains(top.el) === false) return
   e.preventDefault()
   e.stopPropagation()
-  layers.at(-1)!.close(true)
+  top.close(true)
 }
 
 function useLayer(ref: RefObject<HTMLElement | null>, close?: (refocus: boolean) => void, owner?: Owner) {
