@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from './editor'
-import { Keys } from './controls'
+import { Keys, Listbox } from './controls'
 import { Icon } from './icons'
 import { pageName, type Version } from './model'
 
@@ -45,17 +45,17 @@ export function History({ editor, onClose }: { editor: Editor; onClose: () => vo
         <span className="pal-in">Version history</span>
         <Keys keys="Esc" />
       </div>
-      <div className="pal-list" role="listbox" aria-label="Versions">
-        {versions.map((v, i) => (
+      <Listbox className="pal-list" label="Versions" items={versions} selected={(v) => v === shown}>
+        {(option) => versions.map((v, i) => (
           <div key={`${v.peer}${v.counter}`} role="presentation">
             {(i === 0 || day(v.time) !== day(versions[i - 1]?.time ?? v.time)) && <div className="pal-g">{day(v.time)}</div>}
-            <button type="button" className="pal-it" role="option" aria-selected={v === shown} onMouseEnter={() => show(v)} onFocus={() => show(v)} onClick={() => restore(v)}>
+            <button type="button" className="pal-it" {...option(v)} onMouseEnter={() => show(v)} onFocus={() => show(v)} onClick={() => restore(v)}>
               <span className="pal-t">{time(v.time)}</span>
               <small>{[i === 0 && 'Current', pageName(snapshot, v.page), v.restored ? 'Restored' : `${v.edits} ${v.edits === 1 ? 'edit' : 'edits'}`].filter(Boolean).join(' · ')}</small>
             </button>
           </div>
         ))}
-      </div>
+      </Listbox>
     </dialog>
   )
 }

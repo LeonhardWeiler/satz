@@ -155,7 +155,7 @@ test('a variable created from a stroke weight keeps the weight in pt', async ({ 
   await weight.fill('3')
   await weight.press('Enter')
   await panel.getByRole('button', { name: 'Apply variable to Stroke weight' }).click()
-  await page.getByRole('listbox', { name: 'Number variables' }).getByRole('button', { name: 'Create from value' }).click()
+  await page.getByRole('menu', { name: 'Number variables' }).getByRole('menuitem', { name: 'Create from value' }).click()
   await panel.getByRole('button', { name: 'Detach variable from Stroke weight' }).click()
   await expect(weight).toHaveValue('3')
 })

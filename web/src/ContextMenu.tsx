@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Keys, roam } from './controls'
+import { Keys, Menu, MenuItem } from './controls'
 import { Icon } from './icons'
-import { Popover, type Anchor } from './Popover'
+import { type Anchor } from './Popover'
 
 export function ContextMenu({
   anchor,
@@ -34,29 +34,20 @@ export function ContextMenu({
   }, [back])
   return (
     <div className="menu-backdrop" onPointerDown={onClose} onContextMenu={(e) => e.preventDefault()}>
-      <Popover
+      <Menu
         anchor={anchor}
         side={side}
         ref={ref}
         tabIndex={-1}
-        className={radio ? 'menu' : 'menu plain'}
+        className={radio ? undefined : 'plain'}
         style={side === 'bottom' ? { minWidth: anchor().width } : undefined}
-        role="menu"
-        aria-label={label}
+        label={label}
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault()
-            e.stopPropagation()
-            onClose()
-          }
-          else {
-            const items = [...e.currentTarget.querySelectorAll<HTMLElement>('.menu-search, [role^=menuitem]:not(:disabled)')]
-            if (roam(e, items) || e.key.length !== 1 || e.target instanceof HTMLInputElement) return
-            const from = items.indexOf(e.target as HTMLElement) + 1
-            const key = e.key.toLowerCase()
-            ;[...items.slice(from), ...items.slice(0, from)].find((el) => el.textContent.toLowerCase().startsWith(key))?.focus()
-          }
+          if (e.key !== 'Escape') return
+          e.preventDefault()
+          e.stopPropagation()
+          onClose()
         }}
       >
         {search && (
@@ -79,27 +70,25 @@ export function ContextMenu({
           if (!item) return <hr key={i} className="menu-sep" />
           const [label, run, enabled, checked, keys] = item
           return (
-          <button
-            key={i}
-            type="button"
-            role={checked === undefined ? 'menuitem' : 'menuitemradio'}
-            aria-checked={checked}
-            aria-haspopup={keys === '›' ? 'menu' : undefined}
-            className={String(label).startsWith('Delete') ? 'menu-item danger' : 'menu-item'}
-            disabled={!enabled}
-            autoFocus={!search && i === first}
-            onClick={() => {
-              onClose()
-              run()
-            }}
-          >
-            {radio && <span>{checked && <Icon name="check" />}</span>}
-            <span>{label}</span>
-            {keys === '›' ? <Icon name="chevron" /> : keys && <Keys keys={keys} />}
-          </button>
+            <MenuItem
+              key={i}
+              checked={checked}
+              aria-haspopup={keys === '›' ? 'menu' : undefined}
+              className={String(label).startsWith('Delete') ? 'danger' : undefined}
+              disabled={!enabled}
+              autoFocus={!search && i === first}
+              onClick={() => {
+                onClose()
+                run()
+              }}
+            >
+              {radio && <span>{checked && <Icon name="check" />}</span>}
+              <span>{label}</span>
+              {keys === '›' ? <Icon name="chevron" /> : keys && <Keys keys={keys} />}
+            </MenuItem>
           )
         })}
-      </Popover>
+      </Menu>
     </div>
   )
 }

@@ -2,8 +2,7 @@ import { useRef, useState } from 'react'
 import { useEditor, type Editor, type Shape, type Tool } from './editor'
 import { Icon, type IconName } from './icons'
 import { smooth } from './vector'
-import { Popover } from './Popover'
-import { Keys } from './controls'
+import { Keys, Menu, MenuItem } from './controls'
 import { keysFor } from './keys'
 
 type Entry = { tool: Tool; label: string; action?: string; icon: IconName }
@@ -121,14 +120,11 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
           <Icon name="chevron" />
         </button>
         {open && (
-          <Popover anchor={() => group.current!.getBoundingClientRect()} side="top" className="menu shapes" role="menu" aria-label="Shape tools">
+          <Menu anchor={() => group.current!.getBoundingClientRect()} side="top" className="shapes" label="Shape tools">
             {SHAPES.map(({ tool, label, action, icon }) => (
-              <button
+              <MenuItem
                 key={tool}
-                type="button"
-                role="menuitemradio"
-                aria-checked={shape.tool === tool}
-                className="menu-item"
+                checked={shape.tool === tool}
                 onClick={() => {
                   editor.setTool(tool)
                   setOpen(false)
@@ -138,9 +134,9 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
                 <Icon name={icon} />
                 <span>{label}</span>
                 <Keys keys={keysFor(action)} />
-              </button>
+              </MenuItem>
             ))}
-          </Popover>
+          </Menu>
         )}
       </div>
       <ToolButton entry={PEN} active={active} editor={editor} />

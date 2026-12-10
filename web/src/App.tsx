@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
-import { Edge, FOCUSABLE, Keys, NameInput } from './controls'
+import { Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
 import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type Panel } from './commands'
 import { ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
@@ -254,13 +254,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           )}
           {unkept}
         </div>
-        <div className="tabs" role="tablist" aria-label="Left panel">
-          {(['Layers', 'Assets'] as const).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {t}
-            </button>
-          ))}
-        </div>
+        <Tabs label="Left panel" tabs={['Layers', 'Assets'] as const} value={tab} onChange={setTab} />
         {tab === 'Layers' ? <Layers editor={editor} /> : <Assets editor={editor} />}
       </div>
       <header className="bar" inert={hidden.ui}>

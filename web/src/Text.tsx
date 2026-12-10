@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ContextMenu } from './ContextMenu'
-import { Check, Field, FontSelect, Group, NameInput, nextName, Section, Segmented, Select, Sides, useMore, useRowKeys, useSides } from './controls'
+import { Check, Field, FontSelect, Group, NameInput, nextName, Section, Segmented, Select, Sides, Tabs, useMore, useRowKeys, useSides } from './controls'
 import { ColorPicker } from './ColorPicker'
 import { neutral, type Color } from './color'
 import { scopeOf, useEditor, type Editor } from './editor'
@@ -212,13 +212,7 @@ export function TypeOptions({ editor, spans, set, each, paragraph }: { editor: E
       </button>
       {at && (
             <Dialog label="Type options" at={at} onClose={() => setAt(null)}>
-              <div role="tablist" className="tabs">
-                {(['Character', 'Paragraph', 'Tabs', ...(axes ? ['Variable' as const] : [])] as const).map((t) => (
-                  <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-                    {t}
-                  </button>
-                ))}
-                </div>
+              <Tabs label="Type options" tabs={['Character', 'Paragraph', 'Tabs', ...(axes ? ['Variable' as const] : [])] as const} value={tab} onChange={setTab} />
               {tab === 'Character' && (
                 <>
                   <Group title="Spacing">

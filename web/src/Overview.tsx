@@ -3,7 +3,7 @@ import type { CanvasKit, GrDirectContext, Surface } from 'canvaskit-wasm'
 import { createPortal } from 'react-dom'
 import { addPage } from './commands'
 import { ContextMenu } from './ContextMenu'
-import { Field } from './controls'
+import { Field, Listbox, type Option } from './controls'
 import { prefix } from './engine/engine'
 import { firstPage, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
@@ -276,13 +276,14 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     e.preventDefault()
   }
 
-  const thumb = (id: string, label: string, title: string, vertical: boolean, picture: ReactNode) => (
+  const activeIn = (list: string[]) => (selected.some((id) => list.includes(id)) ? `ov-${selected.at(-1)}` : null)
+
+  const thumb = (id: string, label: string, title: string, vertical: boolean, picture: ReactNode, option: Option) => (
     <div
       key={id}
       id={`ov-${id}`}
-      role="option"
+      {...option}
       className={vertical ? 'ov-master' : 'ov-page'}
-      aria-selected={selected.includes(id)}
       aria-current={id === current ? 'page' : undefined}
       aria-label={label}
       title={title}
@@ -326,7 +327,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     </div>
   )
 
-  const pageThumb = (p: Page) => {
+  const pageThumb = (p: Page, option: Option) => {
     const master = masters.find((m) => m.id === p.master)
     const name = pageName(snapshot, p.id)!
     return thumb(
@@ -335,6 +336,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       `${name}${master ? `, master ${master.name}` : ''}`,
       false,
       <Thumb paint={paint} snapshot={snapshot} lists={[{ id: p.id, x: 0 }]} sheets={[sheet(p)]} height={PAGE} />,
+      option,
     )
   }
 
@@ -349,17 +351,18 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             <Icon name="plus" />
           </button>
         </header>
-        <div
+        <Listbox
           ref={masterList}
           className="ov-row"
-          role="listbox"
-          aria-label="Masters"
+          label="Masters"
+          items={masterIds}
+          selected={(id) => selected.includes(id)}
+          active={activeIn(masterIds)}
           aria-multiselectable
-          aria-activedescendant={selected.some((id) => masterIds.includes(id)) ? `ov-${selected.at(-1)}` : undefined}
           tabIndex={0}
           onKeyDown={(e) => e.target === e.currentTarget && onKey(e, masterIds)}
         >
-          {masters.map((m) => (
+          {(option) => masters.map((m) => (
             <div key={m.id} className="ov-item" data-current={m.id === current || undefined}>
               {thumb(
                 m.id,
@@ -373,6 +376,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
                   sheets={facing ? [sheet(m, -m.width), sheet(m)] : [sheet(m)]}
                   height={Math.max(40, Math.round(((wide - 57) * m.height) / (m.width * (facing ? 2 : 1))))}
                 />,
+                option(m.id),
               )}
               {renaming === m.id ? (
                 <input
@@ -395,7 +399,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
               )}
             </div>
           ))}
-        </div>
+        </Listbox>
       </div>
       <div ref={scroller} className="ov-main" onPointerDown={(e) => marquee(e, ids, list.current)}>
         <header className="ov-head">
@@ -406,18 +410,19 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           </button>
         </header>
         <div className="ov-col">
-          <div
+          <Listbox
             ref={list}
             style={columns ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, max-content)` } : undefined}
             className="ov-spreads"
-            role="listbox"
-            aria-label="Pages"
+            label="Pages"
+            items={ids}
+            selected={(id) => selected.includes(id)}
+            active={activeIn(ids)}
             aria-multiselectable
-            aria-activedescendant={selected.some((id) => ids.includes(id)) ? `ov-${selected.at(-1)}` : undefined}
             tabIndex={0}
             onKeyDown={(e) => onKey(e, ids)}
           >
-            {rows.map((spread, k) => (
+            {(option) => rows.map((spread, k) => (
               <div
                 key={spread.map((p) => p.id).join()}
                 className="ov-item"
@@ -426,7 +431,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
                 data-current={spread.some((p) => p.id === current) || undefined}
               >
                 <div className="ov-pages" style={facing && k === 0 && spread.length === 1 ? { marginLeft: lead } : undefined}>
-                  {spread.map(pageThumb)}
+                  {spread.map((p) => pageThumb(p, option(p.id)))}
                 </div>
                 <span className="ov-cap" style={{ display: 'grid', gridTemplateColumns: spread.map((p) => `${width(p)}px`).join(' '), paddingLeft: facing && k === 0 && spread.length === 1 ? lead : 0 }}>
                   {spread.map((p) => {
@@ -446,7 +451,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
                 </span>
               </div>
             ))}
-          </div>
+          </Listbox>
         </div>
       </div>
       <div

@@ -5,20 +5,134 @@ import { MAC } from './textEdit'
 import { ContextMenu } from './ContextMenu'
 import { evalExpr, limits, round, step } from './field'
 import { Icon, type IconName } from './icons'
+import { Popover, type Anchor } from './Popover'
 import type { Typeface } from './model'
 import { MAX_LENGTH, UNITS, load, store, useSettings } from './settings'
 
 export const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex]:not([tabindex="-1"])'
 
-export function roam(e: KeyboardEvent, items: Element[], back = ['ArrowUp'], forth = ['ArrowDown']) {
+export const LINE: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 }
+const ROW: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
+
+export function rove(e: KeyboardEvent, items: Element[], steps: Record<string, number>) {
   const i = items.indexOf(e.target as Element)
-  const d = back.includes(e.key) ? -1 : forth.includes(e.key) ? 1 : 0
-  if (i < 0 || !d) return false
+  const next = i < 0 ? undefined : (items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : i + (steps[e.key] ?? NaN)] as HTMLElement | undefined)
+  if (!next) return
   e.preventDefault()
-  ;(items[i + d] as HTMLElement | undefined)?.focus()
-  return true
+  next.focus()
+  return next
 }
 
+const all = (e: KeyboardEvent<HTMLElement>, selector: string) => [...e.currentTarget.querySelectorAll(selector)]
+
+export function Tabs<T extends string>({ label, tabs, value, name = (t) => t, onChange }: { label: string; tabs: readonly T[]; value: T; name?: (t: T) => string; onChange: (t: T) => void }) {
+  const stop = tabs.includes(value) ? value : tabs[0]
+  return (
+    <div className="tabs" role="tablist" aria-label={label} onKeyDown={(e) => rove(e, all(e, '[role=tab]'), ROW)?.click()}>
+      {tabs.map((t) => (
+        <button key={t} type="button" role="tab" aria-selected={value === t} tabIndex={t === stop ? 0 : -1} onClick={() => onChange(t)}>
+          {name(t)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export type Radio = { role: 'radio'; 'aria-checked': boolean; tabIndex: number; disabled: boolean }
+
+export function RadioGroup<T>({
+  label,
+  className,
+  items,
+  checked,
+  disabled = () => false,
+  columns,
+  children,
+}: {
+  label: string
+  className?: string
+  items: readonly T[]
+  checked: (t: T) => boolean
+  disabled?: (t: T) => boolean
+  columns?: number
+  children: (radio: (t: T) => Radio) => ReactNode
+}) {
+  const stop = items.find((t) => checked(t) && !disabled(t)) ?? items.find((t) => !disabled(t))
+  const steps = columns ? { ...ROW, ArrowUp: -columns, ArrowDown: columns } : { ...ROW, ...LINE }
+  return (
+    <div role="radiogroup" aria-label={label} className={className} onKeyDown={(e) => rove(e, all(e, '[role=radio]:not(:disabled)'), steps)?.click()}>
+      {children((t) => ({ role: 'radio', 'aria-checked': checked(t), tabIndex: t === stop ? 0 : -1, disabled: disabled(t) }))}
+    </div>
+  )
+}
+
+export type Option = { role: 'option'; 'aria-selected': boolean; tabIndex?: number }
+
+export function Listbox<T>({
+  label,
+  items,
+  selected,
+  active,
+  empty,
+  anchor,
+  side = 'left',
+  children,
+  onKeyDown,
+  ...props
+}: {
+  label: string
+  items: readonly T[]
+  selected: (t: T) => boolean
+  active?: string | null
+  empty?: ReactNode
+  anchor?: Anchor
+  side?: ComponentProps<typeof Popover>['side']
+  children: (option: (t: T) => Option) => ReactNode
+} & Omit<ComponentProps<typeof Popover>, 'children' | 'anchor' | 'side'>) {
+  const stop = items.find(selected) ?? items[0]
+  const own = active === undefined
+  const box = !items.length && empty !== undefined
+    ? { ...props, children: empty }
+    : {
+        ...props,
+        role: 'listbox',
+        'aria-label': label,
+        'aria-activedescendant': active ?? undefined,
+        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+          onKeyDown?.(e)
+          if (own && !e.defaultPrevented) rove(e, all(e, '[role=option]:not(:disabled)'), LINE)
+        },
+        children: children((t) => (own ? { role: 'option', 'aria-selected': selected(t), tabIndex: t === stop ? 0 : -1 } : { role: 'option', 'aria-selected': selected(t) })),
+      }
+  return anchor ? <Popover anchor={anchor} side={side} {...box} /> : <div {...box} />
+}
+
+const MENU_ITEMS = '.menu-search, [role^=menuitem]:not(:disabled)'
+
+export function Menu({ label, className, onKeyDown, ...props }: { label: string } & ComponentProps<typeof Popover>) {
+  return (
+    <Popover
+      {...props}
+      role="menu"
+      aria-label={label}
+      className={`menu ${className ?? ''}`}
+      onKeyDown={(e) => {
+        onKeyDown?.(e)
+        if (e.defaultPrevented) return
+        const items = all(e, MENU_ITEMS)
+        if (e.target instanceof HTMLInputElement) return void (e.key in LINE && rove(e, items, LINE))
+        if (rove(e, items, LINE) || e.key.length !== 1) return
+        const from = items.indexOf(e.target as Element) + 1
+        const key = e.key.toLowerCase()
+        ;([...items.slice(from), ...items.slice(0, from)].find((el) => el.textContent.toLowerCase().startsWith(key)) as HTMLElement | undefined)?.focus()
+      }}
+    />
+  )
+}
+
+export function MenuItem({ checked, className, ...props }: { checked?: boolean } & ComponentProps<'button'>) {
+  return <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} className={`menu-item ${className ?? ''}`} {...props} />
+}
 
 export function Field({
   label,
@@ -409,14 +523,18 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="segmented">
-      {prefix && <span className="field-label">{prefix}</span>}
-      {options.map(([v, title, icon]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={title} title={title} disabled={disabled?.(v)} onClick={() => onChange(v)}>
-          {text || !icon ? title : <Icon name={icon} />}
-        </button>
-      ))}
-    </div>
+    <RadioGroup label={label} className="segmented" items={options} checked={([v]) => value === v} disabled={([v]) => !!disabled?.(v)}>
+      {(radio) => (
+        <>
+          {prefix && <span className="field-label">{prefix}</span>}
+          {options.map((o) => (
+            <button key={o[0]} type="button" {...radio(o)} aria-label={o[1]} title={o[1]} onClick={() => onChange(o[0])}>
+              {text || !o[2] ? o[1] : <Icon name={o[2]} />}
+            </button>
+          ))}
+        </>
+      )}
+    </RadioGroup>
   )
 }
 
