@@ -153,6 +153,7 @@ const ICONS = {
   chevron: <path d="m6.5 4 4 4-4 4" />,
   left: <path d="m9.5 4-4 4 4 4" />,
   close: <path d="m4 4 8 8M12 4l-8 8" />,
+  trash: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.1a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.1" />,
   check: <path d="m3.5 8.5 3 3 6-7" />,
   clock: (
     <>

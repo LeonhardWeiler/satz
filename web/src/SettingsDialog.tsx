@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Select } from './controls'
+import { Button, Select } from './controls'
 import { Icon, type IconName } from './icons'
 import { Modal } from './Popover'
 import { setSettings, useSettings, type Unit } from './settings'
@@ -44,18 +44,16 @@ export function Settings({ page: first = 'general', onClose }: { page?: Settings
       <nav aria-label="Settings pages">
         <h2>Settings</h2>
         {Object.entries(PAGES).map(([p, [title, icon]]) => (
-          <button key={p} type="button" aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p as SettingsPage)}>
+          <Button key={p} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p as SettingsPage)}>
             <Icon name={icon} />
             {title}
-          </button>
+          </Button>
         ))}
       </nav>
       <div className="settings-pane">
         <header>
           <h3>{PAGES[page][0]}</h3>
-          <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={onClose}>
-            <Icon name="close" />
-          </button>
+          <Button variant="icon" label="Close" tip="Close (Esc)" onClick={onClose} icon="close" />
         </header>
         {page === 'general' && (
           <div className="settings-card">

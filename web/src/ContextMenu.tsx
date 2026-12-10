@@ -3,6 +3,8 @@ import { Keys, Menu, MenuItem } from './controls'
 import { Icon } from './icons'
 import { type Anchor } from './Popover'
 
+export type Item = { label: ReactNode; run: () => void; disabled?: boolean; checked?: boolean; keys?: string; danger?: boolean }
+
 export function ContextMenu({
   anchor,
   side = 'right',
@@ -14,17 +16,17 @@ export function ContextMenu({
   anchor: Anchor
   side?: 'right' | 'bottom'
   label: string
-  items: ([ReactNode, () => void, boolean, boolean?, string?] | null)[]
+  items: (Item | null)[]
   search?: boolean
   onClose: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
-  const radio = items.some((it) => it?.[3] !== undefined)
+  const radio = items.some((it) => it?.checked !== undefined)
   const group = items.indexOf(null)
-  const first = Math.max(0, items.slice(0, group < 0 ? undefined : group).findIndex((it) => it?.[3]))
-  const shown = q ? items.filter((it) => it && String(it[0]).toLowerCase().includes(q)) : items
+  const first = Math.max(0, items.slice(0, group < 0 ? undefined : group).findIndex((it) => it?.checked))
+  const shown = q ? items.filter((it) => it && String(it.label).toLowerCase().includes(q)) : items
   const [back] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
     if (!ref.current!.contains(document.activeElement)) ref.current!.focus()
@@ -62,14 +64,14 @@ export function ContextMenu({
         )}
         {shown.map((item, i) => {
           if (!item) return <hr key={i} className="menu-sep" />
-          const [label, run, enabled, checked, keys] = item
+          const { label, run, disabled, checked, keys, danger } = item
           return (
             <MenuItem
               key={i}
               checked={checked}
               aria-haspopup={keys === '›' ? 'menu' : undefined}
-              className={String(label).startsWith('Delete') ? 'danger' : undefined}
-              disabled={!enabled}
+              danger={danger}
+              disabled={disabled}
               autoFocus={!search && i === first}
               onClick={() => {
                 onClose()

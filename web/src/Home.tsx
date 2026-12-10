@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button } from './controls'
 import { Engine } from './engine/engine'
 import { firstPage, type Editor } from './editor'
 import { ask, begin, findGranted, open, openProject, projects, removeProject, show, type Project } from './file'
@@ -91,9 +92,7 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
           <h1>Satz</h1>
         </div>
         {editor.project && (
-          <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={back}>
-            <Icon name="close" />
-          </button>
+          <Button variant="icon" label="Close" tip="Close (Esc)" onClick={back} icon="close" />
         )}
       </header>
       <section className="home-main">
@@ -102,36 +101,34 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
         <ul className="home-grid" aria-label="Recent">
           {list.map((p) => (
             <li key={p.id} className="home-card">
-              <button type="button" onClick={() => void openProject(editor, p.id)}>
+              <Button onClick={() => void openProject(editor, p.id)}>
                 <Thumb bytes={p.thumb} />
                 <strong>{p.name.replace(/\.satz$/, '')}</strong>
                 <small>{ago(p.at)}</small>
-              </button>
-              <button type="button" className="icon-button" aria-label={`Delete ${p.name}`} title="Delete" onClick={() => void remove(p)}>
-                <Icon name="close" />
-              </button>
+              </Button>
+              <Button variant="icon" danger label={`Delete ${p.name}`} tip="Delete" onClick={() => void remove(p)} icon="trash" />
             </li>
           ))}
           <li className="home-new">
-            <button type="button" className="primary" onClick={onNew}>
+            <Button variant="primary" onClick={onNew}>
               <Icon name="plus" />
               New document
-            </button>
-            <button type="button" className="button" onClick={() => void open(editor)}>
+            </Button>
+            <Button variant="secondary" onClick={() => void open(editor)}>
               <Icon name="folder" />
               Open or import…
-            </button>
+            </Button>
           </li>
         </ul>
         <h3>Examples</h3>
         <ul className="home-grid" aria-label="Examples">
           {EXAMPLES.map(([title, text, url, name], i) => (
             <li key={title} className="home-card">
-              <button type="button" onClick={() => void example(url, name)}>
+              <Button onClick={() => void example(url, name)}>
                 <Thumb bytes={thumbs[i]} />
                 <strong>{title}</strong>
                 <small>{text}</small>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

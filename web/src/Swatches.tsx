@@ -3,9 +3,8 @@ import { createPortal } from 'react-dom'
 import { fromRgb, neutral, resolve, rgb, type Color } from './color'
 import { Chip, NO_SCOPE, Picker, SwatchOption } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
-import { Listbox, NameInput, nextName, Section } from './controls'
+import { Button, Check, Listbox, NameInput, nextName, Section } from './controls'
 import { scopeOf, useEditor, type Editor } from './editor'
-import { Icon } from './icons'
 import { docked } from './Popover'
 
 export function Swatches({ editor }: { editor: Editor }) {
@@ -44,9 +43,7 @@ export function Swatches({ editor }: { editor: Editor }) {
     <Section
       title="Swatches"
       actions={
-        <button type="button" className="icon-button" aria-label="Add swatch" title="Add swatch" onClick={add}>
-          <Icon name="plus" />
-        </button>
+        <Button variant="icon" label="Add swatch" onClick={add} icon="plus" />
       }
     >
       <Listbox ref={list} label="Swatches" className="swatch-list" items={swatches.map((s) => s.id)} selected={(id) => id === editing}>
@@ -73,15 +70,14 @@ export function Swatches({ editor }: { editor: Editor }) {
               <SwatchOption swatch={s} mode={mode} option={option(s.id)} onPick={() => setEditing(s.id)} />
             )}
             {renaming !== s.id && (
-              <button
-                type="button"
-                className="icon-button swatch-delete"
-                aria-label={`Delete ${s.name}`}
-                title="Delete swatch"
+              <Button
+                variant="icon"
+                className="swatch-delete"
+                label={`Delete ${s.name}`}
+                tip="Delete swatch"
                 onClick={() => remove(s.id)}
-              >
-                <Icon name="minus" />
-              </button>
+                icon="minus"
+              />
             )}
           </div>
         ))}
@@ -93,10 +89,10 @@ export function Swatches({ editor }: { editor: Editor }) {
             label="Swatch"
             onClose={() => setMenu(null)}
             items={[
-              ['Edit', () => setEditing(menu.id), true],
-              ['Rename', () => rename(menu.id), true],
-              ['Duplicate', () => duplicate(menu.id), true],
-              ['Delete', () => remove(menu.id), true],
+              { label: 'Edit', run: () => setEditing(menu.id) },
+              { label: 'Rename', run: () => rename(menu.id) },
+              { label: 'Duplicate', run: () => duplicate(menu.id) },
+              { label: 'Delete', run: () => remove(menu.id), danger: true },
             ]}
           />,
           document.body,
@@ -119,18 +115,14 @@ export function Swatches({ editor }: { editor: Editor }) {
                 <span className="field-label">Name</span>
                 <NameInput label="Name" value={swatch.name} onCommit={(name) => set({ name })} />
               </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={swatch.spot}
-                  onChange={(e) => {
-                    const spot = e.currentTarget.checked
-                    const c = swatch.color
-                    set({ spot, color: spot && typeof c === 'number' ? fromRgb(rgb(c, scopeOf(snapshot)), c, 'cmyk') : c })
-                  }}
-                />
-                Spot color
-              </label>
+              <Check
+                label="Spot color"
+                value={swatch.spot}
+                set={(spot) => {
+                  const c = swatch.color
+                  set({ spot, color: spot && typeof c === 'number' ? fromRgb(rgb(c, scopeOf(snapshot)), c, 'cmyk') : c })
+                }}
+              />
             </div>
           </Picker>,
           document.body,

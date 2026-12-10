@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Engine } from './engine/engine'
 import { MM, type Editor } from './editor'
 import { begin, discard, open } from './file'
-import { Field, RadioGroup, Segmented, Select, type Radio } from './controls'
+import { Button, Check, Field, RadioGroup, Segmented, Select, type Radio } from './controls'
 import { length, setSettings, useSettings, type DocPreset } from './settings'
-import { Icon } from './icons'
 import { Modal } from './Popover'
 import type { Snapshot } from './types'
 import type { ColorMode, Grid } from './model'
@@ -53,13 +52,13 @@ const mm = (pt: number) => length(pt).split(' ')[0]
 function Tile({ name, w, h, radio, detail, onPick }: { name: string; w: number; h: number; radio: Radio; detail: string; onPick: () => void }) {
   const k = 64 / (594 * MM)
   return (
-    <button type="button" {...radio} className="format" onClick={onPick}>
+    <Button {...radio} className="format" onClick={onPick}>
       <span className="format-box">
         <span style={{ width: Math.min(w * k, 64), height: Math.min(h * k, 64) }} />
       </span>
       <strong>{name}</strong>
       <small>{detail}</small>
-    </button>
+    </Button>
   )
 }
 
@@ -141,9 +140,7 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
       >
         <header className="start-head">
           <h2>New document</h2>
-          <button type="button" className="icon-button" aria-label="Close" title="Close" onClick={onClose}>
-            <Icon name="close" />
-          </button>
+          <Button variant="icon" label="Close" onClick={onClose} icon="close" />
         </header>
         <div className="start-presets">
           {saved.length > 0 && (
@@ -154,18 +151,17 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
                   saved.map((p) => (
                     <div key={p.name} className="saved">
                       <Tile name={p.name} w={p.w} h={p.h} radio={radio(p)} detail={`${formatOf(p.w, p.h)}, ${plural(p.pages)}`} onPick={() => pick(p)} />
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Delete preset ${p.name}`}
-                        title="Delete preset"
+                      <Button
+                        variant="icon"
+                        danger
+                        label={`Delete preset ${p.name}`}
+                        tip="Delete preset"
                         onClick={() => {
                           setSettings({ docPresets: saved.filter((q) => q !== p) })
                           if (preset === p.name) setPreset(null)
                         }}
-                      >
-                        <Icon name="close" />
-                      </button>
+                        icon="trash"
+                      />
                     </div>
                   ))
                 }
@@ -188,9 +184,7 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
               <span className="field-label">Name</span>
               <input aria-label="Preset name" autoComplete="off" placeholder={format} value={name} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setName(e.currentTarget.value)} />
             </label>
-            <button type="button" className="icon-button" aria-label="Save preset" title="Save preset" onClick={save}>
-              <Icon name="plus" />
-            </button>
+            <Button variant="icon" label="Save preset" onClick={save} icon="plus" />
           </div>
           <h3>Size</h3>
           <div className="grid">
@@ -199,10 +193,7 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
             <Segmented label="Orientation" value={land ? 'landscape' : 'portrait'} options={ORIENTATIONS} onChange={(o) => (o === 'landscape') !== land && set({ w: h, h: w })} />
             <Field label="Pages" title="Pages" value={pages} unit="" int min={1} max={999} onCommit={(v) => set({ pages: Math.round(v) })} />
           </div>
-          <label className="check">
-            <input type="checkbox" checked={pages > 1 && doc.facing} disabled={pages < 2} onChange={(e) => set({ facing: e.currentTarget.checked })} />
-            Facing pages
-          </label>
+          <Check label="Facing pages" value={pages > 1 && doc.facing} disabled={pages < 2} set={(facing) => set({ facing })} />
           <h3>Color</h3>
           <ColorModeSelect value={doc.mode} onChange={(mode) => set({ mode })} />
           <h3>Columns, margins and bleed</h3>
@@ -212,12 +203,12 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
           </div>
         </section>
         <footer className="start-footer">
-          <button type="button" className="button" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="primary" title={`${format}, ${plural(pages)}`}>
+          </Button>
+          <Button type="submit" variant="primary" tip={`${format}, ${plural(pages)}`}>
             Create
-          </button>
+          </Button>
         </footer>
       </form>
     </Modal>

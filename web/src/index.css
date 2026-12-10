@@ -1428,6 +1428,10 @@ input[type='range']:focus-visible::-moz-range-thumb {
   color: var(--text);
 }
 
+.icon-button.danger:hover {
+  color: var(--bad);
+}
+
 .bar-side > *,
 .toolbar > * {
   flex: none;
@@ -2179,9 +2183,8 @@ input[type='checkbox']:active {
   height: 28px;
 }
 
-.pf-go.bad {
+.pf-go.danger {
   border-color: color-mix(in srgb, var(--bad) 50%, transparent);
-  color: var(--bad);
 }
 
 .pf-bar {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ui } from './commands'
-import { FOCUSABLE, Field, Section, Select, useMore } from './controls'
+import { Button, Check, FOCUSABLE, Field, Section, Select, useMore } from './controls'
 import { useEditor, type Editor } from './editor'
 import { length, useSettings } from './settings'
 import { preview } from './file'
@@ -132,12 +132,19 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
   }
   const set = (patch: Partial<Editor['inks']>) => editor.set({ inks: { ...inks, ...patch } })
   const plate = (bit: number, name: string, cls: string) => (
-    <label key={name} className={`plate plate-${cls}`}>
-      <input type="checkbox" checked={(inks.on & (1 << bit)) !== 0} onChange={() => set({ on: inks.on ^ (1 << bit) })} />
-      <i className="ink" />
+    <Check
+      key={name}
+      className={`plate plate-${cls}`}
+      label={
+        <>
+          <i className="ink" />
       <span>{name}</span>
       <span className="plate-max">{previewed ? `max ${Math.round(previewed.max[bit] ?? 0)} %` : '–'}</span>
-    </label>
+        </>
+      }
+      value={(inks.on & (1 << bit)) !== 0}
+      set={() => set({ on: inks.on ^ (1 << bit) })}
+    />
   )
   const highest = previewed?.highest ?? 0
 
@@ -146,18 +153,15 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
       <header className="panel-header">
         <h2>Preflight</h2>
         <span className="pf-sum">{issues.length > 0 && `${count(errors, 'error')}, ${count(issues.length - errors, 'warning')}`}</span>
-        <button type="button" className="icon-button" aria-label="Close preflight" title="Close preflight (Esc)" onClick={() => editor.togglePreflight()}>
-          <Icon name="close" />
-        </button>
+        <Button variant="icon" label="Close preflight" tip="Close preflight (Esc)" onClick={() => editor.togglePreflight()} icon="close" />
       </header>
       <div className="pf-body">
         <Section title="Issues">
           {sorted.length ? (
             <div className="pf-list">
               {sorted.map((i) => (
-                <button
+                <Button
                   key={JSON.stringify(i)}
-                  type="button"
                   className={`iss ${isError(i) ? 'error' : 'warn'}`}
                   aria-current={selection.includes(i.layer)}
                   onClick={() => show(i)}
@@ -168,7 +172,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
                     <small>{i.name}</small>
                   </span>
                   <span className="iss-w">{pageName(doc, i.page)}</span>
-                </button>
+                </Button>
               ))}
             </div>
           ) : (
@@ -182,10 +186,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
           <>
           <Section title="Proof">
             <p className="pf-note">Simulates print, {profile}</p>
-            <label className="check">
-              <input type="checkbox" checked={inks.gamut} onChange={(e) => set({ gamut: e.currentTarget.checked })} />
-              Mark colors outside the gamut
-            </label>
+            <Check label="Mark colors outside the gamut" value={inks.gamut} set={(gamut) => set({ gamut })} />
           </Section>
           <Section title="Separations">
             <div className="plates">
@@ -196,10 +197,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
           <Section title="Ink coverage">
             <div className="grid">
               <Field label="Limit" title="Ink limit" unit="%" int min={200} max={400} reset={300} value={limit} onCommit={(inkLimit) => editor.apply({ type: 'setDocument', inkLimit })} />
-              <label className="check">
-                <input type="checkbox" checked={inks.over} onChange={(e) => set({ over: e.currentTarget.checked })} />
-                Mark above limit
-              </label>
+              <Check label="Mark above limit" value={inks.over} set={(over) => set({ over })} />
             </div>
             <div className="kv">
               <span>Highest</span>
@@ -229,14 +227,8 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
                 <>
                 {preset !== 'screen' && (
                   <>
-                    <label className="check">
-                      <input type="checkbox" checked={cropMarks} onChange={(e) => editor.apply({ type: 'setDocument', cropMarks: e.currentTarget.checked })} />
-                      Crop marks
-                    </label>
-                    <label className="check">
-                      <input type="checkbox" checked={includeBleed} onChange={(e) => editor.apply({ type: 'setDocument', includeBleed: e.currentTarget.checked })} />
-                      Include {length(pages[0]?.bleed ?? 0)} bleed
-                    </label>
+                    <Check label="Crop marks" value={cropMarks} set={(cropMarks) => editor.apply({ type: 'setDocument', cropMarks })} />
+                    <Check label={`Include ${length(pages[0]?.bleed ?? 0)} bleed`} value={includeBleed} set={(includeBleed) => editor.apply({ type: 'setDocument', includeBleed })} />
                   </>
                 )}
                 <div className="grid">
@@ -265,10 +257,10 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
             )}
           </div>
           {typeof chosen === 'string' && <p className="pf-error">{chosen}</p>}
-          <button type="button" className={errors ? 'button pf-go bad' : 'primary pf-go'} disabled={exporting || typeof chosen === 'string'} onClick={() => typeof chosen !== 'string' && onExport(format, chosen)}>
+          <Button variant={errors ? 'secondary' : 'primary'} danger={errors > 0} className="pf-go" disabled={exporting || typeof chosen === 'string'} onClick={() => typeof chosen !== 'string' && onExport(format, chosen)}>
             {!exporting && errors > 0 && <Icon name="warn" />}
             {exporting ? 'Exporting…' : errors ? `Export with ${count(errors, 'error')}` : 'Export'}
-          </button>
+          </Button>
           {exporting && (
             <div className="pf-bar">
               <i />

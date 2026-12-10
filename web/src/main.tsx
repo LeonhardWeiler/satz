@@ -4,7 +4,7 @@ import CanvasKitInit from '../canvaskit/canvaskit.js'
 import canvaskitWasm from '../canvaskit/canvaskit.wasm?url'
 import init, { Engine } from './engine/engine'
 import { App } from './App'
-import { restorePanels } from './controls'
+import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
 import { findGranted, openProject, show, storedFonts, warm } from './file'
 import { followBrowser } from './settings'
@@ -21,7 +21,7 @@ const notice = (title: string, text: string, reload = false) =>
     <main className="notice" role="alert">
       <h1>{title}</h1>
       <p>{text}</p>
-      {reload && <button onClick={() => location.reload()}>Reload</button>}
+      {reload && <Button onClick={() => location.reload()}>Reload</Button>}
     </main>,
   )
 

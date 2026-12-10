@@ -129,3 +129,19 @@ test('a setting changed in one tab reaches the other and survives its next chang
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
+
+test('a tooltip shows on keyboard focus and hides on Escape, and a hovered button keeps its name', async ({ page }) => {
+  await open(page)
+  const tool = page.getByRole('toolbar', { name: 'Tools' })
+  const rect = tool.getByRole('button', { name: 'Rectangle', exact: true })
+  await rect.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('RectangleR')
+  await expect(rect).toHaveAccessibleName('Rectangle')
+
+  await tool.getByRole('button', { name: 'Move', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(tool.getByRole('button', { name: 'Frame', exact: true })).toBeFocused()
+  await expect(page.getByRole('tooltip')).toHaveText('FrameF')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+})

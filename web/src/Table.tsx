@@ -16,7 +16,7 @@ export function TableSection({ editor, nodes }: { editor: Editor; nodes: Node[] 
     const sizes = (column ? table.columns : table.rows).map((x, i) => (i >= from && i < to ? v : x))
     editor.apply({ type: 'sizeTable', id: t.id, columns: column ? sizes : table.columns, rows: column ? table.rows : sizes })
   }
-  const items = (list: Action[]) => list.map((a): [string, () => void, boolean] => [a.title, () => a.run(editor), a.can?.(editor) ?? true])
+  const items = (list: Action[]) => list.map((a) => ({ label: a.title, run: () => a.run(editor), disabled: a.can?.(editor) === false, danger: a.danger }))
   return (
     <Section
       title={`Table ${table.columns.length} × ${table.rows.length}`}

@@ -3,10 +3,9 @@ import type { CanvasKit, GrDirectContext, Surface } from 'canvaskit-wasm'
 import { createPortal } from 'react-dom'
 import { addPage } from './commands'
 import { ContextMenu } from './ContextMenu'
-import { Field, Listbox, type Option } from './controls'
+import { Button, Field, Listbox, type Option } from './controls'
 import { prefix } from './engine/engine'
 import { firstPage, useEditor, type Editor } from './editor'
-import { Icon } from './icons'
 import { pageName, type Page, type Snapshot } from './model'
 import { Renderer, type Sheet } from './renderer'
 import { edgeScroll } from './scroll'
@@ -347,9 +346,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       <div className="ov-col" onPointerDown={(e) => marquee(e, masterIds, masterList.current)}>
         <header className="ov-head">
           <h2>Masters</h2>
-          <button type="button" className="icon-button" aria-label="New master" title="New master" onClick={() => addMaster(selected.at(-1) ?? current)}>
-            <Icon name="plus" />
-          </button>
+          <Button variant="icon" label="New master" onClick={() => addMaster(selected.at(-1) ?? current)} icon="plus" />
         </header>
         <Listbox
           ref={masterList}
@@ -405,9 +402,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         <header className="ov-head">
           <h2>Pages</h2>
           <Field label="Columns" unit="" int min={0} max={12} zero="Auto" value={columns} onCommit={(v) => resize({ columns: v })} />
-          <button type="button" className="icon-button" aria-label="Add page" title="Add page" data-action="Add page" onClick={() => addPage(editor)}>
-            <Icon name="plus" />
-          </button>
+          <Button variant="icon" action="Add page" onClick={() => addPage(editor)} icon="plus" />
         </header>
         <div className="ov-col">
           <Listbox
@@ -481,23 +476,18 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             items={
               menu.master
                 ? [
-                    ['Rename master', () => setRenaming(menu.id), true],
-                    ['Duplicate master', () => addMaster(menu.id, true), true],
-                    ['Delete master', () => deleteMasters(selected), true],
+                    { label: 'Rename master', run: () => setRenaming(menu.id) },
+                    { label: 'Duplicate master', run: () => addMaster(menu.id, true) },
+                    { label: 'Delete master', run: () => deleteMasters(selected), danger: true },
                   ]
                 : [
-                    ['Insert page', () => show(editor.apply({ type: 'addPage', after: menu.id })[0]), true],
-                    ['Duplicate page', () => show(editor.apply({ type: 'duplicatePage', id: menu.id })[0]), true],
-                    ['Create master from page', () => addMaster(menu.id, true), true],
+                    { label: 'Insert page', run: () => show(editor.apply({ type: 'addPage', after: menu.id })[0]) },
+                    { label: 'Duplicate page', run: () => show(editor.apply({ type: 'duplicatePage', id: menu.id })[0]) },
+                    { label: 'Create master from page', run: () => addMaster(menu.id, true) },
                     null,
-                    ...[null, ...masters].map((m): [string, () => void, boolean, boolean] => [
-                      m ? `Master ${m.name}` : 'No master',
-                      () => editor.batch(() => selected.forEach((page) => editor.apply({ type: 'useMaster', page, master: m?.id ?? null }))),
-                      true,
-                      pages.find((p) => p.id === menu.id)?.master === (m?.id ?? null),
-                    ]),
+                    ...[null, ...masters].map((m) => ({ label: m ? `Master ${m.name}` : 'No master', run: () => editor.batch(() => selected.forEach((page) => editor.apply({ type: 'useMaster', page, master: m?.id ?? null }))), checked: pages.find((p) => p.id === menu.id)?.master === (m?.id ?? null) })),
                     null,
-                    ['Delete page', () => editor.deletePages(selected), selected.length < pages.length],
+                    { label: 'Delete page', run: () => editor.deletePages(selected), disabled: selected.length >= pages.length, danger: true },
                   ]
             }
           />,

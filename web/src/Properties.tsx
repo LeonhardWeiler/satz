@@ -1,8 +1,8 @@
 import { neutral, solid } from './color'
-import { Check, Field, Group, NameInput, Section, Segmented, Select, SIDES, SidesToggle, useMore, useRowKeys } from './controls'
+import { Button, Check, Field, Group, NameInput, Section, Segmented, Select, SIDES, SidesToggle, useMore, useRowKeys } from './controls'
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ContextMenu } from './ContextMenu'
+import { ContextMenu, type Item } from './ContextMenu'
 import { bounds, ends, MM, scopeOf, useEditor, type Editor } from './editor'
 import { Icon, KindIcon } from './icons'
 import { ColorModeSelect, FORMATS, GridFields, ORIENTATIONS, formatOf } from './Start'
@@ -10,7 +10,7 @@ import { canLink, pickProfile } from './file'
 import { length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
-import { AlignBar, BOOLEANS, combinable, combine, rowOf, setGap } from './align'
+import { align, ALIGNS, BOOLEANS, combinable, combine, frameOf, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
 import { ContentsSection, sameOf, TextFrameSection, TextSection } from './Text'
@@ -188,21 +188,19 @@ export function Properties({ editor }: { editor: Editor }) {
       <header className="panel-header">
         {one ? <KindIcon node={one} /> : <Icon name={cells ? 'table' : nodes.length ? 'layers' : 'doc'} />}
         <h2 title={heading}>{heading}</h2>
-        {one && cropping === one.id && <button type="button" className="button" onClick={() => editor.set({ cropping: null })}>Done</button>}
+        {one && cropping === one.id && <Button variant="secondary" onClick={() => editor.set({ cropping: null })}>Done</Button>}
         {one?.overrideOf && (
           <>
             <span className="override-note">Overrides master</span>
-            <button type="button" className="button" aria-label="Reset to master" onClick={() => editor.apply({ type: 'resetToMaster', ids: [one.id] })}>
+            <Button variant="secondary" label="Reset to master" onClick={() => editor.apply({ type: 'resetToMaster', ids: [one.id] })}>
               Reset
-            </button>
+            </Button>
           </>
         )}
         {box && combinable(editor) && (
           <div role="toolbar" aria-label="Boolean" className="booleans">
             {BOOLEANS.map(([op, title, icon]) => (
-              <button key={op} type="button" className="icon-button" aria-label={title} title={title} data-action={title} onClick={() => combine(editor, op)}>
-                <Icon name={icon} />
-              </button>
+              <Button key={op} variant="icon" action={title} onClick={() => combine(editor, op)} icon={icon} />
             ))}
           </div>
         )}
@@ -214,28 +212,22 @@ export function Properties({ editor }: { editor: Editor }) {
           actions={
             <>
               {isPage && page.detached.length > 0 && (
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Reset overrides"
-                  title="Reset overrides"
+                <Button
+                  variant="icon"
+                  label="Reset overrides"
                   onClick={() => editor.apply({ type: 'resetToMaster', ids: [page.id] })}
-                >
-                  <Icon name="reset" />
-                </button>
+                  icon="reset"
+                />
               )}
               {isPage &&
                 targets.length === 1 &&
                 snapshot.pages.some((p) => p.width !== page.width || p.height !== page.height || p.bleed !== page.bleed) && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label="Apply size to all pages"
-                    title="Apply size to all pages"
+                  <Button
+                    variant="icon"
+                    label="Apply size to all pages"
                     onClick={() => editor.batch(() => snapshot.pages.forEach((p) => editor.apply({ type: 'setPage', id: p.id, width: page.width, height: page.height, bleed: page.bleed })))}
-                  >
-                    <Icon name="pages" />
-                  </button>
+                    icon="pages"
+                  />
                 )}
               {isPage && targets.length === 1 && sectionButton}
             </>
@@ -268,14 +260,7 @@ export function Properties({ editor }: { editor: Editor }) {
           {isPage && targets.length === 1 && (
             sectionMore && (
               <>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={page.section !== null}
-                  onChange={(e) => editor.apply({ type: 'setSection', id: page.id, section: e.currentTarget.checked ? { start: numbers[0] ?? 1, style: 'arabic', prefix: '' } : null })}
-                />
-                Start section
-              </label>
+              <Check label="Start section" value={page.section !== null} set={(on) => editor.apply({ type: 'setSection', id: page.id, section: on ? { start: numbers[0] ?? 1, style: 'arabic', prefix: '' } : null })} />
               {page.section && (
                 <div className="grid">
                   <Field label="Start" title="Section starts at" unit="" int min={1} max={page.section.style === 'arabic' ? 9999 : 3999} value={page.section.start} onCommit={(start) => setSection({ start })} />
@@ -297,9 +282,7 @@ export function Properties({ editor }: { editor: Editor }) {
           title="Layout"
           actions={
             !line && (
-              <button type="button" className="icon-button" aria-label="Keep aspect ratio" title="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })}>
-                <Icon name={linked ? 'ratio' : 'unlink'} />
-              </button>
+              <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
             )
           }
         >
@@ -368,10 +351,7 @@ export function Properties({ editor }: { editor: Editor }) {
           {one?.kind === 'frame' && !table && <Check label="Clip content" value={one.clip} set={(clip) => set({ clip })} />}
           {one && <Sizing editor={editor} node={one} set={set} />}
           {one && parent?.kind === 'frame' && parent.direction !== 'none' && (
-            <label className="check">
-              <input type="checkbox" checked={one.absolute} onChange={(e) => set({ absolute: e.currentTarget.checked })} />
-              Absolute position
-            </label>
+            <Check label="Absolute position" value={one.absolute} set={(absolute) => set({ absolute })} />
           )}
           {one && parent?.kind === 'frame' && !flows(editor, one) && (
             <Group title="Constraints">
@@ -431,9 +411,9 @@ export function Properties({ editor }: { editor: Editor }) {
             {one?.anchored && (
               <>
                 <Segmented label="Anchoring" text value={one.anchored} options={ANCHORINGS} onChange={(anchored) => set({ anchored })} />
-                <button type="button" className="button" onClick={() => editor.apply({ type: 'unanchor', id: one.id })}>
+                <Button variant="secondary" onClick={() => editor.apply({ type: 'unanchor', id: one.id })}>
                   Release anchor
-                </button>
+                </Button>
               </>
             )}
             {one?.kind === 'frame' && (
@@ -580,22 +560,18 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
   const [presets, setPresets] = useState<{ at: DOMRect; remove?: boolean } | null>(null)
   const saved = useSettings().gridPresets
   const add = (more: Grid[]) => setGrids([...(grids ?? []), ...more])
-  const items: ([string, () => void, boolean, undefined?, string?] | null)[] = presets?.remove
-    ? saved.map((p) => [p.name, () => setSettings({ gridPresets: saved.filter((q) => q !== p) }), true])
+  const items: (Item | null)[] = presets?.remove
+    ? saved.map((p) => ({ label: p.name, run: () => setSettings({ gridPresets: saved.filter((q) => q !== p) }), danger: true }))
     : [
-        ...GRID_PRESETS.map(([name, kinds]): [string, () => void, boolean] => [name, () => add(kinds.map(([kind, count]) => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))), true]),
+        ...GRID_PRESETS.map(([name, kinds]) => ({ label: name, run: () => add(kinds.map(([kind, count]) => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))) })),
         null,
-        ...saved.map((p): [string, () => void, boolean] => [p.name, () => add(p.grids), true]),
+        ...saved.map((p) => ({ label: p.name, run: () => add(p.grids) })),
         ...(saved.length ? [null] : []),
-        [
-          'Save grids as preset',
-          () => {
+        { label: 'Save grids as preset', run: () => {
             const name = describe(grids!)
             setSettings({ gridPresets: [...saved.filter((p) => p.name !== name), { name, grids: grids! }] })
-          },
-          !!grids?.length,
-        ],
-        ...(saved.length ? [['Delete preset', () => setTimeout(() => setPresets({ ...presets!, remove: true })), true, undefined, '›'] as [string, () => void, boolean, undefined, string]] : []),
+          }, disabled: !grids?.length },
+        ...(saved.length ? [{ label: 'Delete preset', run: () => setTimeout(() => setPresets({ ...presets!, remove: true })), keys: '›' }] : []),
       ]
   return (
     <Section
@@ -604,9 +580,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
       actions={
         <>
           {grids && all.some((p) => key(p) !== shared) && (
-            <button type="button" className="icon-button" aria-label="Apply grids to all pages" title="Apply grids to all pages" onClick={() => setGrids(grids, all)}>
-              <Icon name="pages" />
-            </button>
+            <Button variant="icon" label="Apply grids to all pages" onClick={() => setGrids(grids, all)} icon="pages" />
           )}
           {presets &&
             createPortal(
@@ -631,9 +605,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
               <li key={keys[i]} className="paint">
                 <div className="row">
                   <Select label="Grid type" value={g.kind} options={GRIDS} onChange={(kind) => set({ kind })} />
-                  <button type="button" className="icon-button" aria-label="Remove grid" title="Remove grid" onClick={() => setGrids(without(i))}>
-                    <Icon name="minus" />
-                  </button>
+                  <Button variant="icon" label="Remove grid" onClick={() => setGrids(without(i))} icon="minus" />
                 </div>
                 <div className="grid">
                   {g.kind === 'grid' ? (
@@ -697,5 +669,46 @@ function FormatRow({ sheets, each }: { sheets: Page[]; each: (props: PageProps) 
           onChange={(o) => orient(o === 'landscape')}
         />
       </div>
+  )
+}
+
+function AlignBar({ editor, inside, children }: { editor: Editor; inside?: Node[]; children?: ReactNode }) {
+  const n = inside?.length ?? editor.selection.length
+  const button = ([how, title, icon]: (typeof ALIGNS)[number]) => (
+    <Button
+      key={how}
+      variant="icon"
+      label={title}
+      tip={inside ? `${title} inside the group` : n > 1 ? title : `${title} to the ${frameOf(editor, editor.selection[0]) ? 'frame' : 'page'}`}
+      action={inside ? undefined : title}
+      onClick={() => align(editor, how, inside)}
+      icon={icon}
+    />
+  )
+  const spread = !inside && n >= 3
+  const bar = (
+    <div role="toolbar" aria-label={inside ? 'Align inside' : 'Align'} className="align">
+      {ALIGNS.slice(0, 6).map(button)}
+    </div>
+  )
+  if (inside)
+    return (
+      <div role="group" aria-label="Inside the group" className="options-group">
+        <header>
+          <h4>Inside the group</h4>
+        </header>
+        {bar}
+      </div>
+    )
+  return (
+    <>
+      {bar}
+      {(spread || children) && (
+        <div role="toolbar" aria-label="Distribute" className="align">
+          {spread && ALIGNS.slice(6).map(button)}
+          {children}
+        </div>
+      )}
+    </>
   )
 }

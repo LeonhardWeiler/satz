@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
-import { Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
+import { Button, Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
 import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type Panel } from './commands'
 import { ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
@@ -221,16 +221,15 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       {statusError && <Icon name="error" />}
       {status}
       {statusAction && (
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           onClick={() => {
             say('')
             statusAction.run()
           }}
         >
           {statusAction.label}
-        </button>
+        </Button>
       )}
     </p>
   )
@@ -240,7 +239,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       <div className="left" inert={off('left')}>
         <Edge side="left" />
         <div className="brand" title="Double-click to rename" onDoubleClick={() => setRenaming(true)} onBlur={() => setRenaming(false)}>
-          <button type="button" className="mark" aria-label="Projects" title="Projects" onClick={() => void flush().then(() => show(editor, null))} />
+          <Button className="mark" label="Projects" onClick={() => void flush().then(() => show(editor, null))} />
           {renaming ? (
             <>
               <NameInput label="Document name" value={title} autoFocus onCommit={(v) => editor.saved({ ...editor.file, name: `${v}.satz` }, '')} />
@@ -273,11 +272,10 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         </div>
         <div className="bar-mid">{!overview && <Switcher editor={editor} />}</div>
         <div className="bar-side end">
-          <button
-            type="button"
-            className="tool zoom"
-            aria-label="Zoom"
-            title="Zoom"
+          <Button
+            variant="tool"
+            className="zoom"
+            label="Zoom"
             aria-haspopup="menu"
             aria-expanded={menu?.sub === 'zoom'}
             onClick={(e) => {
@@ -286,44 +284,35 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             }}
           >
             {zoom}%
-          </button>
-          <button type="button" className="tool palette-button" aria-label="Command palette" title="Search commands, layers and pages" data-action="Command palette" onClick={() => setDialog('palette')}>
-            <Icon name="search" />
-          </button>
-          <button
-            type="button"
-            className="tool toggle"
-            aria-label="Page overview"
-            title="Page overview"
-            data-action="Page overview"
+          </Button>
+          <Button variant="tool" className="palette-button" tip="Search commands, layers and pages" action="Command palette" onClick={() => setDialog('palette')} icon="search" />
+          <Button
+            variant="tool"
+            className="toggle"
+            action="Page overview"
             aria-pressed={overview}
             onClick={() => editor.toggleOverview()}
-          >
-            <Icon name="pages" />
-          </button>
+            icon="pages"
+          />
           <span className="sep" />
-          <button type="button" className="tool" aria-label="Version history" title="Version history" data-action="Version history" onClick={() => showDialog('history')}>
-            <Icon name="clock" />
-          </button>
-          <button type="button" className="tool" aria-label="Settings" title="Settings" data-action="Settings" onClick={() => setDialog('settings')}>
-            <Icon name="settings" />
-          </button>
-          <button
-            type="button"
-            className="tool pf-count"
+          <Button variant="tool" action="Version history" onClick={() => showDialog('history')} icon="clock" />
+          <Button variant="tool" action="Settings" onClick={() => setDialog('settings')} icon="settings" />
+          <Button
+            variant="tool"
+            className="pf-count"
             data-sev={errors ? 'error' : issues.length ? 'warn' : undefined}
-            aria-label={issues.length ? `Preflight, ${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
-            title="Preflight and export options"
-            data-action="Preflight"
+            label={issues.length ? `Preflight, ${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
+            tip="Preflight and export options"
+            action="Preflight"
             aria-pressed={preflight}
             onClick={() => editor.togglePreflight()}
           >
             <Icon name={issues.length ? 'warn' : 'ok'} />
             {issues.length > 0 && (errors || issues.length)}
-          </button>
-          <button type="button" className="primary" title={errors ? 'Export: shows the errors first' : 'Export every page'} data-action="Export" onClick={quickExport}>
+          </Button>
+          <Button variant="primary" tip={errors ? 'Export: shows the errors first' : 'Export every page'} action="Export" onClick={quickExport}>
             Export
-          </button>
+          </Button>
         </div>
       </header>
       <Canvas ck={ck} editor={editor} />
@@ -348,11 +337,11 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           items={MENU[menu.sub ?? (selected ? 'selected' : 'none')]
             .filter((t) => !t || !ONLY_WHEN_ABLE.has(t) || (t === 'Table' ? MENU.table : [t]).some((t) => able(editor, ACTIONS.find((a) => a.title === t)!)))
             .map((title) => {
-            if (title === 'Transform' || title === 'Table') return [title, () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), true, undefined, '›']
+            if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
             const a = title && ACTIONS.find((a) => a.title === title)!
             const shows = title && SHOWS[title]
-            if (a && shows) return [shows[0], () => hide(shows[1]), true, !hidden[side(shows[1])], keysOf(a)]
-            return a ? [a.title, () => a.run(editor), able(editor, a), undefined, keysOf(a)] : null
+            if (a && shows) return { label: shows[0], run: () => hide(shows[1]), checked: !hidden[side(shows[1])], keys: keysOf(a) }
+            return a ? { label: a.title, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger } : null
           })}
         />
       )}

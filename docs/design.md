@@ -86,8 +86,9 @@ titles are enforced by `web/src/design.test.ts` and `web/src/commands.test.ts`; 
 
 - Selected: `--selected` background and `--text`, the same for rows, tabs and segments.
 - Buttons: primary has the accent fill and 600 text, at most one per dialog or bar, last in
-  its row. Secondary (`.button`) has the `--input` fill. Icon buttons have no fill until
-  hover. Destructive actions use `--bad` text, never a red fill.
+  its row. Secondary has the `--input` fill. Icon buttons have no fill until
+  hover. Destructive actions use `--bad` text, never a red fill. Deleting a saved item (a preset, a
+  project) is a trash icon button that turns `--bad` on hover; a minus removes a row.
 - Shortcuts: keycap chips in dialogs, the palette and tooltips, mouse actions too ("Ctrl"
   + "click"); plain `--muted` text in menus; buttons carry no keycap. A tooltip shows the
   keys its action is bound to now, so a rebound shortcut shows up there too.
