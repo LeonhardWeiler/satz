@@ -3,6 +3,7 @@ import { Engine } from './engine/engine'
 import { firstPage, type Editor } from './editor'
 import { ask, begin, findGranted, open, openProject, projects, removeProject, show, type Project } from './file'
 import { Icon } from './icons'
+import { Modal } from './Popover'
 import type { Snapshot } from './types'
 import booklet from '../../examples/booklet.satz?url'
 import poster from '../../examples/poster.satz?url'
@@ -39,7 +40,6 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
   const [list, setList] = useState<Project[]>([])
   const [thumbs, setThumbs] = useState<(Uint8Array | undefined)[]>([])
   useEffect(() => {
-    ref.current!.showModal()
     ref.current!.focus()
     void load(setList)
     void Promise.all(
@@ -76,6 +76,7 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
       editor.fail(`Could not open ${name}: ${(e as Error).message}. Create a new document instead.`)
     }
   }
+  const back = () => editor.project && show(editor, editor.project)
   const remove = async (p: Project) => {
     if (!(await ask(`Delete ${p.name} from this browser?`, 'Delete'))) return
     await removeProject(editor, p.id).catch((e: unknown) => editor.fail(`Could not delete ${p.name}: ${(e as Error).message}.`))
@@ -83,21 +84,17 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
   }
 
   return (
-    <dialog
-      ref={ref}
-      className="home"
-      aria-label="Projects"
-      tabIndex={-1}
-      onCancel={(e) => {
-        e.preventDefault()
-        if (editor.project) show(editor, editor.project)
-      }}
-    >
+    <Modal ref={ref} className="home" aria-label="Projects" tabIndex={-1} onClose={back}>
       <header className="home-bar">
         <div className="brand">
           <span className="mark" aria-hidden="true" />
           <h1>Satz</h1>
         </div>
+        {editor.project && (
+          <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={back}>
+            <Icon name="close" />
+          </button>
+        )}
       </header>
       <section className="home-main">
         <h2>Projects</h2>
@@ -140,6 +137,6 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
         </ul>
       </section>
       {children}
-    </dialog>
+    </Modal>
   )
 }

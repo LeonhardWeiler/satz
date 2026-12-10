@@ -137,3 +137,17 @@ test('the palette inserts the date into the edited text', async ({ page }) => {
   await page.keyboard.type('b')
   await expect(page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^a.+b$/ })).toBeVisible()
 })
+
+test('a command that opens a dialog keeps it open, and its close button closes it', async ({ page }) => {
+  await open(page)
+  for (const name of ['Settings', 'Version history']) {
+    await page.keyboard.press('Control+k')
+    await palette(page).getByRole('textbox', { name: 'Search' }).fill(name)
+    await expect(palette(page).getByRole('option').first()).toContainText(name)
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name })
+    await expect(palette(page)).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+})

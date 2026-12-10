@@ -205,25 +205,6 @@ export function Picker({
 
   useEffect(() => ref.current?.focus(), [])
 
-  useEffect(() => {
-    const down = (e: globalThis.PointerEvent) => {
-      const t = e.target as Node
-      if (!ref.current?.contains(t) && !owner?.current?.contains(t) && !(t instanceof Element && t.closest('[role=menu]'))) onClose(false)
-    }
-    const key = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopPropagation()
-      onClose(true)
-    }
-    document.addEventListener('pointerdown', down, true)
-    document.addEventListener('keydown', key, true)
-    return () => {
-      document.removeEventListener('pointerdown', down, true)
-      document.removeEventListener('keydown', key, true)
-    }
-  }, [owner, onClose])
-
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     if (!(e.buttons & 1)) return
     const r = e.currentTarget.getBoundingClientRect()
@@ -251,6 +232,8 @@ export function Picker({
       role="dialog"
       aria-label={label}
       tabIndex={-1}
+      owner={() => owner?.current}
+      onClose={onClose}
       onCopy={(e) => {
         if (mode !== 'cmyk' || typeof cmyk === 'number' || !('cmyk' in cmyk)) return
         e.clipboardData.setData('text/plain', cmykText(cmyk.cmyk))

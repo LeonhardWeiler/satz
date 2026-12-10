@@ -118,6 +118,8 @@ export default defineConfig({
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/ColorPicker.tsx', 'src/Canvas.tsx'], rules: { 'satz/no-hex-color': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/controls.tsx'], rules: { 'satz/primitives': 'error' } },
       { files: ['src/**'], rules: { 'satz/no-cached-rejection': 'error', 'satz/no-shortcut-in-title': 'error' } },
+      { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/file.ts'], rules: { 'satz/one-modal': 'error' } },
+      { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/Tooltip.tsx', 'src/main.tsx', 'src/**/*.test.ts'], rules: { 'satz/dismiss-in-popover': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/main.tsx', 'src/exportWorker.ts', 'src/settings.ts'], rules: { 'satz/way-out': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/SettingsDialog.tsx', 'src/Shortcuts.tsx', 'src/Properties.tsx'], rules: { 'satz/no-unit-text': 'error' } },
       { files: ['sw.js'], env: { serviceworker: true }, globals: { CACHE: 'readonly', FILES: 'readonly' }, rules: Object.fromEntries(['argument', 'assignment', 'call', 'member-access', 'return'].map((r) => [`typescript/no-unsafe-${r}`, 'off'])) },

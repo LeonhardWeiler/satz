@@ -5,6 +5,7 @@ import { begin, discard, open } from './file'
 import { Field, RadioGroup, Segmented, Select, type Radio } from './controls'
 import { length, setSettings, useSettings, type DocPreset } from './settings'
 import { Icon } from './icons'
+import { Modal } from './Popover'
 import type { Snapshot } from './types'
 import type { ColorMode, Grid } from './model'
 
@@ -69,7 +70,6 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
   const [preset, setPreset] = useState<string | null>(null)
   const [name, setName] = useState('')
   useEffect(() => {
-    ref.current!.showModal()
     ref.current!.querySelector<HTMLElement>('[role=radio][aria-checked=true]')?.focus()
   }, [])
 
@@ -116,14 +116,11 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
   }
 
   return (
-    <dialog
+    <Modal
       ref={ref}
       className="start"
       aria-label="New document"
-      onCancel={(e) => {
-        e.preventDefault()
-        onClose()
-      }}
+      onClose={onClose}
       onKeyDown={(e) => {
         const target = e.target as HTMLElement
         if (e.key === 'Enter' && (target.matches('.format') || target === ref.current)) {
@@ -223,6 +220,6 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
           </button>
         </footer>
       </form>
-    </dialog>
+    </Modal>
   )
 }

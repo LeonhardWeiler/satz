@@ -89,3 +89,15 @@ run(
   ['<div role="tree" />', '<button role="tab" />', '<Popover role={role} />'],
   ['<div role="tablist" />', '<div role="listbox" />', '<div role="radiogroup" />', '<Popover role="menu" />'],
 )
+
+run(
+  'one-modal',
+  ['<Modal className="palette" onClose={close} />', 'dialog.close()', 'const dialog = 1'],
+  ['<dialog className="palette" />', 'ref.current!.showModal()', 'd.showModal()'],
+)
+
+run(
+  'dismiss-in-popover',
+  ['canvas.addEventListener("pointerdown", down)', 'document.addEventListener("keydown", key)', 'el.addEventListener("pointerdown", f, true)'],
+  ['document.addEventListener("pointerdown", down, true)', 'window.addEventListener("pointerdown", down)', 'addEventListener("pointerdown", down)'],
+)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Select } from './controls'
 import { Icon, type IconName } from './icons'
+import { Modal } from './Popover'
 import { setSettings, useSettings, type Unit } from './settings'
 import { Shortcuts } from './Shortcuts'
 
@@ -35,12 +36,11 @@ export function Settings({ page: first = 'general', onClose }: { page?: Settings
   const { unit, theme, layers, screenMm } = useSettings()
   useEffect(() => {
     const d = ref.current!
-    d.showModal()
     ;(d.querySelector<HTMLElement>('.help-search') ?? d.querySelector<HTMLElement>('nav [aria-current]'))!.focus()
   }, [])
   const [, how = '', w = 0, h, r = 0] = REFERENCES.get(reference) ?? []
   return (
-    <dialog ref={ref} className="settings" aria-label="Settings" onClose={onClose} onClick={(e) => e.target === e.currentTarget && ref.current!.close()}>
+    <Modal ref={ref} className="settings" aria-label="Settings" onClose={onClose}>
       <nav aria-label="Settings pages">
         <h2>Settings</h2>
         {Object.entries(PAGES).map(([p, [title, icon]]) => (
@@ -53,7 +53,7 @@ export function Settings({ page: first = 'general', onClose }: { page?: Settings
       <div className="settings-pane">
         <header>
           <h3>{PAGES[page][0]}</h3>
-          <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={() => ref.current!.close()}>
+          <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
@@ -89,6 +89,6 @@ export function Settings({ page: first = 'general', onClose }: { page?: Settings
         )}
         {page === 'shortcuts' && <Shortcuts />}
       </div>
-    </dialog>
+    </Modal>
   )
 }
