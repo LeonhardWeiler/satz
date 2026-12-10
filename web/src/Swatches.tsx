@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { fromRgb, neutral, resolve, rgb, type Color } from './color'
 import { Chip, NO_SCOPE, Picker, SwatchOption } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
-import { NameInput, nextName, Section } from './controls'
+import { Listbox, NameInput, nextName, Section } from './controls'
 import { scopeOf, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { docked } from './Popover'
@@ -49,8 +49,8 @@ export function Swatches({ editor }: { editor: Editor }) {
         </button>
       }
     >
-      <div ref={list} role="listbox" aria-label="Swatches" className="swatch-list">
-        {swatches.map((s) => (
+      <Listbox ref={list} label="Swatches" className="swatch-list" items={swatches.map((s) => s.id)} selected={(id) => id === editing}>
+        {(option) => swatches.map((s) => (
           <div
             key={s.id}
             className="swatch-row"
@@ -70,7 +70,7 @@ export function Swatches({ editor }: { editor: Editor }) {
                 <NameInput label="Swatch name" value={s.name} autoFocus onCommit={(name) => editor.apply({ type: 'setSwatch', id: s.id, name })} />
               </div>
             ) : (
-              <SwatchOption swatch={s} mode={mode} selected={s.id === editing} onPick={() => setEditing(s.id)} />
+              <SwatchOption swatch={s} mode={mode} option={option(s.id)} onPick={() => setEditing(s.id)} />
             )}
             {renaming !== s.id && (
               <button
@@ -85,7 +85,7 @@ export function Swatches({ editor }: { editor: Editor }) {
             )}
           </div>
         ))}
-      </div>
+      </Listbox>
       {menu &&
         createPortal(
           <ContextMenu

@@ -1,4 +1,4 @@
-import { Field, Group, Section, Segmented, Select, Sides, useSides } from './controls'
+import { Field, Group, RadioGroup, Section, Segmented, Select, Sides, useSides } from './controls'
 import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Layout, Node, Props, Size } from './model'
@@ -7,7 +7,7 @@ import { Bindable } from './Variables'
 const SPOTS = ['start', 'center', 'end'] as const
 const ROWS = ['top', 'center', 'bottom']
 const COLUMNS = ['left', 'center', 'right']
-const STEPS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+const CELLS = ROWS.flatMap((_, r) => COLUMNS.map((_, c) => [r, c] as const))
 const SPACING = { packed: 'Fixed', spaceBetween: 'Space between' }
 const PADDING = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const
 
@@ -80,42 +80,24 @@ export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node &
         {!each && sides}
       </div>
       <div className="auto-layout">
-        <div
-          role="radiogroup"
-          aria-label="Alignment"
+        <RadioGroup
+          label="Alignment"
           className="align-grid"
-          onKeyDown={(e) => {
-            const step = STEPS[e.key]
-            if (!step) return
-            const [dr, dc] = step
-            e.preventDefault()
-            const cells = [...e.currentTarget.children] as HTMLElement[]
-            const i = Math.max(cells.indexOf(document.activeElement as HTMLElement), 0)
-            const r = Math.min(Math.max(Math.floor(i / 3) + dr, 0), 2)
-            const c = Math.min(Math.max((i % 3) + dc, 0), 2)
-            align(r, c)
-            cells[r * 3 + c]?.focus()
+          columns={3}
+          items={CELLS}
+          checked={([r, c]) => {
+            const [main, cross] = horizontal ? [c, r] : [r, c]
+            return SPOTS[cross] === node.alignCross && (between ? main === 0 : SPOTS[main] === node.alignMain)
           }}
         >
-          {ROWS.map((row, r) =>
-            COLUMNS.map((column, c) => {
-              const [main, cross] = horizontal ? [c, r] : [r, c]
-              const checked = SPOTS[cross] === node.alignCross && (between ? main === 0 : SPOTS[main] === node.alignMain)
-              return (
-                <button
-                  key={`${row} ${column}`}
-                  type="button"
-                  role="radio"
-                  aria-checked={checked}
-                  aria-label={`Align ${row} ${column}`}
-                  title={`Align ${row} ${column}`}
-                  tabIndex={checked ? 0 : -1}
-                  onClick={() => align(r, c)}
-                />
-              )
-            }),
-          )}
-        </div>
+          {(radio) =>
+            CELLS.map((cell) => {
+              const [r, c] = cell
+              const name = `Align ${ROWS[r]} ${COLUMNS[c]}`
+              return <button key={name} type="button" {...radio(cell)} aria-label={name} title={name} onClick={() => align(r, c)} />
+            })
+          }
+        </RadioGroup>
         <div className="auto-layout-gap">
           <Bindable editor={editor} id={node.id} prop="gap" title="Gap" label="Gap">
             <Field label="Gap" unit="length" min={-Infinity} reset={0} value={node.gap} onCommit={(gap) => set({ gap })} />

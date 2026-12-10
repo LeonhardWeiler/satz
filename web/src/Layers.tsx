@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { roam } from './controls'
+import { LINE, rove } from './controls'
 import { useEditor, type Editor } from './editor'
 import { enter } from './keys'
 import { Icon, KindIcon } from './icons'
@@ -50,7 +50,7 @@ export function Layers({ editor }: { editor: Editor }) {
   const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
     const items = [...e.currentTarget.querySelectorAll('.layer-name')]
     const item = (e.target as HTMLElement).closest<HTMLElement>('[role=treeitem]')
-    if (roam(e, items)) {
+    if (rove(e, items, LINE)) {
       const to = document.activeElement?.closest<HTMLElement>('[role=treeitem]')
       if (e.shiftKey && to && to !== item) select(to.dataset.id!, e)
       return

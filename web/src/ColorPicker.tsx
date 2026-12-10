@@ -27,7 +27,7 @@ import {
   type ColorMode,
   type Hsv,
 } from './color'
-import { Field, nextName, Select } from './controls'
+import { Field, Listbox, nextName, Select, Tabs, type Option } from './controls'
 import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Scope, Swatch } from './model'
@@ -48,13 +48,13 @@ export const NO_SCOPE: Scope = { swatches: [], collections: [], variables: [], m
 
 export const ink = (c: Color, mode: ColorMode) => (typeof c === 'object' && 'cmyk' in c ? c.cmyk.map((v, i) => 'CMYK'.charAt(i) + Math.round(v * 100)).filter((s) => !/^.0$/.test(s)).join(' ') || 'K0' : mode === 'cmyk' ? 'RGB' : '')
 
-export function SwatchOption({ swatch, mode, selected, onPick }: { swatch: Swatch; mode: ColorMode; selected: boolean; onPick: () => void }) {
+export function SwatchOption({ swatch, mode, option, onPick }: { swatch: Swatch; mode: ColorMode; option: Option; onPick: () => void }) {
   const values = ink(swatch.color, mode)
   const kind = swatch.spot ? 'Spot color' : 'Process color'
   const warn = values === 'RGB'
   const inks = warn ? 'RGB only, converted to CMYK when printed' : colorText(swatch.color, NO_SCOPE)
   return (
-    <button type="button" role="option" aria-selected={selected} className="swatch-option" title={`${swatch.name} · ${kind} · ${inks}`} onClick={onPick}>
+    <button type="button" {...option} className="swatch-option" title={`${swatch.name} · ${kind} · ${inks}`} onClick={onPick}>
       <Chip color={swatch.color} scope={NO_SCOPE} />
       <span className="swatch-name">{swatch.name}</span>
       <span className="swatch-ink" data-ink={values} />
@@ -284,13 +284,7 @@ export function Picker({
         )}
       </header>
       {children}
-      <div role="tablist" className="tabs">
-        {(editor || scope.swatches.length + colors.length ? (['custom', 'harmony', 'swatches'] as const) : (['custom', 'harmony'] as const)).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-            {TABS[t]}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Color" tabs={editor || scope.swatches.length + colors.length ? (['custom', 'harmony', 'swatches'] as const) : (['custom', 'harmony'] as const)} value={tab} name={(t) => TABS[t]} onChange={setTab} />
       {tab === 'harmony' ? (
         <>
           <Wheel hsv={state.hsv} rule={rule} set={set} />
@@ -320,42 +314,48 @@ export function Picker({
           )}
         </>
       ) : tab === 'swatches' ? (
-        <div role="listbox" aria-label="Swatches" className="swatch-list">
-          {scope.swatches.length + colors.length === 0 && (
-            <p className="empty">No swatches or color variables yet.</p>
+        <Listbox
+          label="Swatches"
+          className="swatch-list"
+          items={[...colors.map((v) => v.id), ...scope.swatches.map((s) => s.id)]}
+          selected={(id) => id === bound}
+          empty={<p className="empty">No swatches or color variables yet.</p>}
+        >
+          {(option) => (
+            <>
+              {colors.length > 0 && <h3>Variables</h3>}
+              {colors.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  {...option(v.id)}
+                  className="swatch-option"
+                  title={v.name}
+                  onClick={() => {
+                    onChange({ variable: v.id, alpha: 1 })
+                    onClose(true)
+                  }}
+                >
+                  <Chip color={{ variable: v.id, alpha: 1 }} scope={scope} />
+                  <span className="swatch-name">{v.name}</span>
+                </button>
+              ))}
+              {colors.length > 0 && scope.swatches.length > 0 && <h3>Swatches</h3>}
+              {scope.swatches.map((sw) => (
+                <SwatchOption
+                  key={sw.id}
+                  swatch={sw}
+                  mode={mode}
+                  option={option(sw.id)}
+                  onPick={() => {
+                    onChange({ swatch: sw.id, tint: 1, alpha: 1 })
+                    onClose(true)
+                  }}
+                />
+              ))}
+            </>
           )}
-          {colors.length > 0 && <h3>Variables</h3>}
-          {colors.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              role="option"
-              aria-selected={v.id === bound}
-              className="swatch-option"
-              title={v.name}
-              onClick={() => {
-                onChange({ variable: v.id, alpha: 1 })
-                onClose(true)
-              }}
-            >
-              <Chip color={{ variable: v.id, alpha: 1 }} scope={scope} />
-              <span className="swatch-name">{v.name}</span>
-            </button>
-          ))}
-          {colors.length > 0 && scope.swatches.length > 0 && <h3>Swatches</h3>}
-          {scope.swatches.map((sw) => (
-            <SwatchOption
-              key={sw.id}
-              swatch={sw}
-              mode={mode}
-              selected={sw.id === bound}
-              onPick={() => {
-                onChange({ swatch: sw.id, tint: 1, alpha: 1 })
-                onClose(true)
-              }}
-            />
-          ))}
-        </div>
+        </Listbox>
       ) : (
         <>
           <div

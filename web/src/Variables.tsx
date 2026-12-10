@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Chip, ColorPicker } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
 import { neutral } from './color'
-import { Check, Field, FontSelect, NameInput, nextName, Section, Select } from './controls'
+import { Check, Field, FontSelect, Listbox, Menu, MenuItem, NameInput, nextName, Section, Select } from './controls'
 import { scopeOf, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { BINDABLE, type Bindable as Prop, type Modes, type Typeface, type Value, type Variable } from './model'
@@ -277,6 +277,8 @@ export function Bindable({
   const variable = snapshot.variables.find((v) => v.id === bound)
   const kind = prop === 'font' ? 'font' : 'number'
   const numbers = snapshot.variables.filter((v) => kindOf(v) === kind)
+  const creates = !numbers.length && kind === 'number' && typeof field.value === 'number'
+  const anchor = () => ref.current!.getBoundingClientRect()
   const bind = (variable: string | null) => {
     setOpen(false)
     editor.apply({ type: 'bind', id, prop, variable })
@@ -304,7 +306,7 @@ export function Bindable({
             className="pill"
             aria-label={`${title}: ${variable.name}`}
             title={`${title}: ${variable.name}`}
-            aria-haspopup="listbox"
+            aria-haspopup={creates ? 'menu' : 'listbox'}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
           >
@@ -329,7 +331,7 @@ export function Bindable({
             className="icon-button bind-button"
             aria-label={`Apply variable to ${title}`}
             title="Apply variable"
-            aria-haspopup="listbox"
+            aria-haspopup={creates ? 'menu' : 'listbox'}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
           >
@@ -337,24 +339,32 @@ export function Bindable({
           </button>
         </>
       )}
-      {open && (
-        <Popover anchor={() => ref.current!.getBoundingClientRect()} side="left" className={numbers.length ? 'menu' : 'menu plain'} role="listbox" aria-label={`${KINDS[kind]} variables`}>
-          {numbers.length === 0 &&
-            (kind === 'number' && typeof field.value === 'number' ? (
-              <button type="button" className="menu-item" onClick={create}>
-                <span>Create from value</span>
-              </button>
-            ) : (
-              <p className="menu-empty">No {kind} variables yet. Add them under Variables.</p>
-            ))}
-          {numbers.map((v) => (
-            <button key={v.id} type="button" role="option" aria-selected={v.id === bound} className="menu-item" onClick={() => bind(v.id)}>
-              <span>{v.id === bound && <Icon name="check" />}</span>
-              <span>{v.name}</span>
-            </button>
-          ))}
-        </Popover>
-      )}
+      {open &&
+        (creates ? (
+          <Menu anchor={anchor} side="left" className="plain" label={`${KINDS[kind]} variables`}>
+            <MenuItem onClick={create}>
+              <span>Create from value</span>
+            </MenuItem>
+          </Menu>
+        ) : (
+          <Listbox
+            anchor={anchor}
+            className={numbers.length ? 'menu' : 'menu plain'}
+            label={`${KINDS[kind]} variables`}
+            items={numbers}
+            selected={(v) => v.id === bound}
+            empty={<p className="menu-empty">No {kind} variables yet. Add them under Variables.</p>}
+          >
+            {(option) =>
+              numbers.map((v) => (
+                <button key={v.id} type="button" {...option(v)} className="menu-item" onClick={() => bind(v.id)}>
+                  <span>{v.id === bound && <Icon name="check" />}</span>
+                  <span>{v.name}</span>
+                </button>
+              ))
+            }
+          </Listbox>
+        ))}
     </div>
   )
 }

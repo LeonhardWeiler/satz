@@ -2669,7 +2669,6 @@ input[type='checkbox']:active {
   align-items: center;
   gap: 16px;
   padding: 4px;
-  outline: none;
 }
 
 .ov-split {
@@ -2723,7 +2722,6 @@ input[type='checkbox']:active {
   gap: 16px;
   padding: 8px;
   border-radius: 6px;
-  outline: none;
 }
 
 .ov-item {

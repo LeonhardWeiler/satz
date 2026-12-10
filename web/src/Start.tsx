@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Engine } from './engine/engine'
 import { MM, type Editor } from './editor'
 import { begin, discard, open } from './file'
-import { Field, Segmented, Select } from './controls'
+import { Field, RadioGroup, Segmented, Select, type Radio } from './controls'
 import { length, setSettings, useSettings, type DocPreset } from './settings'
 import { Icon } from './icons'
 import type { Snapshot } from './types'
@@ -49,10 +49,10 @@ const A5: DocPreset = { name: '', w: 148 * MM, h: 210 * MM, pages: 8, facing: tr
 const plural = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`
 const mm = (pt: number) => length(pt).split(' ')[0]
 
-function Tile({ name, w, h, checked, detail, onPick }: { name: string; w: number; h: number; checked: boolean; detail: string; onPick: () => void }) {
+function Tile({ name, w, h, radio, detail, onPick }: { name: string; w: number; h: number; radio: Radio; detail: string; onPick: () => void }) {
   const k = 64 / (594 * MM)
   return (
-    <button type="button" role="radio" className="format" aria-checked={checked} tabIndex={checked ? 0 : -1} onClick={onPick}>
+    <button type="button" {...radio} className="format" onClick={onPick}>
       <span className="format-box">
         <span style={{ width: Math.min(w * k, 64), height: Math.min(h * k, 64) }} />
       </span>
@@ -126,14 +126,7 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
       }}
       onKeyDown={(e) => {
         const target = e.target as HTMLElement
-        const tiles = [...ref.current!.querySelectorAll<HTMLElement>('.format')]
-        const at = tiles.indexOf(target)
-        if (at >= 0 && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
-          e.preventDefault()
-          const next = tiles[Math.max(0, Math.min(tiles.length - 1, at + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1)))]
-          next?.click()
-          next?.focus()
-        } else if (e.key === 'Enter' && (at >= 0 || target === ref.current)) {
+        if (e.key === 'Enter' && (target.matches('.format') || target === ref.current)) {
           e.preventDefault()
           void create()
         } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyO') {
@@ -159,31 +152,38 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
           {saved.length > 0 && (
             <>
               <h3>Saved</h3>
-              <div className="formats" role="radiogroup" aria-label="Saved presets">
-                {saved.map((p) => (
-                  <div key={p.name} className="saved">
-                    <Tile name={p.name} w={p.w} h={p.h} checked={preset === p.name} detail={`${formatOf(p.w, p.h)}, ${plural(p.pages)}`} onPick={() => pick(p)} />
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={`Delete preset ${p.name}`}
-                      title="Delete preset"
-                      onClick={() => setSettings({ docPresets: saved.filter((q) => q !== p) })}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <RadioGroup label="Saved presets" className="formats" items={saved} checked={(p) => preset === p.name}>
+                {(radio) =>
+                  saved.map((p) => (
+                    <div key={p.name} className="saved">
+                      <Tile name={p.name} w={p.w} h={p.h} radio={radio(p)} detail={`${formatOf(p.w, p.h)}, ${plural(p.pages)}`} onPick={() => pick(p)} />
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Delete preset ${p.name}`}
+                        title="Delete preset"
+                        onClick={() => {
+                          setSettings({ docPresets: saved.filter((q) => q !== p) })
+                          if (preset === p.name) setPreset(null)
+                        }}
+                      >
+                        <Icon name="close" />
+                      </button>
+                    </div>
+                  ))
+                }
+              </RadioGroup>
             </>
           )}
           <h3>Formats</h3>
-          <div className="formats" role="radiogroup" aria-label="Format">
-            {FORMATS.map(([n, a, b]) => {
-              const [fw, fh] = size(a * MM, b * MM)
-              return <Tile key={n} name={n} w={fw} h={fh} checked={!preset && format === n} detail={`${mm(fw)} × ${mm(fh)}`} onPick={() => set({ w: fw, h: fh })} />
-            })}
-          </div>
+          <RadioGroup label="Format" className="formats" items={FORMATS} checked={([n]) => !preset && format === n}>
+            {(radio) =>
+              FORMATS.map((f) => {
+                const [fw, fh] = size(f[1] * MM, f[2] * MM)
+                return <Tile key={f[0]} name={f[0]} w={fw} h={fh} radio={radio(f)} detail={`${mm(fw)} × ${mm(fh)}`} onPick={() => set({ w: fw, h: fh })} />
+              })
+            }
+          </RadioGroup>
         </div>
         <section className="start-details" aria-label="Preset details">
           <div className="start-name">
