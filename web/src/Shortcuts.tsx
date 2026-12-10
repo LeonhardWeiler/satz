@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { ACTIONS, type Action } from './commands'
 import { comboOf, keysOf } from './keys'
-import { Keys } from './controls'
-import { Icon } from './icons'
+import { Button, Keys } from './controls'
 import { setSettings, settings, useSettings } from './settings'
 
 const GESTURES: Record<string, [string, string][]> = {
@@ -83,9 +82,9 @@ export function Shortcuts() {
       <div className="settings-tools">
         <input className="help-search" aria-label="Search shortcuts" placeholder="Search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
         {Object.keys(remapped).length > 0 && (
-          <button type="button" className="button" onClick={() => setSettings({ keys: {} })}>
+          <Button variant="secondary" onClick={() => setSettings({ keys: {} })}>
             Reset shortcuts
-          </button>
+          </Button>
         )}
       </div>
       {note && (
@@ -102,16 +101,13 @@ export function Shortcuts() {
                 <div key={r.title} className="help-r" data-remapped={r.title in remapped || undefined}>
                   <span>{mark(r.title, q)}</span>
                   {r.title in remapped && (
-                    <button type="button" className="icon-button" aria-label={`Reset ${r.title}`} title="Reset to the default" onClick={() => setNote(assign(r as Action, null))}>
-                      <Icon name="reset" />
-                    </button>
+                    <Button variant="icon" label={`Reset ${r.title}`} tip="Reset to the default" onClick={() => setNote(assign(r as Action, null))} icon="reset" />
                   )}
                   {'group' in r ? (
-                    <button
-                      type="button"
+                    <Button
                       className="help-keys"
-                      aria-label={`Shortcut for ${r.title}`}
-                      title="Click and press new keys, Backspace for the default"
+                      label={`Shortcut for ${r.title}`}
+                      tip="Click and press new keys, Backspace for the default"
                       data-recording={recording === r.title || undefined}
                       onClick={() => setRecording(r.title)}
                       onBlur={() => setRecording(null)}
@@ -126,7 +122,7 @@ export function Shortcuts() {
                       }}
                     >
                       {recording === r.title ? <span className="keys-hint">Press a key · <Keys keys="Esc" /> cancels</span> : <Keys keys={keys(r)} />}
-                    </button>
+                    </Button>
                   ) : (
                     <Keys keys={r.keys} />
                   )}

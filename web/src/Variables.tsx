@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Chip, ColorPicker } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
 import { neutral } from './color'
-import { Check, Field, FontSelect, Listbox, Menu, MenuItem, NameInput, nextName, Section, Select } from './controls'
+import { Button, Check, Field, FontSelect, Listbox, Menu, MenuItem, NameInput, nextName, Section, Select } from './controls'
 import { scopeOf, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { BINDABLE, type Bindable as Prop, type Modes, type Typeface, type Value, type Variable } from './model'
@@ -83,14 +83,12 @@ export function Variables({ editor }: { editor: Editor }) {
                 </div>
               ) : (
                 <>
-                  <button type="button" className="var" aria-haspopup="dialog" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
+                  <Button className="var" aria-haspopup="dialog" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
                     <Icon name={KIND_ICONS[kindOf(v)]} />
                     <span className="var-name">{v.name}</span>
                     <span className="var-value">{preview(v)}</span>
-                  </button>
-                  <button type="button" className="swatch-delete" aria-label={`Delete ${v.name}`} title="Delete variable" onClick={() => remove(v.id)}>
-                    <Icon name="minus" />
-                  </button>
+                  </Button>
+                  <Button className="swatch-delete" label={`Delete ${v.name}`} tip="Delete variable" onClick={() => remove(v.id)} icon="minus" />
                 </>
               )}
             </div>
@@ -104,10 +102,10 @@ export function Variables({ editor }: { editor: Editor }) {
             label="Variable"
             onClose={() => setRowMenu(null)}
             items={[
-              ['Edit', () => setOpen(rowMenu.id), true],
-              ['Rename', () => rename(rowMenu.id), true],
-              ['Duplicate', () => duplicate(rowMenu.id), true],
-              ['Delete', () => remove(rowMenu.id), true],
+              { label: 'Edit', run: () => setOpen(rowMenu.id) },
+              { label: 'Rename', run: () => rename(rowMenu.id) },
+              { label: 'Duplicate', run: () => duplicate(rowMenu.id) },
+              { label: 'Delete', run: () => remove(rowMenu.id), danger: true },
             ]}
           />,
           document.body,
@@ -119,7 +117,7 @@ export function Variables({ editor }: { editor: Editor }) {
             side="bottom"
             label="Create variable"
             onClose={() => setMenu(null)}
-            items={(Object.keys(KINDS) as Kind[]).map((k): [string, () => void, boolean] => [KINDS[k], () => add(k), true])}
+            items={(Object.keys(KINDS) as Kind[]).map((k) => ({ label: KINDS[k], run: () => add(k) }))}
           />,
           document.body,
         )}
@@ -178,28 +176,24 @@ function VariableEditor({ editor, id, fonts, onClose }: { editor: Editor; id: st
               <FontSelect label={label} faces={fonts} value={(value.font ?? fonts[0])?.hash ?? null} compact onChange={(font) => set({ font })} />
             )}
             {c.modes.length > 1 && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`Delete mode ${m.name}`}
-                title={`Delete mode ${m.name}`}
+              <Button
+                variant="icon"
+                label={`Delete mode ${m.name}`}
                 onClick={() => editor.apply({ type: 'deleteMode', collection: c.id, id: m.id })}
-              >
-                <Icon name="minus" />
-              </button>
+                icon="minus"
+              />
             )}
           </div>
         )
       })}
       <div className="row">
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           onClick={() => editor.apply({ type: 'addMode', collection: c.id, name: nextName('Mode', c.modes.map((m) => m.name)) })}
         >
           <Icon name="plus" />
           Add mode
-        </button>
+        </Button>
       </div>
     </Popover>
   )
@@ -284,42 +278,37 @@ export function Bindable({
       {variable ? (
         <div className="field">
           {label && <span className="field-label">{label}</span>}
-          <button
-            type="button"
+          <Button
             className="pill"
-            aria-label={`${title}: ${variable.name}`}
-            title={`${title}: ${variable.name}`}
+            label={`${title}: ${variable.name}`}
             aria-haspopup={creates ? 'menu' : 'listbox'}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
           >
             <Icon name={KIND_ICONS[kind]} size={12} />
             {variable.name}
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Detach variable from ${title}`}
-            title="Detach variable"
+          </Button>
+          <Button
+            variant="icon"
+            label={`Detach variable from ${title}`}
+            tip="Detach variable"
             onClick={() => bind(null)}
-          >
-            <Icon name="detach" />
-          </button>
+            icon="detach"
+          />
         </div>
       ) : (
         <>
           {children}
-          <button
-            type="button"
-            className="icon-button bind-button"
-            aria-label={`Apply variable to ${title}`}
-            title="Apply variable"
+          <Button
+            variant="icon"
+            className="bind-button"
+            label={`Apply variable to ${title}`}
+            tip="Apply variable"
             aria-haspopup={creates ? 'menu' : 'listbox'}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-          >
-            <Icon name="variable" />
-          </button>
+            icon="variable"
+          />
         </>
       )}
       {open &&
@@ -340,10 +329,10 @@ export function Bindable({
           >
             {(option) =>
               numbers.map((v) => (
-                <button key={v.id} type="button" {...option(v)} className="menu-item" onClick={() => bind(v.id)}>
+                <Button key={v.id} {...option(v)} className="menu-item" onClick={() => bind(v.id)}>
                   <span>{v.id === bound && <Icon name="check" />}</span>
                   <span>{v.name}</span>
-                </button>
+                </Button>
               ))
             }
           </Listbox>

@@ -12,6 +12,7 @@ export type Action = {
   can?: (editor: Editor) => boolean
   typing?: 'any' | 'text'
   native?: true
+  danger?: boolean
 }
 
 export type Panel = 'left' | 'right' | 'ui' | 'rulers'
@@ -103,6 +104,7 @@ export const ACTIONS: Action[] = [
   { title: 'Add page', keys: 'Ctrl Alt P', group: 'Pages', run: addPage, typing: 'any' },
   {
     title: 'Delete selected pages',
+    danger: true,
     keys: '',
     group: 'Pages',
     run: (editor) => {
@@ -146,7 +148,7 @@ export const ACTIONS: Action[] = [
     } },
   { title: 'Paste', keys: 'Ctrl V', group: 'Edit', native: true, run: (editor) => editor.paste() },
   { title: 'Duplicate', keys: 'Ctrl D', group: 'Edit', can: selected, run: (editor) => editor.duplicate(editor.selection) },
-  { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => editor.selection.length > 0 || !!editor.guide, run: remove },
+  { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => editor.selection.length > 0 || !!editor.guide, run: remove, danger: true },
   { title: 'Select all', keys: 'Ctrl A', group: 'Edit', can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
   { title: 'Select none', keys: '', group: 'Edit', run: (editor) => editor.set({ selection: [] }) },
   { title: 'Group', keys: 'Ctrl G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },

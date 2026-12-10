@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ContextMenu } from './ContextMenu'
-import { Check, Field, FontSelect, Group, NameInput, nextName, Section, Segmented, Select, Sides, Tabs, useMore, useRowKeys, useSides } from './controls'
+import { Button, Check, Field, FontSelect, Group, NameInput, nextName, Section, Segmented, Select, Sides, Tabs, useMore, useRowKeys, useSides } from './controls'
 import { ColorPicker } from './ColorPicker'
 import { neutral, type Color } from './color'
 import { scopeOf, useEditor, type Editor } from './editor'
@@ -72,8 +72,8 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
   const overrides: Parameters<typeof ContextMenu>[0]['items'] = changed
     ? [
         null,
-        ['Reset to style', () => format({ textStyle: current.id }), true],
-        ['Update style', () => void editor.apply({ type: 'setTextStyle', id: current.id, ...own(first, current.bindings) }), true],
+        { label: 'Reset to style', run: () => format({ textStyle: current.id }) },
+        { label: 'Update style', run: () => void editor.apply({ type: 'setTextStyle', id: current.id, ...own(first, current.bindings) }) },
       ]
     : []
   const create = () => {
@@ -87,18 +87,16 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
   }
   return (
     <>
-      <button
-        type="button"
+      <Button
         className={`specimen${style === '' ? ' none' : ''}`}
-        title="Text style"
-        aria-label="Text style"
+        label="Text style"
         aria-haspopup="menu"
         onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
       >
         <span style={specimen(current)}>{style === null ? 'Mixed' : current ? `${current.name}${changed ? '*' : ''}` : 'No style'}</span>
         {current && <span className="specimen-size">{sizeOf(current)}</span>}
         <Icon name="chevron" />
-      </button>
+      </Button>
       {menu &&
         createPortal(
           <ContextMenu
@@ -107,23 +105,20 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
             label="Text styles"
             onClose={() => setMenu(null)}
             items={[
-              ['No style', () => format({ textStyle: '' }), true, style === ''],
-              ...styles.map((s): [ReactNode, () => void, boolean, boolean] => [
-                <span style={specimen(s)}>{s.name}</span>,
-                () => format({ textStyle: s.id }),
-                true,
-                style === s.id,
-              ]),
+              { label: 'No style', run: () => format({ textStyle: '' }), checked: style === '' },
+              ...styles.map((s) => ({ label: <span style={specimen(s)}>{s.name}</span>, run: () => format({ textStyle: s.id }), checked: style === s.id })),
               ...overrides,
               null,
-              [
-                <span className="menu-action">
-                  <Icon name="plus" />
-                  New text style
-                </span>,
-                create,
-                spans.length > 0,
-              ],
+              {
+                label: (
+                  <span className="menu-action">
+                    <Icon name="plus" />
+                    New text style
+                  </span>
+                ),
+                run: create,
+                disabled: !spans.length,
+              },
             ]}
           />,
           document.body,
@@ -198,18 +193,16 @@ export function TypeOptions({ editor, spans, set, each, paragraph }: { editor: E
   const used = typeOptionsUsed(spans)
   return (
     <>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label="Type options"
-        title={used.length ? `Type options: ${used.join(', ')}` : 'Type options'}
+      <Button
+        variant="icon"
+        label="Type options"
+        tip={used.length ? `Type options: ${used.join(', ')}` : 'Type options'}
         data-used={used.length ? '' : undefined}
         aria-haspopup="dialog"
         aria-expanded={!!at}
         onClick={(e) => setAt(e.currentTarget)}
-      >
-        <Icon name="more" />
-      </button>
+        icon="more"
+      />
       {at && (
             <Dialog label="Type options" at={at} onClose={() => setAt(null)}>
               <Tabs label="Type options" tabs={['Character', 'Paragraph', 'Tabs', ...(axes ? ['Variable' as const] : [])] as const} value={tab} onChange={setTab} />
@@ -291,9 +284,7 @@ function TabStops({ tabs, set }: { tabs: string | null; set: (tabs: Tab[]) => vo
       <Group
         title="Tab stops"
         action={
-          <button type="button" className="icon-button" aria-label="Add tab stop" title="Add tab stop" onClick={() => set([...list, { at: (list.at(-1)?.at ?? 0) + 36, align: 'left', leader: '' }])}>
-            <Icon name="plus" />
-          </button>
+          <Button variant="icon" label="Add tab stop" onClick={() => set([...list, { at: (list.at(-1)?.at ?? 0) + 36, align: 'left', leader: '' }])} icon="plus" />
         }
       />
       {!list.length && <p className="pf-note">No tab stops. Tabs go to every {length(36)}.</p>}
@@ -305,9 +296,7 @@ function TabStops({ tabs, set }: { tabs: string | null; set: (tabs: Tab[]) => vo
             <span className="field-label">Leader</span>
             <NameInput label={`Tab leader ${i + 1}`} value={t.leader} blank onCommit={(leader) => put(i, { leader })} />
           </label>
-          <button type="button" className="icon-button" aria-label={`Remove tab stop ${i + 1}`} title="Remove tab stop" onClick={() => set(without(i))}>
-            <Icon name="minus" />
-          </button>
+          <Button variant="icon" label={`Remove tab stop ${i + 1}`} tip="Remove tab stop" onClick={() => set(without(i))} icon="minus" />
         </div>
       ))}
     </div>
@@ -345,17 +334,14 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
   }
   return (
     <>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label="Insert character"
-        title="Insert character"
+      <Button
+        variant="icon"
+        label="Insert character"
         aria-haspopup="menu"
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => setAt(e.currentTarget)}
-      >
-        <Icon name="omega" />
-      </button>
+        icon="omega"
+      />
       {at &&
         createPortal(
           <ContextMenu
@@ -364,12 +350,12 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
             label="Insert character"
             onClose={() => setAt(null)}
             items={[
-              [<span data-glyph="#">Page number</span>, () => put(PAGE_NUMBER), true, undefined, keysFor('Insert page number')],
-              [<span data-glyph="#">Date</span>, () => put(DATE), true],
+              { label: <span data-glyph="#">Page number</span>, run: () => put(PAGE_NUMBER), keys: keysFor('Insert page number') },
+              { label: <span data-glyph="#">Date</span>, run: () => put(DATE) },
               null,
-              ...CHARACTERS.map(([name, c]): [ReactNode, () => void, boolean] => [<span data-glyph={c.trim() || '␣'}>{name}</span>, () => put(c), true]),
+              ...CHARACTERS.map(([name, c]) => ({ label: <span data-glyph={c.trim() || '␣'}>{name}</span>, run: () => put(c) })),
               null,
-              ['All characters…', () => setAll(at), true],
+              { label: 'All characters…', run: () => setAll(at) },
             ]}
           />,
           document.body,
@@ -408,9 +394,9 @@ function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: str
           {shown.map(([c, name]) => {
             const code = `U+${c.toString(16).toUpperCase().padStart(4, '0')}`
             return (
-              <button key={c} type="button" title={`${name} ${code}`.trim()} aria-label={name || code} onMouseEnter={() => setHover(`${name} ${code}`.trim())} onMouseDown={(e) => e.preventDefault()} onClick={() => put(String.fromCodePoint(c))}>
+              <Button key={c} tip={`${name} ${code}`.trim()} label={name || code} onMouseEnter={() => setHover(`${name} ${code}`.trim())} onMouseDown={(e) => e.preventDefault()} onClick={() => put(String.fromCodePoint(c))}>
                 {String.fromCodePoint(c)}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -550,20 +536,16 @@ function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
   return (
     <div role="group" aria-label={style.name} className="text-style">
       <div className="row">
-        <button type="button" className="icon-button chevron" data-open={open || undefined} aria-expanded={open} aria-label={`Edit ${style.name}`} title={open ? 'Close' : 'Edit'} onClick={() => setOpen(!open)}>
-          <Icon name="chevron" />
-        </button>
+        <Button variant="icon" className="chevron" data-open={open || undefined} aria-expanded={open} label={`Edit ${style.name}`} tip={open ? 'Close' : 'Edit'} onClick={() => setOpen(!open)} icon="chevron" />
         <NameInput label="Text style name" value={style.name} onCommit={(name) => editor.apply({ type: 'setTextStyle', id: style.id, name })} />
         {open && <TypeOptions editor={editor} spans={[style]} set={(p) => editor.apply({ type: 'setTextStyle', id: style.id, ...p })} each={(key, f) => editor.apply({ type: 'setTextStyle', id: style.id, [key]: f(style[key]) })} />}
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={`Delete text style ${style.name}`}
-          title="Delete text style"
+        <Button
+          variant="icon"
+          label={`Delete text style ${style.name}`}
+          tip="Delete text style"
           onClick={() => editor.apply({ type: 'deleteTextStyle', id: style.id })}
-        >
-          <Icon name="minus" />
-        </button>
+          icon="minus"
+        />
       </div>
       {!open && <small className="text-style-sum">{`${style.font?.family ?? 'Source Serif 4'} ${style.font?.style ?? 'Regular'} · ${sizeOf(style)}`}</small>}
       {open && (
@@ -606,9 +588,7 @@ function GrepStyles({ editor, style }: { editor: Editor; style: TextStyle }) {
         title="GREP styles"
         action={
           first && (
-            <button type="button" className="icon-button" aria-label="Add GREP style" title="Add GREP style" onClick={() => set([...style.grep, { pattern: '\\d+', style: first }])}>
-              <Icon name="plus" />
-            </button>
+            <Button variant="icon" label="Add GREP style" onClick={() => set([...style.grep, { pattern: '\\d+', style: first }])} icon="plus" />
           )
         }
       />
@@ -621,9 +601,7 @@ function GrepStyles({ editor, style }: { editor: Editor; style: TextStyle }) {
             </div>
             <Select label={`GREP text style ${i + 1}`} value={g.style} options={others} onChange={(s) => put(i, { style: s })} />
           </div>
-          <button type="button" className="icon-button" aria-label={`Remove GREP style ${i + 1}`} title="Remove GREP style" onClick={() => set(without(i))}>
-            <Icon name="minus" />
-          </button>
+          <Button variant="icon" label={`Remove GREP style ${i + 1}`} tip="Remove GREP style" onClick={() => set(without(i))} icon="minus" />
         </div>
       ))}
     </div>
@@ -721,13 +699,9 @@ export function ContentsSection({ editor, node }: { editor: Editor; node: TextNo
       title="Table of contents"
       actions={
         toc.length ? (
-          <button type="button" className="icon-button" aria-label="Update table of contents" title="Update table of contents" onClick={() => run(toc)}>
-            <Icon name="reset" />
-          </button>
+          <Button variant="icon" label="Update table of contents" onClick={() => run(toc)} icon="reset" />
         ) : (
-          <button type="button" className="icon-button" aria-label="Add table of contents" title="Add table of contents" onClick={() => run([first.id])}>
-            <Icon name="plus" />
-          </button>
+          <Button variant="icon" label="Add table of contents" onClick={() => run([first.id])} icon="plus" />
         )
       }
     >

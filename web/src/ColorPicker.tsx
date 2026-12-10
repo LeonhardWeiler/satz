@@ -27,7 +27,7 @@ import {
   type ColorMode,
   type Hsv,
 } from './color'
-import { Field, Listbox, nextName, Select, Tabs, type Option } from './controls'
+import { Button, Field, Listbox, nextName, Select, Tabs, type Option } from './controls'
 import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Scope, Swatch } from './model'
@@ -54,7 +54,7 @@ export function SwatchOption({ swatch, mode, option, onPick }: { swatch: Swatch;
   const warn = values === 'RGB'
   const inks = warn ? 'RGB only, converted to CMYK when printed' : colorText(swatch.color, NO_SCOPE)
   return (
-    <button type="button" {...option} className="swatch-option" title={`${swatch.name} · ${kind} · ${inks}`} onClick={onPick}>
+    <Button {...option} className="swatch-option" tip={`${swatch.name} · ${kind} · ${inks}`} onClick={onPick}>
       <Chip color={swatch.color} scope={NO_SCOPE} />
       <span className="swatch-name">{swatch.name}</span>
       <span className="swatch-ink" data-ink={values} />
@@ -65,7 +65,7 @@ export function SwatchOption({ swatch, mode, option, onPick }: { swatch: Swatch;
       ) : (
         swatch.spot ? <span className="badge">Spot</span> : <span />
       )}
-    </button>
+    </Button>
   )
 }
 
@@ -74,12 +74,10 @@ export function ColorPicker({ chip, children, ...props }: Props & { editor?: Edi
   const button = useRef<HTMLButtonElement>(null)
   return (
     <>
-      <button
+      <Button
         ref={button}
-        type="button"
         className="swatch"
-        aria-label={props.label}
-        title={props.label}
+        label={props.label}
         aria-haspopup="dialog"
         aria-expanded={!!open}
         onClick={(e) => {
@@ -88,7 +86,7 @@ export function ColorPicker({ chip, children, ...props }: Props & { editor?: Edi
         }}
       >
         {chip ?? <Chip color={props.color} scope={props.scope} />}
-      </button>
+      </Button>
       {open &&
         createPortal(
           <Picker
@@ -249,11 +247,9 @@ export function Picker({
       <header className="picker-header">
         <h2>{title}</h2>
         {editor && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Add to swatches"
-            title="Add to swatches"
+          <Button
+            variant="icon"
+            label="Add to swatches"
             onClick={() => {
               const name = nextName('Swatch', scope.swatches.map((s) => s.name))
               const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(process, 100), spot: false })
@@ -261,9 +257,8 @@ export function Picker({
               onChange({ swatch, tint: 1, alpha: alpha(process) / 100 })
               setTab('swatches')
             }}
-          >
-            <Icon name="plus" />
-          </button>
+            icon="plus"
+          />
         )}
       </header>
       {children}
@@ -274,13 +269,12 @@ export function Picker({
           <Select label="Harmony" value={rule} options={HARMONY_NAMES} onChange={setRule} />
           <div className="picker-harmony" role="group" aria-label="Harmony colors">
             {harmony(state.hsv, rule).map((c, i) => (
-              <button key={HARMONIES[rule][i]} type="button" aria-label={`Harmony color #${hex(fromHsv(c))}`} title={`#${hex(fromHsv(c))}`} style={{ background: `#${hex(fromHsv(c))}` }} onClick={() => set(c)} />
+              <Button key={HARMONIES[rule][i]} label={`Harmony color #${hex(fromHsv(c))}`} tip={`#${hex(fromHsv(c))}`} style={{ background: `#${hex(fromHsv(c))}` }} onClick={() => set(c)} />
             ))}
           </div>
           {editor && (
-            <button
-              type="button"
-              className="button"
+            <Button
+              variant="secondary"
               onClick={() =>
                 editor.batch(() => {
                   const names = scope.swatches.map((s) => s.name)
@@ -293,7 +287,7 @@ export function Picker({
               }
             >
               Add harmony to swatches
-            </button>
+            </Button>
           )}
         </>
       ) : tab === 'swatches' ? (
@@ -308,12 +302,11 @@ export function Picker({
             <>
               {colors.length > 0 && <h3>Variables</h3>}
               {colors.map((v) => (
-                <button
+                <Button
                   key={v.id}
-                  type="button"
                   {...option(v.id)}
                   className="swatch-option"
-                  title={v.name}
+                  tip={v.name}
                   onClick={() => {
                     onChange({ variable: v.id, alpha: 1 })
                     onClose(true)
@@ -321,7 +314,7 @@ export function Picker({
                 >
                   <Chip color={{ variable: v.id, alpha: 1 }} scope={scope} />
                   <span className="swatch-name">{v.name}</span>
-                </button>
+                </Button>
               ))}
               {colors.length > 0 && scope.swatches.length > 0 && <h3>Swatches</h3>}
               {scope.swatches.map((sw) => (

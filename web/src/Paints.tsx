@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ColorPicker } from './ColorPicker'
 import { alpha, colorText, css, neutral, parseColor, withAlpha, type ColorMode } from './color'
-import { Field, NameInput, RowActions, Section, Segmented, Select, useRowKeys } from './controls'
+import { Button, Field, NameInput, RowActions, Section, Segmented, Select, useRowKeys } from './controls'
 import { Icon } from './icons'
 import type { Editor } from './editor'
 import { Dialog } from './Popover'
@@ -214,9 +214,7 @@ function PaintRow({
           {!solid && <Stops paint={p} at={k} scope={scope} select={setAt} set={set} />}
         </ColorPicker>
       ) : image ? (
-        <button type="button" className="swatch static" aria-label="Image settings" title="Image settings" aria-haspopup="dialog" aria-expanded={!!imageAt} onClick={(e) => setImageAt(e.currentTarget)}>
-          <Icon name="image" />
-        </button>
+        <Button className="swatch static" label="Image settings" aria-haspopup="dialog" aria-expanded={!!imageAt} onClick={(e) => setImageAt(e.currentTarget)} icon="image" />
       ) : (
         <span className="swatch static">
           <Icon name="image" />
@@ -259,12 +257,10 @@ function Stops({ paint: p, at, scope, select, set }: { paint: Fill; at: number; 
         }}
       >
         {p.stops.map((s, k) => (
-          <button
+          <Button
             key={keys[k]}
-            type="button"
             className="picker-stop"
-            aria-label={`Stop ${k + 1}`}
-            title={`Stop ${k + 1}`}
+            label={`Stop ${k + 1}`}
             aria-pressed={k === at}
             onFocus={() => select(k)}
             style={{ left: `${s.at * 100}%`, '--color': css(s.color, scope) } as CSSProperties}
@@ -286,9 +282,7 @@ function Stops({ paint: p, at, scope, select, set }: { paint: Fill; at: number; 
       <div className="row">
         <Field label="Position" title="Stop position" unit="%" max={100} value={(p.stops[at]?.at ?? 0) * 100} onCommit={(v) => put(at, v / 100)} />
         {p.stops.length > 2 && (
-          <button type="button" className="icon-button" aria-label="Remove stop" title="Remove stop" onClick={() => remove(at)}>
-            <Icon name="minus" />
-          </button>
+          <Button variant="icon" label="Remove stop" onClick={() => remove(at)} icon="minus" />
         )}
       </div>
     </div>
@@ -342,9 +336,7 @@ function EffectRow({ effect: e, mode, scope, set, onRemove }: { effect: Effect; 
           </span>
         )}
         <Select label="Effect type" value={e.type} options={EFFECTS} onChange={(type) => set({ ...(type === 'blur' ? blur : shadow)(mode), visible: e.visible })} />
-        <button type="button" className="icon-button" aria-label="Effect settings" title="Effect settings" aria-haspopup="dialog" aria-expanded={!!at} onClick={(ev) => setAt(ev.currentTarget)}>
-          <Icon name="adjust" />
-        </button>
+        <Button variant="icon" label="Effect settings" aria-haspopup="dialog" aria-expanded={!!at} onClick={(ev) => setAt(ev.currentTarget)} icon="adjust" />
         <RowActions what={EFFECTS[e.type].toLowerCase()} visible={e.visible} onToggle={() => set({ visible: !e.visible })} onRemove={onRemove} />
       </div>
       {at && (
@@ -387,16 +379,15 @@ function ImageTools({ editor, id, paint: p, set, at, onClose }: { editor: Editor
   return (
     <Dialog label="Image settings" at={at} onClose={onClose}>
       <div className="row">
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           onClick={() => {
             editor.set({ cropping: id })
             onClose()
           }}
         >
           Crop
-        </button>
+        </Button>
       </div>
       <div className="adjust">
         {ADJUST.map((name, i) => {
@@ -409,9 +400,9 @@ function ImageTools({ editor, id, paint: p, set, at, onClose }: { editor: Editor
             </Fragment>
           )
         })}
-        <button type="button" className="button" disabled={adjust.every((v) => !v)} onClick={() => set({ ...p, adjust: [0, 0, 0] })}>
+        <Button variant="secondary" disabled={adjust.every((v) => !v)} onClick={() => set({ ...p, adjust: [0, 0, 0] })}>
           Reset
-        </button>
+        </Button>
       </div>
     </Dialog>
   )

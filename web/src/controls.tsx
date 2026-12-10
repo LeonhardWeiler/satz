@@ -130,8 +130,37 @@ export function Menu({ label, className, onKeyDown, ...props }: { label: string 
   )
 }
 
-export function MenuItem({ checked, className, ...props }: { checked?: boolean } & ComponentProps<'button'>) {
-  return <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} className={`menu-item ${className ?? ''}`} {...props} />
+const VARIANTS = { icon: 'icon-button', tool: 'tool', primary: 'primary', secondary: 'button' }
+
+export function Button({
+  variant,
+  label,
+  tip,
+  action,
+  icon,
+  danger,
+  className,
+  children,
+  ...props
+}: { variant?: keyof typeof VARIANTS; label?: string; tip?: string; action?: string; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
+  const name = label ?? action
+  return (
+    <button
+      type="button"
+      className={[variant && VARIANTS[variant], danger && 'danger', className].filter(Boolean).join(' ') || undefined}
+      aria-label={name}
+      title={tip ?? name}
+      data-action={action}
+      {...props}
+    >
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
+  )
+}
+
+export function MenuItem({ checked, danger, className, ...props }: { checked?: boolean; danger?: boolean } & ComponentProps<'button'>) {
+  return <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} className={['menu-item', danger && 'danger', className].filter(Boolean).join(' ')} {...props} />
 }
 
 export function Field({
@@ -360,7 +389,7 @@ export function Select<T extends string>({
             label={label}
             search={search}
             onClose={() => setHost(null)}
-            items={(Object.keys(options) as T[]).flatMap((v) => [[options[v], () => onChange(v), !disabled.includes(v), v === value] as const, ...(breaks.includes(v) ? [null] : [])])}
+            items={(Object.keys(options) as T[]).flatMap((v) => [{ label: options[v], run: () => onChange(v), disabled: disabled.includes(v), checked: v === value }, ...(breaks.includes(v) ? [null] : [])])}
           />,
           host,
         )}
@@ -372,9 +401,7 @@ export function MenuButton({ icon, title, items }: { icon: IconName; title: stri
   const [at, setAt] = useState<DOMRect | null>(null)
   return (
     <>
-      <button type="button" className="icon-button" title={title} aria-label={title} aria-haspopup="menu" aria-expanded={!!at} onClick={(e) => setAt(e.currentTarget.getBoundingClientRect())}>
-        <Icon name={icon} />
-      </button>
+      <Button variant="icon" label={title} aria-haspopup="menu" aria-expanded={!!at} onClick={(e) => setAt(e.currentTarget.getBoundingClientRect())} icon={icon} />
       {at && createPortal(<ContextMenu anchor={() => at} side="bottom" label={title} onClose={() => setAt(null)} items={items} />, document.body)}
     </>
   )
@@ -455,19 +482,16 @@ export function Section({
         <h3>{title}</h3>
         {actions}
         {onAdd && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={add}
-            title={add}
+          <Button
+            variant="icon"
+            label={add}
             onClick={(e) => {
               const body = e.currentTarget.closest('section')!.querySelector('.section-body')!
               onAdd(e)
               requestAnimationFrame(() => document.activeElement === document.body && body.querySelector<HTMLElement>(FOCUSABLE)?.focus())
             }}
-          >
-            <Icon name="plus" />
-          </button>
+            icon="plus"
+          />
         )}
       </header>
       <div className="section-body">{children}</div>
@@ -488,19 +512,14 @@ export function RowActions({
 }) {
   return (
     <>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={`${visible ? 'Hide' : 'Show'} ${what}`}
+      <Button
+        variant="icon"
+        label={`${visible ? 'Hide' : 'Show'} ${what}`}
         data-off={!visible || undefined}
-        title={`${visible ? 'Hide' : 'Show'} ${what}`}
         onClick={onToggle}
-      >
-        <Icon name={visible ? 'eye' : 'eyeOff'} />
-      </button>
-      <button type="button" className="icon-button" aria-label={`Remove ${what}`} title={`Remove ${what}`} onClick={onRemove}>
-        <Icon name="minus" />
-      </button>
+        icon={visible ? 'eye' : 'eyeOff'}
+      />
+      <Button variant="icon" label={`Remove ${what}`} onClick={onRemove} icon="minus" />
     </>
   )
 }
@@ -574,12 +593,13 @@ export function Edge({ side }: { side: 'left' | 'right' }) {
   )
 }
 
-export function Check({ label, value, set }: { label: string; value: boolean | null; set: (v: boolean) => void }) {
+export function Check({ label, value, disabled, className = 'check', set }: { label: ReactNode; value: boolean | null; disabled?: boolean; className?: string; set: (v: boolean) => void }) {
   return (
-    <label className="check">
+    <label className={className}>
       <input
         type="checkbox"
         checked={value === true}
+        disabled={disabled}
         ref={(el) => {
           if (el) el.indeterminate = value === null
         }}
@@ -673,9 +693,7 @@ export function Sides({
 export function SidesToggle({ what, pressed, disabled, onClick }: { what: string; pressed: boolean | null; disabled?: boolean; onClick: () => void }) {
   const title = `${what.charAt(0).toUpperCase()}${what.slice(1)} of each side`
   return (
-    <button type="button" className="icon-button" aria-label={title} title={title} aria-pressed={pressed ?? 'mixed'} disabled={disabled} onClick={onClick}>
-      <Icon name="sides" />
-    </button>
+    <Button variant="icon" label={title} aria-pressed={pressed ?? 'mixed'} disabled={disabled} onClick={onClick} icon="sides" />
   )
 }
 
@@ -696,9 +714,7 @@ export function useMore(label: string, title: string, used: boolean): [boolean, 
   return [
     open || used,
     !used && (
-      <button type="button" className="icon-button" aria-label={label} title={title} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="more" />
-      </button>
+      <Button variant="icon" label={label} tip={title} aria-expanded={open} onClick={() => setOpen(!open)} icon="more" />
     ),
   ]
 }

@@ -86,8 +86,8 @@ run(
 
 run(
   'primitives',
-  ['<div role="tree" />', '<button role="tab" />', '<Popover role={role} />'],
-  ['<div role="tablist" />', '<div role="listbox" />', '<div role="radiogroup" />', '<Popover role="menu" />'],
+  ['<div role="tree" />', '<Button role="tab" />', '<Popover role={role} />', '<input type="text" />'],
+  ['<div role="tablist" />', '<div role="listbox" />', '<div role="radiogroup" />', '<Popover role="menu" />', '<button />', '<input type="checkbox" />'],
 )
 
 run(

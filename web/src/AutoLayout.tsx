@@ -1,4 +1,4 @@
-import { Field, Group, RadioGroup, Section, Segmented, Select, Sides, useSides } from './controls'
+import { Button, Field, Group, RadioGroup, Section, Segmented, Select, Sides, useSides } from './controls'
 import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Layout, Node, Props, Size } from './model'
@@ -69,9 +69,7 @@ export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node &
       actions={
         <>
           {toggle}
-          <button type="button" className="icon-button" aria-label="Remove auto layout" title="Remove auto layout" data-action="Remove auto layout" onClick={() => set({ direction: 'none' })}>
-            <Icon name="minus" />
-          </button>
+          <Button variant="icon" action="Remove auto layout" onClick={() => set({ direction: 'none' })} icon="minus" />
         </>
       }
     >
@@ -94,7 +92,7 @@ export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node &
             CELLS.map((cell) => {
               const [r, c] = cell
               const name = `Align ${ROWS[r]} ${COLUMNS[c]}`
-              return <button key={name} type="button" {...radio(cell)} aria-label={name} title={name} onClick={() => align(r, c)} />
+              return <Button key={name} {...radio(cell)} label={name} onClick={() => align(r, c)} />
             })
           }
         </RadioGroup>

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Select } from './controls'
+import { Button, Check, Select } from './controls'
 import { useEditor, type Editor } from './editor'
 import type { Node, Snapshot } from './model'
-import { Icon } from './icons'
 
 type Match = Editor['found'][number]
 
@@ -101,15 +100,9 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
         <span className="find-count" aria-live="polite">
           {find && (current >= 0 ? `${current + 1} of ${all.length}` : `${all.length} found`)}
         </span>
-        <button type="button" className="icon-button" aria-label="Previous match" title="Previous match (Shift Enter)" disabled={!all.length} onClick={() => next(-1)}>
-          <Icon name="arrowUp" />
-        </button>
-        <button type="button" className="icon-button" aria-label="Next match" title="Next match (Enter)" disabled={!all.length} onClick={() => next(1)}>
-          <Icon name="arrowDown" />
-        </button>
-        <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={onClose}>
-          <Icon name="close" />
-        </button>
+        <Button variant="icon" label="Previous match" tip="Previous match (Shift Enter)" disabled={!all.length} onClick={() => next(-1)} icon="arrowUp" />
+        <Button variant="icon" label="Next match" tip="Next match (Enter)" disabled={!all.length} onClick={() => next(1)} icon="arrowDown" />
+        <Button variant="icon" label="Close" tip="Close (Esc)" onClick={onClose} icon="close" />
         </span>
       </div>
       <div className="find-row">
@@ -117,23 +110,17 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
           <input aria-label="Replace with" placeholder="Replace with" autoComplete="off" value={replace} onChange={(e) => setReplace(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && replaceOne()} />
         </label>
         <span className="find-acts">
-          <button type="button" className="button" disabled={!all.length} onClick={replaceOne}>
+          <Button variant="secondary" disabled={!all.length} onClick={replaceOne}>
             Replace
-          </button>
-          <button type="button" className="button" disabled={!all.length} onClick={replaceAll}>
+          </Button>
+          <Button variant="secondary" disabled={!all.length} onClick={replaceAll}>
             Replace all
-          </button>
+          </Button>
         </span>
       </div>
       <div className="find-row find-options">
-        <label className="check">
-          <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.currentTarget.checked)} />
-          Match case
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={words} onChange={(e) => setWords(e.currentTarget.checked)} />
-          Whole words
-        </label>
+        <Check label="Match case" value={matchCase} set={setMatchCase} />
+        <Check label="Whole words" value={words} set={setWords} />
         <Select label="In text style" prefix="Style" value={style} options={Object.fromEntries([['', 'Any'] as const, ...snapshot.textStyles.map((s) => [s.id, s.name] as const)])} onChange={setStyle} />
       </div>
     </section>

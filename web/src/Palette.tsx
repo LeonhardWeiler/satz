@@ -3,7 +3,7 @@ import { able, ACTIONS, ONLY_WHEN_ABLE } from './commands'
 import { keysOf } from './keys'
 import { Chip, ink, NO_SCOPE } from './ColorPicker'
 import type { Editor } from './editor'
-import { Keys, Listbox } from './controls'
+import { Button, Keys, Listbox } from './controls'
 import { Icon, KindIcon } from './icons'
 import { Modal } from './Popover'
 import { sizeOf } from './Text'
@@ -155,11 +155,11 @@ export function Palette({ editor, onClose }: { editor: Editor; onClose: () => vo
         {(option) => shown.map((x, i) => (
           <div key={`${x.group} ${x.id}`} role="presentation">
             {x.group !== shown[i - 1]?.group && <div className="pal-g">{x.group}</div>}
-            <button type="button" {...option(x)} tabIndex={-1} className="pal-it" disabled={x.off} onClick={() => run(x)}>
+            <Button {...option(x)} tabIndex={-1} className="pal-it" disabled={x.off} onClick={() => run(x)}>
               {x.icon}
               <span className="pal-t">{runs(x.title, x.m[1]).map(([k, t, hit]) => (hit ? <b key={k}>{t}</b> : <Fragment key={k}>{t}</Fragment>))}</span>
               {x.keys ? <Keys keys={x.keys} /> : x.hint && <small>{x.hint}</small>}
-            </button>
+            </Button>
           </div>
         ))}
       </Listbox>

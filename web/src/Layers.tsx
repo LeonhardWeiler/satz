@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { LINE, rove } from './controls'
+import { Button, LINE, rove } from './controls'
 import { useEditor, type Editor } from './editor'
 import { enter } from './keys'
 import { Icon, KindIcon } from './icons'
@@ -142,16 +142,14 @@ export function Layers({ editor }: { editor: Editor }) {
             }}
           >
             {kids ? (
-              <button
-                type="button"
+              <Button
                 className="chevron"
                 tabIndex={-1}
-                aria-label={open ? 'Collapse' : 'Expand'}
+                label={open ? 'Collapse' : 'Expand'}
                 data-open={open || undefined}
                 onClick={() => toggle(node.id)}
-              >
-                <Icon name="chevron" />
-              </button>
+                icon="chevron"
+              />
             ) : mask ? (
               <span className="chevron masked" title={`Masked by ${mask.name}`}>
                 <Icon name="masked" />
@@ -179,8 +177,7 @@ export function Layers({ editor }: { editor: Editor }) {
                 }}
               />
             ) : (
-              <button
-                type="button"
+              <Button
                 className="layer-name"
                 tabIndex={node.id === stop ? 0 : -1}
                 onClick={(e) => select(node.id, e)}
@@ -188,33 +185,27 @@ export function Layers({ editor }: { editor: Editor }) {
                 onDoubleClick={() => editor.set({ renaming: node.id })}
               >
                 {node.name}
-              </button>
+              </Button>
             )}
             <span className="acts">
-              <button
-                type="button"
-                className="icon-button"
+              <Button
+                variant="icon"
                 tabIndex={-1}
                 data-on={node.locked || undefined}
-                aria-label={node.locked ? 'Unlock' : 'Lock'}
-                title={node.locked ? 'Unlock' : 'Lock'}
-                data-action="Lock"
+                label={node.locked ? 'Unlock' : 'Lock'}
+                action="Lock"
                 onClick={() => editor.apply({ type: 'set', id: node.id, locked: !node.locked })}
-              >
-                <Icon name={node.locked ? 'lock' : 'unlock'} />
-              </button>
-              <button
-                type="button"
-                className="icon-button"
+                icon={node.locked ? 'lock' : 'unlock'}
+              />
+              <Button
+                variant="icon"
                 tabIndex={-1}
                 data-on={node.hidden || undefined}
-                aria-label={node.hidden ? 'Show' : 'Hide'}
-                title={node.hidden ? 'Show' : 'Hide'}
-                data-action="Hide"
+                label={node.hidden ? 'Show' : 'Hide'}
+                action="Hide"
                 onClick={() => editor.apply({ type: 'set', id: node.id, hidden: !node.hidden })}
-              >
-                <Icon name={node.hidden ? 'eyeOff' : 'eye'} />
-              </button>
+                icon={node.hidden ? 'eyeOff' : 'eye'}
+              />
             </span>
           </div>
           {open && <ul role="group">{rows(node.children, level + 1, flows(node))}</ul>}
@@ -236,12 +227,12 @@ export function Layers({ editor }: { editor: Editor }) {
         {pages.length > 1
           ? pages.map((p) => (
               <li key={p.id} role="treeitem" aria-level={1} aria-expanded={!collapsed.has(p.id)}>
-                <button type="button" className="layer layer-page" tabIndex={-1} onClick={() => toggle(p.id)}>
+                <Button className="layer layer-page" tabIndex={-1} onClick={() => toggle(p.id)}>
                   <span className="chevron" data-open={!collapsed.has(p.id) || undefined}>
                     <Icon name="chevron" />
                   </span>
                   Page {all.indexOf(p) + 1}
-                </button>
+                </Button>
                 {!collapsed.has(p.id) && <ul role="group">{rows(p.children, 2)}</ul>}
               </li>
             ))

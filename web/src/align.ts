@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react'
 import { bounds, MM, type Editor } from './editor'
-import { Icon, type IconName } from './icons'
+import type { IconName } from './icons'
 import type { BooleanOp, Node } from './model'
 import { neighbours } from './snap'
 
@@ -31,7 +30,7 @@ export const ALIGNS: [Align, string, IconName, string][] = [
   ['tidy', 'Tidy up', 'tidy', 'Ctrl Alt Shift T'],
 ]
 
-const frameOf = (editor: Editor, id?: string) => {
+export const frameOf = (editor: Editor, id?: string) => {
   let parent = id ? editor.nodes.get(id)?.parent : undefined
   while (parent?.kind === 'group') parent = editor.nodes.get(parent.id)?.parent
   return parent?.kind === 'frame' ? parent : undefined
@@ -106,47 +105,4 @@ export function setGap(editor: Editor, { axis, nodes }: Row, gap: number) {
       at += n[w] + gap
     }
   })
-}
-
-export function AlignBar({ editor, inside, children }: { editor: Editor; inside?: Node[]; children?: ReactNode }) {
-  const n = inside?.length ?? editor.selection.length
-  const button = ([how, title, icon]: (typeof ALIGNS)[number]) => (
-    <button
-      key={how}
-      type="button"
-      className="icon-button"
-      aria-label={title}
-      title={inside ? `${title} inside the group` : n > 1 ? title : `${title} to the ${frameOf(editor, editor.selection[0]) ? 'frame' : 'page'}`}
-      data-action={inside ? undefined : title}
-      onClick={() => align(editor, how, inside)}
-    >
-      <Icon name={icon} />
-    </button>
-  )
-  const spread = !inside && n >= 3
-  const bar = (
-    <div role="toolbar" aria-label={inside ? 'Align inside' : 'Align'} className="align">
-      {ALIGNS.slice(0, 6).map(button)}
-    </div>
-  )
-  if (inside)
-    return (
-      <div role="group" aria-label="Inside the group" className="options-group">
-        <header>
-          <h4>Inside the group</h4>
-        </header>
-        {bar}
-      </div>
-    )
-  return (
-    <>
-      {bar}
-      {(spread || children) && (
-        <div role="toolbar" aria-label="Distribute" className="align">
-          {spread && ALIGNS.slice(6).map(button)}
-          {children}
-        </div>
-      )}
-    </>
-  )
 }

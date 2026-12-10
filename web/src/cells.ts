@@ -78,6 +78,6 @@ export const TABLE_ACTIONS = [
     },
     ({ cells: [c, ...rest] }) => !!c && !rest.length && (c.cell[2] > 1 || c.cell[3] > 1),
   ),
-  act('Delete rows', remove(false), some(false)),
-  act('Delete columns', remove(true), some(true)),
+  { ...act('Delete rows', remove(false), some(false)), danger: true },
+  { ...act('Delete columns', remove(true), some(true)), danger: true },
 ]

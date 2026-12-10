@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ContextMenu } from './ContextMenu'
-import { Section } from './controls'
+import { Button, Section } from './controls'
 import { useEditor, type Editor } from './editor'
 import { addFonts, canFindFonts, findFonts, readLocalFonts, relink, removeFont, useLocalFonts } from './file'
-import { Icon } from './icons'
 import { Swatches } from './Swatches'
 import { TextStyles } from './Text'
 import { Variables } from './Variables'
@@ -26,8 +25,8 @@ export function Assets({ editor }: { editor: Editor }) {
               label="Add font"
               onClose={() => setFontMenu(null)}
               items={[
-                ['Font files…', () => addFonts(editor), true],
-                ['Use local fonts', () => readLocalFonts(editor), true],
+                { label: 'Font files…', run: () => addFonts(editor) },
+                { label: 'Use local fonts', run: () => void readLocalFonts(editor) },
               ]}
             />,
             document.body,
@@ -39,9 +38,7 @@ export function Assets({ editor }: { editor: Editor }) {
           {fonts.slice(editor.engine.fontsBundled()).map((f) => (
             <li key={f.hash}>
               <span className="swatch-name" title={f.name}>{f.name}</span>
-              <button type="button" className="icon-button" aria-label={`Remove ${f.name}`} title="Remove font" onClick={() => void removeFont(editor, f.hash).catch((e: unknown) => editor.fail(`Could not remove ${f.name}: ${(e as Error).message}.`))}>
-                <Icon name="minus" />
-              </button>
+              <Button variant="icon" label={`Remove ${f.name}`} tip="Remove font" onClick={() => void removeFont(editor, f.hash).catch((e: unknown) => editor.fail(`Could not remove ${f.name}: ${(e as Error).message}.`))} icon="minus" />
             </li>
           ))}
           {missingFonts.map(({ font }) => (
@@ -51,9 +48,9 @@ export function Assets({ editor }: { editor: Editor }) {
           ))}
         </ul>
         {canFindFonts && missingFonts.length > 0 && (
-          <button type="button" className="button" onClick={() => void findFonts(editor)}>
+          <Button variant="secondary" onClick={() => void findFonts(editor)}>
             Find missing fonts on this computer
-          </button>
+          </Button>
         )}
       </Section>
       <LinkedImages editor={editor} />
@@ -75,17 +72,15 @@ function LinkedImages({ editor }: { editor: Editor }) {
           <li key={hash} className={missing.includes(hash) ? 'missing' : undefined} title={missing.includes(hash) ? 'Missing: the layers it fills show empty' : undefined}>
             <span className="swatch-name" title={name}>{name}</span>
             {missing.includes(hash) && (
-              <button type="button" className="icon-button" aria-label={`Relink ${name}`} title="Relink" onClick={() => void relink(editor, hash)}>
-                <Icon name="folder" />
-              </button>
+              <Button variant="icon" label={`Relink ${name}`} tip="Relink" onClick={() => void relink(editor, hash)} icon="folder" />
             )}
           </li>
         ))}
       </ul>
       {read.length > 0 && (
-        <button type="button" className="button" onClick={() => editor.apply({ type: 'embed', images: read })}>
+        <Button variant="secondary" onClick={() => editor.apply({ type: 'embed', images: read })}>
           Embed linked images
-        </button>
+        </Button>
       )}
     </Section>
   )

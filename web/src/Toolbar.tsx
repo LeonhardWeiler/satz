@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useEditor, type Editor, type Shape, type Tool } from './editor'
 import { Icon, type IconName } from './icons'
 import { smooth } from './vector'
-import { Keys, Menu, MenuItem } from './controls'
+import { Button, Keys, Menu, MenuItem } from './controls'
 import { keysFor } from './keys'
 
 type Entry = { tool: Tool; label: string; action?: string; icon: IconName }
@@ -30,17 +30,14 @@ const EYEDROPPER: Entry = { tool: 'eyedropper', label: 'Eyedropper', action: 'Ey
 function ToolButton({ entry, active, editor }: { entry: Entry; active: Tool; editor: Editor }) {
   const { tool, label, action, icon } = entry
   return (
-    <button
-      type="button"
-      className="tool"
+    <Button
+      variant="tool"
       aria-pressed={active === tool}
-      aria-label={label}
-      title={label}
-      data-action={action}
+      label={label}
+      action={action}
       onClick={() => editor.setTool(tool)}
-    >
-      <Icon name={icon} />
-    </button>
+      icon={icon}
+    />
   )
 }
 
@@ -59,34 +56,30 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
     return (
       <div className="toolbar" role="toolbar" aria-label="Path tools">
         {POINTS.map(({ mode, label, key, icon }) => (
-          <button
+          <Button
             key={mode}
-            type="button"
-            className="tool"
+            variant="tool"
             aria-pressed={vector.mode === mode}
-            aria-label={label}
-            title={`${label} (${key})`}
+            label={label}
+            tip={`${label} (${key})`}
             onClick={() => editor.set({ vector: { ...vector, mode } })}
-          >
-            <Icon name={icon} />
-          </button>
+            icon={icon}
+          />
         ))}
         {([['Smooth point', 'smooth', true], ['Corner point', 'corner', false]] as const).map(([label, icon, on]) => (
-          <button
+          <Button
             key={icon}
-            type="button"
-            className="tool"
-            aria-label={label}
-            title={`${label} (Ctrl click a point)`}
+            variant="tool"
+            label={label}
+            tip={`${label} (Ctrl click a point)`}
             disabled={!vector.at.length}
             onClick={() => editor.setKnots(vector.at.reduce((cs, at) => smooth(cs, at, on), editor.knots()), vector.at)}
-          >
-            <Icon name={icon} />
-          </button>
+            icon={icon}
+          />
         ))}
-        <button type="button" className="button" onClick={() => editor.set({ vector: null })}>
+        <Button variant="secondary" onClick={() => editor.set({ vector: null })}>
           Done
-        </button>
+        </Button>
       </div>
     )
   }
@@ -109,16 +102,14 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
         }}
       >
         <ToolButton entry={shape} active={active} editor={editor} />
-        <button
-          type="button"
+        <Button
           className="tool-more"
-          aria-label="Shape tools"
+          label="Shape tools"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-        >
-          <Icon name="chevron" />
-        </button>
+          icon="chevron"
+        />
         {open && (
           <Menu anchor={() => group.current!.getBoundingClientRect()} side="top" className="shapes" label="Shape tools">
             {SHAPES.map(({ tool, label, action, icon }) => (
@@ -143,9 +134,7 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
       <ToolButton entry={TEXT} active={active} editor={editor} />
       <ToolButton entry={TABLE} active={active} editor={editor} />
       <ToolButton entry={EYEDROPPER} active={active} editor={editor} />
-      <button type="button" className="tool" aria-pressed={placing} aria-label="Place image" title="Place image" data-action="Place image" onClick={onPlaceImage}>
-        <Icon name="image" />
-      </button>
+      <Button variant="tool" aria-pressed={placing} action="Place image" onClick={onPlaceImage} icon="image" />
     </div>
   )
 }
