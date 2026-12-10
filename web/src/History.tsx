@@ -1,28 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Editor } from './editor'
-import { Keys, Listbox } from './controls'
+import { Listbox } from './controls'
 import { Icon } from './icons'
 import { pageName, type Version } from './model'
+import { Modal } from './Popover'
 
 const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const time = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 export function History({ editor, onClose }: { editor: Editor; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [versions] = useState(() => editor.engine.versions())
   const [snapshot] = useState(editor.snapshot)
   const [was] = useState(() => ({ page: editor.pageId, selection: editor.selection }))
   const [shown, setShown] = useState(versions[0])
-  useEffect(() => {
-    ref.current!.showModal()
-  }, [])
   const show = (v: Version) => {
     if (v === shown) return
     setShown(v)
     editor.preview(v === versions[0] ? null : v)
   }
   const close = () => {
-    ref.current!.close()
     editor.preview(null)
     onClose()
   }
@@ -39,11 +35,13 @@ export function History({ editor, onClose }: { editor: Editor; onClose: () => vo
   }
 
   return (
-    <dialog ref={ref} className="palette history" aria-label="Version history" onCancel={cancel} onClick={(e) => e.target === e.currentTarget && cancel()}>
+    <Modal className="palette history" aria-label="Version history" onClose={cancel}>
       <div className="pal-top">
         <Icon name="clock" />
         <span className="pal-in">Version history</span>
-        <Keys keys="Esc" />
+        <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={cancel}>
+          <Icon name="close" />
+        </button>
       </div>
       <Listbox className="pal-list" label="Versions" items={versions} selected={(v) => v === shown}>
         {(option) => versions.map((v, i) => (
@@ -56,6 +54,6 @@ export function History({ editor, onClose }: { editor: Editor; onClose: () => vo
           </div>
         ))}
       </Listbox>
-    </dialog>
+    </Modal>
   )
 }

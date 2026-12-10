@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { able, ACTIONS, ONLY_WHEN_ABLE } from './commands'
 import { keysOf } from './keys'
 import { Chip, ink, NO_SCOPE } from './ColorPicker'
 import type { Editor } from './editor'
 import { Keys, Listbox } from './controls'
 import { Icon, KindIcon } from './icons'
+import { Modal } from './Popover'
 import { sizeOf } from './Text'
 import { pageName, type Fill, type Node } from './model'
 
@@ -100,9 +101,6 @@ export function Palette({ editor, onClose }: { editor: Editor; onClose: () => vo
   const ref = useRef<HTMLDialogElement>(null)
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
-  useEffect(() => {
-    ref.current!.showModal()
-  }, [])
 
   const all = items(editor)
   const ranked = all
@@ -114,17 +112,12 @@ export function Palette({ editor, onClose }: { editor: Editor; onClose: () => vo
   const run = (x?: Item) => {
     if (!x || x.off) return
     ref.current!.close()
+    onClose()
     x.run()
   }
 
   return (
-    <dialog
-      ref={ref}
-      className="palette"
-      aria-label="Command palette"
-      onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && ref.current!.close()}
-    >
+    <Modal ref={ref} className="palette" aria-label="Command palette" onClose={onClose}>
       <div className="pal-top">
         <Icon name="search" />
         <input
@@ -171,6 +164,6 @@ export function Palette({ editor, onClose }: { editor: Editor; onClose: () => vo
           </div>
         ))}
       </Listbox>
-    </dialog>
+    </Modal>
   )
 }

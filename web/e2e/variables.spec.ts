@@ -23,6 +23,10 @@ test('modes and variables are made with the plus and edited in a popover', async
   await expect(picker).toBeHidden()
   await expect(brand).toBeVisible()
   await expect(brand.getByRole('button', { name: 'Brand in Mode 2' }).locator('.chip')).toHaveCSS('--color', '#ff0000ff')
+  await brand.getByRole('button', { name: 'Brand in Mode 2' }).click()
+  await brand.getByRole('heading', { name: 'Edit variable' }).click()
+  await expect(picker).toBeHidden()
+  await expect(brand).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(brand).toBeHidden()
 

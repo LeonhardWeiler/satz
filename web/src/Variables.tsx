@@ -139,25 +139,6 @@ function VariableEditor({ editor, id, fonts, onClose }: { editor: Editor; id: st
   const row = () => document.querySelector(`[data-variable="${id}"]`)
 
   useEffect(() => ref.current?.focus(), [])
-  useEffect(() => {
-    const aside = (t: EventTarget | null) => t instanceof Element && !!t.closest('.picker:not(.var-editor), .menu-backdrop')
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node) && !row()?.contains(e.target as Node) && !aside(e.target)) onClose()
-    }
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || aside(document.activeElement)) return
-      e.preventDefault()
-      e.stopPropagation()
-      onClose()
-    }
-    document.addEventListener('pointerdown', down, true)
-    document.addEventListener('keydown', key, true)
-    return () => {
-      document.removeEventListener('pointerdown', down, true)
-      document.removeEventListener('keydown', key, true)
-    }
-  })
-
   return (
     <Popover
       ref={ref}
@@ -167,6 +148,8 @@ function VariableEditor({ editor, id, fonts, onClose }: { editor: Editor; id: st
       role="dialog"
       aria-label={`Edit ${v.name}`}
       tabIndex={-1}
+      owner={row}
+      onClose={onClose}
     >
       <header className="picker-header">
         <h2>Edit variable</h2>

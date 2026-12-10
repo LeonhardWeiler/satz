@@ -33,7 +33,7 @@ export function ContextMenu({
     }
   }, [back])
   return (
-    <div className="menu-backdrop" onPointerDown={onClose} onContextMenu={(e) => e.preventDefault()}>
+    <div className="menu-backdrop" onContextMenu={(e) => e.preventDefault()}>
       <Menu
         anchor={anchor}
         side={side}
@@ -42,13 +42,7 @@ export function ContextMenu({
         className={radio ? undefined : 'plain'}
         style={side === 'bottom' ? { minWidth: anchor().width } : undefined}
         label={label}
-        onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return
-          e.preventDefault()
-          e.stopPropagation()
-          onClose()
-        }}
+        onClose={onClose}
       >
         {search && (
           <input
