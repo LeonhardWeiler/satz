@@ -143,7 +143,7 @@ export function Button({
   className,
   children,
   ...props
-}: { variant?: keyof typeof VARIANTS; label?: string; tip?: string; action?: ActionId; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
+}: { variant?: keyof typeof VARIANTS; label?: string | undefined; tip?: string; action?: ActionId | undefined; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
   const name = label ?? (action && ACTIONS[action].title)
   return (
     <button
@@ -160,7 +160,7 @@ export function Button({
   )
 }
 
-export function MenuItem({ checked, danger, className, ...props }: { checked?: boolean; danger?: boolean } & ComponentProps<'button'>) {
+export function MenuItem({ checked, danger, className, ...props }: { checked?: boolean | undefined; danger?: boolean | undefined } & ComponentProps<'button'>) {
   return <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} className={['menu-item', danger && 'danger', className].filter(Boolean).join(' ')} {...props} />
 }
 
@@ -183,12 +183,12 @@ export function Field({
   unit: string
   onCommit?: (v: number) => void
   readOnly?: boolean
-  zero?: string
+  zero?: string | undefined
   int?: boolean
   digits?: number
   min?: number
   max?: number
-  reset?: number
+  reset?: number | undefined
   title?: string
 }) {
   const [draft, setDraft] = useState<string | null>(null)
@@ -753,7 +753,7 @@ export function Sides({
   ))
 }
 
-export function SidesToggle({ what, pressed, disabled, onClick }: { what: string; pressed: boolean | null; disabled?: boolean; onClick: () => void }) {
+export function SidesToggle({ what, pressed, disabled, onClick }: { what: string; pressed: boolean | null; disabled?: boolean | undefined; onClick: () => void }) {
   const title = `${what.charAt(0).toUpperCase()}${what.slice(1)} of each side`
   return (
     <Button variant="icon" label={title} aria-pressed={pressed ?? 'mixed'} disabled={disabled} onClick={onClick} icon="sides" />

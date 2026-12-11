@@ -84,7 +84,7 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
       name: nextName('Text style', styles.map((s) => s.name)),
       ...own(first),
     })
-    format({ textStyle: id })
+    if (id) format({ textStyle: id })
   }
   return (
     <>
@@ -321,7 +321,7 @@ const CHARACTERS = [
   ['Multiplication', '\u00d7'],
 ] as const
 
-function Characters({ editor, node, font }: { editor: Editor; node: TextNode; font?: string }) {
+function Characters({ editor, node, font }: { editor: Editor; node: TextNode; font?: string | undefined }) {
   const [at, setAt] = useState<Element | null>(null)
   const [all, setAll] = useState<Element | null>(null)
   const put = (c: string) => {
@@ -368,7 +368,7 @@ const loadNames = once(() =>
     .then((t) => new Map(t.split('\n').filter(Boolean).map((l) => [parseInt(l, 16), l.slice(l.indexOf(' ') + 1)]))),
 )
 
-function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: string; at: Element; put: (c: string) => void; onClose: () => void }) {
+function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: string | undefined; at: Element; put: (c: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState('')
   const [[id, codes]] = useState(() => editor.engine.characters(font))
@@ -401,7 +401,7 @@ function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: str
   )
 }
 
-export function Font({ editor, id, fonts, set }: { editor: Editor; id?: string; fonts: (Typeface | null)[]; set: (f: Typeface) => void }) {
+export function Font({ editor, id, fonts, set }: { editor: Editor; id?: string | undefined; fonts: (Typeface | null)[]; set: (f: Typeface) => void }) {
   const added = useEditor(editor, (e) => e.snapshot.fonts)
   const missing = useEditor(editor, (e) => e.snapshot.missingFonts).map((m) => m.font)
   const locals = useLocalFonts().filter((l) => !added.some((f) => f.name === l.fullName))
@@ -673,7 +673,7 @@ export function TextFrameSection({ editor, nodes, set }: { editor: Editor; nodes
   )
 }
 
-function ColorCheck({ editor, modes, label, color, set, children }: { editor: Editor; modes?: Modes; label: string; color: Color | null | undefined; set: (c: Color | null) => void; children?: ReactNode }) {
+function ColorCheck({ editor, modes, label, color, set, children }: { editor: Editor; modes?: Modes | undefined; label: string; color: Color | null | undefined; set: (c: Color | null) => void; children?: ReactNode }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   return (
     <div className="row">

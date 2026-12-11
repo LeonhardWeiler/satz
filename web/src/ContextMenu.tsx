@@ -6,7 +6,7 @@ import { Icon, type IconName } from './icons'
 import { keysOf } from './keys'
 import { type Anchor } from './Popover'
 
-export type Item = { label: string; run: () => void; disabled?: boolean; checked?: boolean; keys?: string; danger?: boolean; glyph?: string; icon?: IconName; figure?: ReactNode; look?: CSSProperties }
+export type Item = { label: string; run: () => void; disabled?: boolean | undefined; checked?: boolean | undefined; keys?: string | undefined; danger?: boolean | undefined; glyph?: string | undefined; icon?: IconName | undefined; figure?: ReactNode; look?: CSSProperties | undefined }
 
 export const actionItem = (editor: Editor, a: Action, label = a.title): Item => ({ label, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger })
 
@@ -22,7 +22,7 @@ export function ContextMenu({
   side?: 'right' | 'bottom'
   label: string
   items: (Item | null)[]
-  search?: boolean
+  search?: boolean | undefined
   onClose: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)

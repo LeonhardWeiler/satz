@@ -8,7 +8,7 @@ export type Sheet = { page: string; width: number; height: number; image: Uint8A
 export type Previewed = { ppi: number; sheets: Sheet[]; spots: string[]; max: number[]; highest: number }
 
 const engine = init().then(() => new Engine())
-type Page = { key: bigint; ppi: number; inks?: Inks; names: string[]; max: number[]; ink: number }
+type Page = { key: bigint; ppi: number; inks?: Inks | undefined; names: string[]; max: number[]; ink: number }
 const pages = new Map<string, Page>()
 
 function pageOf(e: Engine, id: string, ppi: number) {

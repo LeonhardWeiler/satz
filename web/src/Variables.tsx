@@ -52,7 +52,7 @@ export function Variables({ editor }: { editor: Editor }) {
       if (!v || !value) return
       const name = nextName(v.name.replace(/ \d+$/, ''), variables.map((v) => v.name))
       const [copy] = editor.apply({ type: 'addVariable', collection: v.collection, name, value })
-      if (copy) for (const m of modes) editor.apply({ type: 'setVariable', id: copy, mode: m.id, value: v.values[m.id] })
+      if (copy) for (const m of modes) editor.apply({ type: 'setVariable', id: copy, mode: m.id, value: v.values[m.id] ?? null })
     })
   const preview = (variable: Variable) => {
     const mode = collections.find((c) => c.id === variable.collection)?.modes[0]

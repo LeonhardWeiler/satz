@@ -61,7 +61,7 @@ export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node &
   const between = node.alignMain === 'spaceBetween'
   const align = (r: number, c: number) => {
     const [main, cross] = horizontal ? [c, r] : [r, c]
-    set({ alignMain: between ? 'spaceBetween' : SPOTS[main], alignCross: SPOTS[cross] })
+    set({ alignMain: between ? 'spaceBetween' : (SPOTS[main] ?? 'start'), alignCross: SPOTS[cross] ?? 'start' })
   }
   return (
     <Section

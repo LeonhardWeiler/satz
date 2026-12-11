@@ -91,7 +91,7 @@ export async function shot(page: Page, cat: string, name: string, caption: strin
   const out = join(OUT, test.info().project.name)
   mkdirSync(join(out, cat), { recursive: true })
   const file = join(out, cat, `${name}.png`)
-  await page.screenshot({ path: file, clip })
+  await page.screenshot({ path: file, ...(clip && { clip }) })
   appendFileSync(join(out, 'manifest.jsonl'), JSON.stringify({ cat, name, caption, file }) + '\n')
 }
 

@@ -423,7 +423,7 @@ export function Properties({ editor }: { editor: Editor }) {
                   <SidesToggle
                     what="stroke"
                     pressed={same((n) => !!n.strokeSides.length)}
-                    onClick={() => set({ strokeSides: same((n) => !!n.strokeSides.length) ? [] : Array(4).fill(one?.strokeWeight ?? 1) })}
+                    onClick={() => set({ strokeSides: same((n) => !!n.strokeSides.length) ? [] : Array.from({ length: 4 }, () => one?.strokeWeight ?? 1) })}
                   />
                 )}
                 {joinButton}

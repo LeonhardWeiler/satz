@@ -9,7 +9,7 @@ import { Modal } from './Popover'
 import { sizeOf } from './Text'
 import { pageName, type Fill, type Node } from './model'
 
-type Item = { id: string; group: string; title: string; keys?: string; hint?: string; icon?: ReactNode; off?: boolean; run: () => void }
+type Item = { id: string; group: string; title: string; keys?: string; hint?: string | undefined; icon?: ReactNode; off?: boolean; run: () => void }
 
 function match(query: string, text: string): [number, number[]] {
   const q = query.toLowerCase()

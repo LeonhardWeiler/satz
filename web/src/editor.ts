@@ -181,7 +181,10 @@ export class Editor {
     return this as { -readonly [K in keyof Editor]: Editor[K] }
   }
 
-  constructor(readonly engine: Engine) {
+  readonly engine: Engine
+
+  constructor(engine: Engine) {
+    this.engine = engine
     this.snapshot = this.read()
     this.pageId = firstPage(this.snapshot).id
     this.nodes = this.index()

@@ -19,25 +19,25 @@ type Line = [{ x: number; y: number }, { x: number; y: number }]
 export type Overlay = {
   accent: string
   bad: string
-  pasteboard?: boolean
+  pasteboard?: boolean | undefined
   selection: (Box | Line)[]
-  editing?: boolean
-  hover?: Box | Line
-  marquee?: Box
-  handles?: Box
-  radii?: { x: number; y: number }[]
-  gaps?: { x: number; y: number; axis: 'x' | 'y' }[]
-  ends?: Line
-  insert?: [{ x: number; y: number }, { x: number; y: number }]
-  pen?: { anchors: { x: number; y: number; hx: number; hy: number }[]; cursor?: { x: number; y: number } } | null
-  text?: { ops: Uint32Array; x: number }[]
-  found?: { ops: Uint32Array; x: number }[]
-  ports?: readonly { x: number; y: number; state: 'threaded' | 'overset' | 'open' }[]
-  vector?: { contours: Contour[]; at: At[]; hover?: At }
-  crop?: { frame: Box; image: Box }
-  grids?: boolean
-  guide?: { x: number } | { y: number }
-  threads?: [{ x: number; y: number }, { x: number; y: number }][]
+  editing?: boolean | undefined
+  hover?: Box | Line | undefined
+  marquee?: Box | undefined
+  handles?: Box | undefined
+  radii?: { x: number; y: number }[] | undefined
+  gaps?: { x: number; y: number; axis: 'x' | 'y' }[] | undefined
+  ends?: Line | undefined
+  insert?: [{ x: number; y: number }, { x: number; y: number }] | undefined
+  pen?: { anchors: { x: number; y: number; hx: number; hy: number }[]; cursor?: { x: number; y: number } | undefined } | null | undefined
+  text?: { ops: Uint32Array; x: number }[] | undefined
+  found?: { ops: Uint32Array; x: number }[] | undefined
+  ports?: readonly { x: number; y: number; state: 'threaded' | 'overset' | 'open' }[] | undefined
+  vector?: { contours: Contour[]; at: At[]; hover?: At | undefined } | undefined
+  crop?: { frame: Box; image: Box } | undefined
+  grids?: boolean | undefined
+  guide?: { x: number } | { y: number } | undefined
+  threads?: [{ x: number; y: number }, { x: number; y: number }][] | undefined
 }
 
 const FIT_PADDING = 64
@@ -47,7 +47,7 @@ const PORT = 10
 const [MOVE, LINE, CLOSE] = [0, 1, 5]
 const edges = ([l = 0, t = 0, r = 0, b = 0]: Iterable<number>) => [l, t, r, b] as const
 
-export type Sheet = { x: number; width: number; height: number; bleed: number; grids?: Grid[]; guides?: Guides }
+export type Sheet = { x: number; width: number; height: number; bleed: number; grids?: Grid[] | undefined; guides?: Guides }
 export type Inked = { width: number; height: number; image: Uint8Array; rect: Box }
 
 export function fitView(sheets: Sheet[], width: number, height: number): View {
@@ -121,10 +121,10 @@ export class Renderer {
   private caches: [Caches, Caches, Caches] = [caches(), caches(), caches()]
   private cache = this.caches[0]
   private plates: Surface[] = []
-  private inksEffect?: RuntimeEffect
-  private lut?: Image
-  private imageEffect?: RuntimeEffect
-  private separation?: Image
+  private inksEffect: RuntimeEffect | undefined
+  private lut: Image | undefined
+  private imageEffect: RuntimeEffect | undefined
+  private separation: Image | undefined
   private profile = ''
   private typefaces = new Map<number, Typeface>()
   private fonts = new Map<string, Font>()
@@ -136,25 +136,29 @@ export class Renderer {
   private shown = new Set<number>()
   private recording: Set<number>[] = []
   private recorded = false
-  private scene?: { surface: Surface; key: unknown[] }
+  private scene: { surface: Surface; key: unknown[] } | undefined
   private lists = new Map<string, { version: number; ops: Op[] }>()
   private drawn = new Set<string>()
   private bleed?: { key: string; path: Path }
   private paint: Paint
   private chrome: Paint
 
-  constructor(
-    private ck: CanvasKit,
-    private engine: Engine,
-    private loaded: () => void,
-    private maxImage = Infinity,
-  ) {
+  private ck: CanvasKit
+  private engine: Engine
+  private loaded: () => void
+  private maxImage: number
+
+  constructor(ck: CanvasKit, engine: Engine, loaded: () => void, maxImage = Infinity) {
+    this.ck = ck
+    this.engine = engine
+    this.loaded = loaded
+    this.maxImage = maxImage
     this.paint = new ck.Paint()
     this.paint.setAntiAlias(true)
     this.chrome = this.paint.copy()
   }
 
-  draw(canvas: Canvas, lists: { id: string; x: number; inks?: Inked }[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
+  draw(canvas: Canvas, lists: { id: string; x: number; inks?: Inked | undefined }[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
     const { ck, chrome: paint } = this
     canvas.clear(ck.TRANSPARENT)
     const place = (c: Canvas) => {
@@ -369,7 +373,7 @@ export class Renderer {
       .then(done, () => done(null))
   }
 
-  private drawScene(canvas: Canvas, lists: { id: string; x: number; inks?: Inked }[], sheets: Sheet[], view: View, dpr: number, cmyk: boolean, on: number, content: (c: Canvas) => void) {
+  private drawScene(canvas: Canvas, lists: { id: string; x: number; inks?: Inked | undefined }[], sheets: Sheet[], view: View, dpr: number, cmyk: boolean, on: number, content: (c: Canvas) => void) {
     const { ck } = this
     const [, , width, height] = edges(canvas.getDeviceClipBounds())
     const key = [width, height, dpr, view.x, view.y, view.zoom, cmyk, on, ...sheets.flatMap((s) => [s.x, s.width, s.height, s.bleed]), ...lists.flatMap((l) => [l.id, l.x, l.inks?.image, this.engine.listVersion(l.id)])]

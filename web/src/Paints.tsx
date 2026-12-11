@@ -58,9 +58,9 @@ export function PaintList({
   mode: ColorMode
   scope: Scope
   added: Fill
-  ppi?: number
+  ppi?: number | undefined
   images?: Snapshot['images']
-  image?: string
+  image?: string | undefined
   onChange: (paints: Fill[]) => void
   actions?: ReactNode
   children?: ReactNode
@@ -137,9 +137,9 @@ function PaintRow({
   paint: Fill
   mode: ColorMode
   scope: Scope
-  ppi?: number
+  ppi?: number | undefined
   images: Snapshot['images']
-  image?: string
+  image?: string | undefined
   set: (p: Fill) => void
   onRemove: () => void
 }) {
@@ -381,7 +381,7 @@ function fitOf(p: Fill) {
 
 function ImageTools({ editor, id, paint: p, set, at, onClose }: { editor: Editor; id: string; paint: Fill; set: (p: Fill) => void; at: Element; onClose: () => void }) {
   const adjust = p.adjust ?? [0, 0, 0]
-  const change = (i: number, v: number) => set({ ...p, adjust: adjust.with(i, v / 100) as Fill['adjust'] })
+  const change = (i: number, v: number) => set({ ...p, adjust: adjust.with(i, v / 100) as [number, number, number] })
   return (
     <Dialog label="Image settings" at={at} onClose={onClose}>
       <div className="row">

@@ -14,6 +14,9 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "erasableSyntaxOnly": true,
+    "noImplicitOverride": true,
     "skipLibCheck": true
   },
   "include": ["src", "e2e", "shots", "lint", "vite.config.ts", "playwright.config.ts"]

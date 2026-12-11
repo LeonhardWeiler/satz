@@ -3,7 +3,7 @@ import type { Point } from './editor'
 import { spin } from './handles'
 import type { Box } from './renderer'
 
-export type Entry = { node: Node; parent?: Container; page?: Page }
+export type Entry = { node: Node; parent?: Container | undefined; page?: Page | undefined }
 
 export function index(nodes: Node[], parent?: Container, out = new Map<string, Entry>(), page?: Page) {
   for (const node of nodes) {

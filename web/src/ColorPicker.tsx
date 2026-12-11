@@ -69,7 +69,7 @@ export function SwatchOption({ swatch, mode, option, onPick }: { swatch: Swatch;
   )
 }
 
-export function ColorPicker({ chip, children, ...props }: Props & { editor?: Editor; chip?: ReactNode; children?: ReactNode }) {
+export function ColorPicker({ chip, children, ...props }: Props & { editor?: Editor | undefined; chip?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState<Element | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   return (
@@ -178,7 +178,7 @@ export function Picker({
   anchor: Anchor
   side: 'left' | 'right'
   owner?: RefObject<HTMLElement | null>
-  editor?: Editor
+  editor?: Editor | undefined
   title?: string
   children?: ReactNode
   onClose: (refocus: boolean) => void

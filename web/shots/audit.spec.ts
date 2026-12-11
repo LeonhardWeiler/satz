@@ -7,7 +7,7 @@ const BOX = '.field, .select, .segmented, .tabs, .button, .primary, .icon-button
 
 type RGB = [number, number, number]
 type RGBA = [number, number, number, number]
-type Item = { kind: 'box' | 'text'; key: string; sec: string; x: number; y: number; r: number; b: number; fs?: number; fw?: string; pad?: number }
+type Item = { kind: 'box' | 'text'; key: string; sec: string; x: number; y: number; r: number; b: number; fs?: number; fw?: string; pad?: number | undefined }
 
 async function dump(page: Page, root: string) {
   return page.evaluate(

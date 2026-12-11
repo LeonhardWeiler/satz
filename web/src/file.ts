@@ -11,7 +11,7 @@ export type Handle = FileSystemFileHandle & {
   move?(name: string): Promise<void>
 }
 export type Saved = { bytes: Uint8Array; name: string; handle: Handle | null; dirty: boolean }
-export type Project = { id: string; name: string; at: number; thumb?: Uint8Array }
+export type Project = { id: string; name: string; at: number; thumb?: Uint8Array | undefined }
 
 type Types = { description: string; accept: Record<string, string[]> }[]
 const TYPES = [{ description: 'Satz document', accept: { 'application/x-satz': ['.satz'] } }]

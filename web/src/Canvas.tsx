@@ -61,7 +61,7 @@ type Pointer = { offsetX: number; offsetY: number; ctrlKey: boolean }
 type Snaps = { lines: Lines; others: Box[] }
 type Drag =
   | { kind: 'pan'; last: Point }
-  | { kind: 'move'; start: Point; frames: Node[]; active: boolean; flow?: Container; to?: ReturnType<typeof insertion>; box?: Box; snaps?: Snaps }
+  | { kind: 'move'; start: Point; frames: Node[]; active: boolean; flow?: Container | undefined; to?: ReturnType<typeof insertion>; box?: Box; snaps?: Snaps }
   | { kind: 'resize'; start: Point; handle: string; box: Box; frames: Node[]; snaps: Snaps; by: number; turn: number; own: number }
   | { kind: 'rotate'; c: Point; from: number; nodes: Node[]; handle: string; turn: number; by: number }
   | { kind: 'end'; start: Point; id: string; ends: [Point, Point]; index: 0 | 1 }

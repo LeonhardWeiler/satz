@@ -37,7 +37,7 @@ export const ui: {
 
 export function addPage(editor: Editor) {
   const pages = editor.snapshot.pages.map((p) => p.id)
-  const [id] = editor.apply({ type: 'addPage', after: editor.master ? pages.at(-1) : (editor.overview?.filter((id) => pages.includes(id)).at(-1) ?? editor.pageId) })
+  const [id] = editor.apply({ type: 'addPage', after: (editor.master ? pages.at(-1) : (editor.overview?.filter((id) => pages.includes(id)).at(-1) ?? editor.pageId)) ?? null })
   if (!id) return
   editor.showPage(id)
   if (editor.overview) editor.set({ overview: [id] })
@@ -188,7 +188,7 @@ const DEFINED = {
     can: (editor) => selected(editor) && Object.keys(copied).length > 0,
     run: (editor) => editor.batch(() => editor.selected().forEach((n) => editor.apply({ type: 'set', id: n.id, ...copied }))),
   },
-  rename: { title: 'Rename', keys: 'F2', group: 'Edit', can: selected, run: (editor) => editor.set({ renaming: editor.selection[0] }) },
+  rename: { title: 'Rename', keys: 'F2', group: 'Edit', can: selected, run: (editor) => editor.set({ renaming: editor.selection[0] ?? null }) },
   resetToMaster: {
     title: 'Reset to master',
     keys: '',
