@@ -204,8 +204,8 @@ pub(crate) fn rgba([r, g, b, a]: [u8; 4]) -> Color {
 pub(crate) fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<FillStop>) -> Fill {
     Fill {
         kind,
-        transform,
         stops,
+        transform,
         ..Fill::default()
     }
 }
