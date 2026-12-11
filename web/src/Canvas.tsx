@@ -787,8 +787,30 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       Object.assign(drag, create(drag.tool, drag.start))
       editor.set({ selection: [drag.id] })
     }
+    const touches = new Map<number, Point>()
+    let pinch: { mid: Point; dist: number } | null = null
+    const fingers = () => {
+      const [a, b] = [...touches.values()]
+      return a && b ? { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : null
+    }
+    const touched = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return false
+      const r = canvas.getBoundingClientRect()
+      touches.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top })
+      return true
+    }
     const onPointerDown = (e: PointerEvent) => {
       settle()
+      if (touched(e) && touches.size > 1) {
+        if (touches.size === 2) {
+          pending = undefined
+          if (drag?.kind === 'move' && !drag.active) drag = null
+          release(e)
+          pinch = fingers()
+          canvas.setPointerCapture(e.pointerId)
+        }
+        return
+      }
       let p = toDoc(e)
       if (e.button === 2 && editor.tool === 'move' && !editor.editing) {
         const id = pickAt(p, 'click')
@@ -1272,10 +1294,29 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (e) onPointerMove(e)
     }
     const onMove = (e: PointerEvent) => {
+      if (touches.has(e.pointerId) && touched(e) && pinch) {
+        const now = fingers()
+        if (!now) return
+        view.x += now.mid.x - pinch.mid.x
+        view.y += now.mid.y - pinch.mid.y
+        zoomAt(now.mid.x, now.mid.y, (view.zoom * now.dist) / pinch.dist)
+        pinch = now
+        track()
+        return
+      }
+      if (pinch) return
       if (!pending) requestAnimationFrame(flush)
       pending = e
     }
     const onPointerUp = (e: PointerEvent) => {
+      touches.delete(e.pointerId)
+      if (pinch) {
+        if (touches.size < 2) pinch = null
+        return
+      }
+      release(e)
+    }
+    const release = (e: PointerEvent) => {
       flush()
       if (drag?.kind === 'draw' && drag.thread) {
         const from = editor.lookup(drag.thread.id)?.node

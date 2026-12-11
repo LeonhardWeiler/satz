@@ -3,7 +3,7 @@ import { typeface } from './engine/engine'
 import { firstPage, UNTITLED, type Editor } from './editor'
 import type { Typeface } from './model'
 import { PT_PER_IN, type Snapshot } from './types'
-import type { Out, Preview, Previewed, Source } from './exportWorker'
+import type { Out, Preview, Replies, Reply, Request, Task } from './exportProtocol'
 
 export type Handle = FileSystemFileHandle & {
   queryPermission(o: { mode: 'read' }): Promise<PermissionState>
@@ -229,10 +229,10 @@ function spawn(job: Job) {
 
 export const warm = () => void (exporter.worker ??= spawn(exporter))
 
-function run<T>(job: Job, editor: Editor, task: { preview?: Preview; out?: Out; source?: Source }) {
+function run<K extends Task['kind']>(job: Job, editor: Editor, task: Extract<Task, { kind: K }>): Promise<Replies[K]> {
   const next = job.queue.then(() => {
     const w = (job.worker ??= spawn(job))
-    const sync = !task.source
+    const sync = task.kind !== 'source'
     const n = sync ? editor.engine.fontsAdded() : job.fonts
     const from = Math.max(job.fonts, editor.engine.fontsBundled())
     const fonts = Array.from({ length: Math.max(0, n - from) }, (_, i) => editor.engine.font(from + i))
@@ -243,9 +243,9 @@ function run<T>(job: Job, editor: Editor, task: { preview?: Preview; out?: Out; 
     if (sync) job.images.forEach((h) => h in links || job.images.delete(h))
     const hashes = sync ? Object.keys(links).filter((h) => h in read && !job.images.has(h)) : []
     const images = hashes.map((h) => editor.engine.imageFile(h)!)
-    return new Promise<T>((done, fail) => {
-      w.onmessage = ({ data }: MessageEvent<T & { error?: string }>) => {
-        if (data.error !== undefined) {
+    return new Promise<Replies[K]>((done, fail) => {
+      w.onmessage = ({ data }: MessageEvent<Reply>) => {
+        if ('error' in data) {
           if (sync) reset(job)
           return fail(new Error(data.error))
         }
@@ -253,24 +253,24 @@ function run<T>(job: Job, editor: Editor, task: { preview?: Preview; out?: Out; 
         hashes.forEach((h) => job.images.add(h))
         job.version = version
         job.seen = seen
-        done(data)
+        done(data as Replies[K])
       }
       w.onerror = (e) => {
         reset(job)
         fail(new Error(e.message))
       }
-      w.postMessage({ doc, fonts, images, ...task }, [...(doc ? [doc.buffer] : []), ...fonts.map((f) => f.buffer), ...images.map((i) => i.buffer)])
+      w.postMessage({ doc, fonts, images, ...task } satisfies Request, [...(doc ? [doc.buffer] : []), ...fonts.map((f) => f.buffer), ...images.map((i) => i.buffer)])
     })
   })
   job.queue = Promise.allSettled([next])
   return next
 }
 
-export const exportFile = (editor: Editor, out: Out) => run<{ file: Uint8Array }>(exporter, editor, { out }).then((r) => r.file)
+export const exportFile = (editor: Editor, out: Out) => run(exporter, editor, { kind: 'out', out }).then((r) => r.file)
 
-const importFile = (editor: Editor, bytes: Uint8Array, name: string) => run<{ file: Uint8Array }>(exporter, editor, { source: { bytes, name } }).then((r) => r.file)
+const importFile = (editor: Editor, bytes: Uint8Array, name: string) => run(exporter, editor, { kind: 'source', source: { bytes, name } }).then((r) => r.file)
 
-export const preview = (editor: Editor, p: Preview) => run<Previewed>(previewer, editor, { preview: p })
+export const preview = (editor: Editor, p: Preview) => run(previewer, editor, { kind: 'preview', preview: p })
 
 export async function save(editor: Editor, as: boolean) {
   const bytes = editor.engine.save()
