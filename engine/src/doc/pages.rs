@@ -192,12 +192,13 @@ pub enum GridKind {
 }
 
 pub(super) fn spreads(n: usize, facing: bool) -> Vec<Vec<usize>> {
-    match facing {
-        false => (0..n).map(|i| vec![i]).collect(),
-        true => (0..n.min(1))
+    if !facing {
+        (0..n).map(|i| vec![i]).collect()
+    } else {
+        (0..n.min(1))
             .map(|i| vec![i])
             .chain((1..n).step_by(2).map(|i| (i..(i + 2).min(n)).collect()))
-            .collect(),
+            .collect()
     }
 }
 

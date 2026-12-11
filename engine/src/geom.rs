@@ -295,9 +295,10 @@ pub fn arrow(path: &[f32], end: bool, weight: f32) -> Vec<f32> {
     let Some(sub) = flatten(path).into_iter().next().filter(|s| s.len() > 1) else {
         return Vec::new();
     };
-    let (tip, from) = match end {
-        true => (sub[sub.len() - 1], sub[sub.len() - 2]),
-        false => (sub[0], sub[1]),
+    let (tip, from) = if end {
+        (sub[sub.len() - 1], sub[sub.len() - 2])
+    } else {
+        (sub[0], sub[1])
     };
     let (dx, dy) = (tip[0] - from[0], tip[1] - from[1]);
     let len = dx.hypot(dy);

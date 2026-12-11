@@ -1708,9 +1708,10 @@ fn rows(
                 continue;
             }
             let (size, rise) = (a.drawn(), a.rise());
-            let adv = match a.object.is_empty() {
-                true => adv * size + size * (a.letter_spacing / 100.0) as f32,
-                false => a.object_size[0] as f32,
+            let adv = if a.object.is_empty() {
+                adv * size + size * (a.letter_spacing / 100.0) as f32
+            } else {
+                a.object_size[0] as f32
             };
             if breaks.binary_search(&at).is_ok() {
                 items.push(Item::Penalty {

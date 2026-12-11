@@ -401,9 +401,10 @@ impl Doc {
     pub fn text_index(&self, id: &str, x: f64, y: f64) -> Res<usize> {
         let n = self.node(id)?;
         let (story, lines) = self.frame_lines(n)?;
-        let at = match lines.is_empty() {
-            true => self.flows()[&n].start,
-            false => text::index_at(&lines, x as f32, y as f32),
+        let at = if lines.is_empty() {
+            self.flows()[&n].start
+        } else {
+            text::index_at(&lines, x as f32, y as f32)
         };
         Ok(utf16_of(&story.text, at))
     }
@@ -1119,9 +1120,10 @@ impl Doc {
                 let mut toc = self.text_frame_of(n).toc;
                 if toc.contains(&id) {
                     toc.retain(|s| *s != id);
-                    match toc.is_empty() {
-                        true => self.meta(n).delete(TOC),
-                        false => self.meta(n).insert(TOC, loro(&toc)?),
+                    if toc.is_empty() {
+                        self.meta(n).delete(TOC)
+                    } else {
+                        self.meta(n).insert(TOC, loro(&toc)?)
                     }
                     .map_err(err)?;
                 }
@@ -1175,12 +1177,13 @@ impl Doc {
             let story = self.text(a)?;
             let at = if head { 0 } else { story.len_utf16() };
             story.insert_utf16(at, "\n").map_err(err)?;
-            let mut delta = match head {
-                true => vec![],
-                false => vec![TextDelta::Retain {
+            let mut delta = if head {
+                vec![]
+            } else {
+                vec![TextDelta::Retain {
                     retain: at + 1,
                     attributes: None,
-                }],
+                }]
             };
             delta.extend(own.to_delta());
             story.apply_delta(&delta).map_err(err)?;
