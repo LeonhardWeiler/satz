@@ -16,6 +16,7 @@ mod import;
 mod inks;
 mod layout;
 mod linebreak;
+mod lists;
 #[cfg(feature = "io")]
 mod pdf;
 #[cfg(feature = "io")]
@@ -32,20 +33,10 @@ pub use doc::{Command, Doc, Snapshot};
 
 use color::ColorMode;
 use js_sys::{Uint8Array, Uint32Array};
+use lists::Lists;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
-
-type Raw = Box<serde_json::value::RawValue>;
-
-fn raw<T: Serialize + ?Sized>(v: &T) -> serde_json::Result<Raw> {
-    serde_json::value::to_raw_value(v)
-}
-
-fn fields<T: Serialize>(v: &T) -> serde_json::Result<BTreeMap<String, Raw>> {
-    serde_json::from_str(&serde_json::to_string(v)?)
-}
 
 fn js<T: Serialize + ?Sized>(v: &T) -> Result<JsValue, JsValue> {
     Ok(v.serialize(&serde_wasm_bindgen::Serializer::json_compatible())?)
@@ -64,81 +55,11 @@ impl From<error::Error> for JsValue {
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"import type { Changes, Color, ColorMode, Command, ImageInfo, Process, Scope, Typeface, Version } from "../types";"#;
 
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Serialize)]
-pub(crate) struct Delta<'a> {
-    #[cfg_attr(test, ts(type = "Array<string | Sheet>"))]
-    pages: Raw,
-    #[cfg_attr(test, ts(type = "Array<string | Sheet>"))]
-    masters: Raw,
-    stories: BTreeMap<String, Option<Sent<'a>>>,
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Serialize)]
-#[serde(untagged)]
-enum Sent<'a> {
-    Splice(Splice<'a>),
-    Story(&'a doc::Story),
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Splice<'a> {
-    at: usize,
-    cut: usize,
-    text: &'a str,
-    spans_at: usize,
-    spans_cut: usize,
-    spans: &'a [text::Span],
-}
-
-fn splice<'a>(o: &doc::Story, s: &'a doc::Story) -> Splice<'a> {
-    let (a, b) = (o.text.as_bytes(), s.text.as_bytes());
-    let mut p = a.iter().zip(b).take_while(|(x, y)| x == y).count();
-    while !o.text.is_char_boundary(p) {
-        p -= 1;
-    }
-    let most = a.len().min(b.len()) - p;
-    let mut q = (a.iter().rev().zip(b.iter().rev()))
-        .take(most)
-        .take_while(|(x, y)| x == y)
-        .count();
-    while !o.text.is_char_boundary(a.len() - q) {
-        q -= 1;
-    }
-    let ps = o
-        .spans
-        .iter()
-        .zip(&s.spans)
-        .take_while(|(a, b)| a == b)
-        .count();
-    let qs = (o.spans[ps..].iter().rev().zip(s.spans[ps..].iter().rev()))
-        .take_while(|(a, b)| a == b)
-        .count();
-    let units = |t: &str| t.encode_utf16().count();
-    Splice {
-        at: units(&o.text[..p]),
-        cut: units(&o.text[p..o.text.len() - q]),
-        text: &s.text[p..s.text.len() - q],
-        spans_at: ps,
-        spans_cut: o.spans.len() - ps - qs,
-        spans: &s.spans[ps..s.spans.len() - qs],
-    }
-}
-
-type Drawn = (u32, Vec<u32>, [Option<Rc<doc::Page>>; 2]);
-
 #[wasm_bindgen]
 #[derive(Default)]
 pub struct Engine {
     doc: Doc,
-    plates: HashMap<(String, bool), (u32, Vec<u32>)>,
-    lists: HashMap<String, Drawn>,
-    seen: Option<Rc<Snapshot>>,
-    fresh: HashSet<String>,
-    versions: u32,
+    lists: Lists,
     sent: Option<Rc<Snapshot>>,
 }
 
@@ -188,69 +109,7 @@ impl Engine {
     pub fn changes(&mut self) -> Result<JsValue, JsError> {
         let snap = self.doc.snapshot();
         let old = self.sent.replace(snap.clone());
-        let old = old.as_deref();
-        let sent: HashMap<&str, &Rc<doc::Page>> = old
-            .iter()
-            .flat_map(|s| s.pages.iter().chain(&s.masters))
-            .map(|p| (p.id.as_str(), p))
-            .collect();
-        let sheets = |list: &[Rc<doc::Page>]| -> serde_json::Result<Raw> {
-            let list = list.iter().map(|p| {
-                let old = sent.get(p.id.as_str());
-                if old.is_some_and(|o| Rc::ptr_eq(o, p)) {
-                    return raw(&p.id);
-                }
-                let mut same = old.is_some_and(|o| {
-                    o.head() == p.head()
-                        && (o.children.iter().map(|n| &n.id)).eq(p.children.iter().map(|n| &n.id))
-                });
-                let children = (p.children.iter().enumerate())
-                    .map(|(i, n)| {
-                        let o = old.and_then(|o| doc::same_layer(&o.children, i, &n.id));
-                        if o.is_some_and(|o| Rc::ptr_eq(o, n) || o == n) {
-                            return raw(&n.id);
-                        }
-                        let v = raw(n)?;
-                        if o.map(raw).transpose()?.is_some_and(|o| o.get() == v.get()) {
-                            return raw(&n.id);
-                        }
-                        same = false;
-                        Ok(v)
-                    })
-                    .collect::<serde_json::Result<Vec<_>>>()?;
-                if same {
-                    return raw(&p.id);
-                }
-                let mut v = fields(&p.head())?;
-                v.insert("children".into(), raw(&children)?);
-                raw(&v)
-            });
-            raw(&list.collect::<serde_json::Result<Vec<_>>>()?)
-        };
-        let mut stories = BTreeMap::new();
-        for (id, s) in &snap.stories {
-            match old.and_then(|o| o.stories.get(id)) {
-                Some(o) if Rc::ptr_eq(o, s) => {}
-                Some(o) => _ = stories.insert(id.to_string(), Some(Sent::Splice(splice(o, s)))),
-                None => _ = stories.insert(id.to_string(), Some(Sent::Story(s))),
-            }
-        }
-        for id in old.iter().flat_map(|o| o.stories.keys()) {
-            if !snap.stories.contains_key(id) {
-                stories.insert(id.to_string(), None);
-            }
-        }
-        let mut out = fields(&Snapshot {
-            pages: Vec::new(),
-            masters: Vec::new(),
-            stories: BTreeMap::new(),
-            ..(*snap).clone()
-        })?;
-        out.extend(fields(&Delta {
-            pages: sheets(&snap.pages)?,
-            masters: sheets(&snap.masters)?,
-            stories,
-        })?);
+        let out = doc::changes(old.as_deref(), &snap)?;
         Ok(js_sys::JSON::parse(&serde_json::to_string(&out)?)
             .map_err(serde_wasm_bindgen::Error::from)?)
     }
@@ -271,22 +130,16 @@ impl Engine {
 
     #[wasm_bindgen(js_name = displayList)]
     pub fn display_list(&mut self, page: &str) -> Uint32Array {
-        Uint32Array::from(&self.drawn(page).1[..])
+        Uint32Array::from(&self.lists.drawn(&self.doc, page).1[..])
     }
 
     #[wasm_bindgen(js_name = listVersion)]
     pub fn list_version(&mut self, page: &str) -> u32 {
-        self.drawn(page).0
+        self.lists.drawn(&self.doc, page).0
     }
 
     pub fn plate(&mut self, page: &str, k: bool) -> Uint32Array {
-        let version = self.drawn(page).0;
-        let key = (page.to_string(), k);
-        if self.plates.get(&key).is_none_or(|p| p.0 != version) {
-            let list = encode(&self.doc.plate(page, k));
-            self.plates.insert(key.clone(), (version, list));
-        }
-        Uint32Array::from(&self.plates[&key].1[..])
+        Uint32Array::from(self.lists.plate(&self.doc, page, k))
     }
 
     #[wasm_bindgen(js_name = imageSource)]
@@ -530,45 +383,6 @@ impl Engine {
     }
 }
 
-impl Engine {
-    fn drawn(&mut self, page: &str) -> &Drawn {
-        let snap = self.doc.snapshot();
-        if !self.seen.as_ref().is_some_and(|s| Rc::ptr_eq(s, &snap)) {
-            let ids: HashSet<&str> = snap
-                .pages
-                .iter()
-                .chain(&snap.masters)
-                .map(|p| p.id.as_str())
-                .collect();
-            self.lists.retain(|id, _| ids.contains(id.as_str()));
-            self.plates.retain(|(id, _), _| ids.contains(id.as_str()));
-            self.fresh.clear();
-            self.seen = Some(snap.clone());
-        }
-        if self.fresh.insert(page.to_string()) {
-            let of = |id: &str| snap.pages.iter().chain(&snap.masters).find(|p| p.id == id);
-            let p = of(page);
-            let from = [p, p.and_then(|p| of(p.master.as_deref()?))].map(Option::<&_>::cloned);
-            let entry = self.lists.entry(page.to_string()).or_default();
-            let same = |(a, b): (&Option<Rc<doc::Page>>, &Option<Rc<doc::Page>>)| match (a, b) {
-                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
-                (a, b) => a.is_none() && b.is_none(),
-            };
-            if p.is_some() && entry.2.iter().zip(&from).all(same) {
-                debug_assert_eq!(entry.1, encode(&self.doc.render(page)));
-            } else {
-                let list = encode(&self.doc.render(page));
-                if entry.1 != list {
-                    self.versions += 1;
-                    (entry.0, entry.1) = (self.versions, list);
-                }
-                entry.2 = from;
-            }
-        }
-        &self.lists[page]
-    }
-}
-
 pub(crate) fn content_hash(bytes: &[u8]) -> String {
     let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, &b| {
         (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
@@ -664,85 +478,4 @@ fn fixture(path: &str, data: &[u8]) {
         std::fs::read(&path).is_ok_and(|f| f == data),
         "{path} is stale; SATZ_WRITE_FIXTURES=1 cargo test fixture writes it"
     );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_story_splices_into_the_one_sent_before() {
-        let story = |text: &str, sizes: &[(usize, f64)]| doc::Story {
-            text: text.into(),
-            spans: sizes
-                .iter()
-                .map(|&(len, size)| text::Span {
-                    len,
-                    attrs: text::Attrs {
-                        size,
-                        ..Default::default()
-                    },
-                })
-                .collect(),
-        };
-        let cases = [
-            (story("aaaa", &[(4, 1.0)]), story("aaaaa", &[(5, 1.0)])),
-            (
-                story("ab€cd", &[(2, 1.0), (3, 2.0)]),
-                story("abcd", &[(2, 1.0), (2, 2.0)]),
-            ),
-            (
-                story("x😀y", &[(4, 1.0)]),
-                story("x😀😀y", &[(1, 1.0), (4, 3.0), (1, 1.0)]),
-            ),
-            (story("", &[]), story("new", &[(3, 1.0)])),
-        ];
-        for (o, s) in cases {
-            let v = serde_json::to_value(splice(&o, &s)).unwrap();
-            let n = |k: &str| v[k].as_u64().unwrap() as usize;
-            let mut text: Vec<u16> = o.text.encode_utf16().collect();
-            text.splice(
-                n("at")..n("at") + n("cut"),
-                v["text"].as_str().unwrap().encode_utf16(),
-            );
-            let spans = serde_json::to_value(&o.spans).unwrap();
-            let mut spans = spans.as_array().unwrap().clone();
-            let new = v["spans"].as_array().unwrap().clone();
-            spans.splice(n("spansAt")..n("spansAt") + n("spansCut"), new);
-            assert_eq!(String::from_utf16(&text).unwrap(), s.text, "{:?}", o.text);
-            assert_eq!(
-                spans,
-                *serde_json::to_value(&s.spans).unwrap().as_array().unwrap(),
-                "{:?}",
-                o.text
-            );
-        }
-    }
-
-    #[test]
-    fn a_display_list_keeps_its_version_until_its_page_changes() {
-        let mut e = Engine::sample();
-        let a = e.doc.snapshot().pages[0].id.clone();
-        let b = e
-            .doc
-            .apply(Command::DuplicatePage { id: a.clone() })
-            .unwrap()
-            .remove(0);
-        let rect = e.doc.snapshot().pages[0].children[0].id.clone();
-        let (va, vb) = (e.drawn(&a).0, e.drawn(&b).0);
-        assert_ne!(va, vb);
-        let cmd = Command::SetFrame {
-            id: rect,
-            x: 5.0,
-            y: 5.0,
-            w: 50.0,
-            h: 50.0,
-            crop: false,
-        };
-        e.doc.apply(cmd).unwrap();
-        assert_ne!(e.drawn(&a).0, va);
-        assert_eq!(e.drawn(&b).0, vb);
-        let list = encode(&e.doc.render(&b));
-        assert_eq!(e.drawn(&b).1, list);
-    }
 }

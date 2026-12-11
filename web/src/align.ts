@@ -1,7 +1,8 @@
-import { bounds, MM, type Editor } from './editor'
+import type { Editor } from './editor'
 import type { IconName } from './icons'
-import type { BooleanOp, Node } from './model'
+import type { Alignment, BooleanOp, Node } from './model'
 import { neighbours } from './snap'
+import { LEAST_ALIGNED } from './types'
 
 export const BOOLEANS: [BooleanOp, string, IconName, string][] = [
   ['union', 'Union', 'union', 'Ctrl Alt U'],
@@ -16,7 +17,8 @@ export function combine(editor: Editor, op: BooleanOp) {
   if (combinable(editor)) editor.set({ selection: editor.apply({ type: 'boolean', ids: editor.selection, op }) })
 }
 
-export type Align = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'distributeX' | 'distributeY' | 'tidy'
+export type Align = Alignment
+export const least = (how: Align): number => (LEAST_ALIGNED as Partial<Record<Align, number>>)[how] ?? 1
 export const alignId = (how: Align) => `align${how[0]!.toUpperCase()}${how.slice(1)}` as `align${Capitalize<Align>}`
 
 export const ALIGNS: [Align, string, IconName, string][] = [
@@ -38,47 +40,7 @@ export const frameOf = (editor: Editor, id?: string) => {
 }
 
 export function align(editor: Editor, how: Align, layers = editor.selected()) {
-  const nodes = editor.changeable(layers)
-  const to = nodes.length > 1 ? bounds(nodes) : (frameOf(editor, nodes[0]?.id) ?? { x: 0, y: 0, w: editor.page.width, h: editor.page.height })
-  const moves = new Map<Node, [number, number]>()
-  const sorted = (x: 'x' | 'y', w: 'w' | 'h') => [...nodes].sort((a, b) => a[x] + a[w] / 2 - b[x] - b[w] / 2)
-  const spread = (x: 'x' | 'y', w: 'w' | 'h') => {
-    const s = sorted(x, w)
-    const gap = (to[w] - s.reduce((t, n) => t + n[w], 0)) / (s.length - 1)
-    let at = to[x]
-    for (const n of s) {
-      moves.set(n, x === 'x' ? [at, n.y] : [n.x, at])
-      at += n[w] + gap
-    }
-  }
-  if (how === 'distributeX' || how === 'distributeY') {
-    if (nodes.length < 3) return
-    if (how === 'distributeX') spread('x', 'w')
-    else spread('y', 'h')
-  } else if (how === 'tidy') {
-    if (nodes.length < 2) return
-    const rows: Node[][] = []
-    for (const n of sorted('y', 'h')) {
-      const row = rows.at(-1)
-      if (row && n.y + n.h / 2 < Math.max(...row.map((r) => r.y + r.h))) row.push(n)
-      else rows.push([n])
-    }
-    for (const row of rows) row.sort((a, b) => a.x - b.x)
-    const cw = Math.max(...nodes.map((n) => n.w))
-    const rh = Math.max(...nodes.map((n) => n.h))
-    const gaps = rows.flatMap((row) => neighbours(row).map(([m, n]) => n.x - m.x - m.w)).filter((g) => g > 0)
-    const gap = gaps.length ? Math.min(...gaps) : 5 * MM
-    rows.forEach((row, r) => row.forEach((n, c) => moves.set(n, [to.x + c * (cw + gap), to.y + r * (rh + gap)])))
-  } else {
-    for (const n of nodes) {
-      const x = { left: to.x, center: to.x + (to.w - n.w) / 2, right: to.x + to.w - n.w }[how as string] ?? n.x
-      const y = { top: to.y, middle: to.y + (to.h - n.h) / 2, bottom: to.y + to.h - n.h }[how as string] ?? n.y
-      moves.set(n, [x, y])
-    }
-  }
-  editor.batch(() => {
-    for (const [n, [x, y]] of moves) if (x !== n.x || y !== n.y) editor.apply({ type: 'setFrame', id: n.id, x, y, w: n.w, h: n.h })
-  })
+  editor.apply({ type: 'align', ids: layers.map((n) => n.id), how })
 }
 
 export type Row = { axis: 'x' | 'y'; nodes: Node[]; gaps: number[] }

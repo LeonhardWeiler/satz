@@ -1,4 +1,4 @@
-import { align, alignId, ALIGNS, BOOLEANS, combinable, combine, type Align } from './align'
+import { align, alignId, ALIGNS, BOOLEANS, combinable, combine, least, type Align } from './align'
 import type { Editor } from './editor'
 import type { BooleanOp, Node, Props } from './model'
 import { TABLE_ACTIONS, type TableActionId } from './cells'
@@ -74,9 +74,10 @@ function remove(editor: Editor) {
 }
 
 const BOOLEAN_ACTIONS = Object.fromEntries(BOOLEANS.map(([op, title, , keys]) => [op, { title, keys, group: 'Arrange', run: (editor: Editor) => combine(editor, op), can: combinable }])) as Record<BooleanOp, ActionDef>
-const ALIGN_ACTIONS = Object.fromEntries(
-  ALIGNS.map(([how, title, , keys]) => [alignId(how), { title, keys, group: 'Align', run: (editor: Editor) => align(editor, how), can: (editor: Editor) => editor.selection.length >= (how === 'tidy' ? 2 : how.startsWith('distribute') ? 3 : 1) }]),
-) as Record<`align${Capitalize<Align>}`, ActionDef>
+const ALIGN_ACTIONS = Object.fromEntries(ALIGNS.map(([how, title, , keys]) => [alignId(how), { title, keys, group: 'Align', run: (editor: Editor) => align(editor, how), can: (editor: Editor) => editor.selection.length >= least(how) }])) as Record<
+  `align${Capitalize<Align>}`,
+  ActionDef
+>
 
 const STYLE = ['fills', 'strokes', 'strokeWeight', 'strokeAlign', 'join', 'cap', 'lineStyle', 'opacity', 'blend', 'effects'] as const
 let copied: Props = {}

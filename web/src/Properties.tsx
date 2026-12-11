@@ -12,7 +12,7 @@ import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, Li
 import { isOpen, pageName, radiusOf, rounded } from './model'
 import { MAX_PAGE } from './types'
 import { ACTIONS } from './commands'
-import { align, alignId, ALIGNS, frameOf, rowOf, setGap } from './align'
+import { align, alignId, ALIGNS, frameOf, least, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
 import { ContentsSection, sameOf, TextFrameSection, TextSection } from './Text'
@@ -620,7 +620,7 @@ function AlignBar({ editor, inside, children }: { editor: Editor; inside?: Node[
       icon={icon}
     />
   )
-  const spread = !inside && n >= 3
+  const spread = !inside && n >= least('distributeX')
   const bar = (
     <div role="toolbar" aria-label={inside ? 'Align inside' : 'Align'} className="align">
       {ALIGNS.slice(0, 6).map(button)}

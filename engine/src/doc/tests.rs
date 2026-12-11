@@ -2942,7 +2942,7 @@ fn fixture_types() {
     d.visit::<Props>();
     d.visit::<Palette>();
     d.visit::<history::Version>();
-    d.visit::<crate::Delta>();
+    d.visit::<changes::Delta>();
     d.visit::<crate::Scope>();
     d.visit::<crate::image::ImageInfo>();
     d.visit::<crate::error::Error>();
@@ -2953,13 +2953,16 @@ fn fixture_types() {
     let list = |l: &[&str]| serde_json::to_string(l).unwrap();
     let _ = write!(
         ts,
-        "export type Sheet = Omit<Page, \"children\"> & {{ children: Array<string | Node> }}\nexport type Changes = Omit<Snapshot, keyof Delta> & Delta\nexport type Process = Extract<Color, number | {{ cmyk: Array<number> }}>\nexport const MM = {MM}\nexport const PT_PER_IN = {PT_PER_IN}\nexport const MAX_PAGE = {MAX_PAGE}\nexport const FALLBACK = {{ family: \"{}\", style: \"{}\" }} as const\nexport const ANCHOR = \"{}\"\nexport const SELECTION = {:?}\nexport const STYLED = {} as const\nexport type Styled = (typeof STYLED)[number]\nexport const BINDABLE = {{{}}} as const\nexport type Bindable = keyof typeof BINDABLE | Styled\n",
+        "export type Sheet = Omit<Page, \"children\"> & {{ children: Array<string | Node> }}\nexport type Changes = Omit<Snapshot, keyof Delta> & Delta\nexport type Process = Extract<Color, number | {{ cmyk: Array<number> }}>\nexport const MM = {MM}\nexport const PT_PER_IN = {PT_PER_IN}\nexport const MAX_PAGE = {MAX_PAGE}\nexport const FALLBACK = {{ family: \"{}\", style: \"{}\" }} as const\nexport const ANCHOR = \"{}\"\nexport const SELECTION = {:?}\nexport const STYLED = {} as const\nexport type Styled = (typeof STYLED)[number]\nexport const BINDABLE = {{{}}} as const\nexport type Bindable = keyof typeof BINDABLE | Styled\nexport const LEAST_ALIGNED = {{ tidy: {}, distributeX: {}, distributeY: {} }} as const\n",
         crate::text::FALLBACK[0],
         crate::text::FALLBACK[1],
         crate::text::ANCHOR.escape_unicode(),
         SELECTION,
         list(&STYLED),
         BINDABLE.map(|(p, s)| format!("\"{p}\": {s}")).join(", "),
+        Alignment::Tidy.least(),
+        Alignment::DistributeX.least(),
+        Alignment::DistributeY.least(),
     );
     crate::fixture("types.ts", ts.as_bytes());
 }
@@ -3085,4 +3088,84 @@ fn damaged_files_fail_without_a_panic() {
         }
     }
     assert!(panics.is_empty(), "{panics:?}");
+}
+
+fn rounding() -> (Doc, String) {
+    let (mut d, p) = empty();
+    d.exact = false;
+    (d, p)
+}
+
+#[test]
+fn a_new_layer_lands_on_a_tenth_of_a_millimetre_and_its_size_on_a_hundredth() {
+    let (mut d, p) = rounding();
+    let id = create(&mut d, &p, NewKind::Rect, [10.0, 20.0, 30.0, 40.0]);
+    let pg = page(&d);
+    let n = pg.children.iter().find(|n| n.id == id).unwrap();
+    let mm = |v: f64| v / MM;
+    let [x, y, w, h] = frame(n).map(mm);
+    for (v, per) in [(x, 10.0), (y, 10.0), (w, 100.0), (h, 100.0)] {
+        assert!((v * per - (v * per).round()).abs() < 1e-9, "{v}");
+    }
+    assert!((x - 3.5).abs() < 1e-9 && (w - 10.58).abs() < 1e-9);
+}
+
+#[test]
+fn a_frame_value_that_did_not_change_is_kept_as_it_is() {
+    let (mut d, p) = empty();
+    let id = create(&mut d, &p, NewKind::Rect, [10.0, 20.0, 30.0, 40.0]);
+    d.exact = false;
+    d.apply(Command::SetFrame {
+        id: id.clone(),
+        x: 10.0,
+        y: 20.0,
+        w: 30.0,
+        h: 50.0,
+        crop: false,
+    })
+    .unwrap();
+    let pg = page(&d);
+    let n = pg.children.iter().find(|n| n.id == id).unwrap();
+    let [x, y, w, h] = frame(n);
+    assert_eq!([x, y, w], [10.0, 20.0, 30.0]);
+    assert!((h / MM * 100.0 - (h / MM * 100.0).round()).abs() < 1e-9);
+    assert_ne!(h, 50.0);
+}
+
+#[test]
+fn page_sizes_round_to_cents_and_a_text_scale_is_left_alone() {
+    let (mut d, p) = rounding();
+    d.apply(Command::SetPage {
+        id: p.clone(),
+        width: Some(400.123),
+        height: None,
+        bleed: Some(8.506),
+        scale: false,
+    })
+    .unwrap();
+    let pg = page(&d);
+    assert_eq!(pg.width, 400.12);
+    assert_eq!(pg.bleed, 8.51);
+    let cmd = d.rounded(Command::ScaleText { id: p, by: 1.23456 });
+    assert!(matches!(cmd, Command::ScaleText { by, .. } if by == 1.23456));
+}
+
+#[test]
+fn table_tracks_and_paths_round_to_cents() {
+    let (d, p) = rounding();
+    let Command::SizeTable { columns, rows, .. } = d.rounded(Command::SizeTable {
+        id: p.clone(),
+        columns: vec![10.004, 20.996],
+        rows: vec![5.555],
+    }) else {
+        unreachable!()
+    };
+    assert_eq!((columns, rows), (vec![10.0, 21.0], vec![5.56]));
+    let Command::SetPath { path, .. } = d.rounded(Command::SetPath {
+        id: p,
+        path: vec![1.234, 5.678],
+    }) else {
+        unreachable!()
+    };
+    assert_eq!(path, vec![1.23, 5.68]);
 }

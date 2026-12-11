@@ -15,26 +15,11 @@ export type Tool = 'move' | 'frame' | 'text' | 'pen' | 'eyedropper' | 'table' | 
 export type Pen = { id: string; anchors: Anchor[] }
 
 export { MM } from './types'
-import { ANCHOR, MM, PT_PER_IN } from './types'
+import { ANCHOR, PT_PER_IN } from './types'
 export const CLIP = 'application/x-satz-layers'
-const FRAMED = ['create', 'placeImage', 'setFrame']
-const GRID: Record<string, number> = { x: 10, y: 10, w: 100, h: 100 }
-const FRACTIONS = ['opacity', 'sweep', 'inner', 'ratio']
 const plain = (text: string) => text.replaceAll(ANCHOR, '')
 
 export const timed = 'satzPerf' in globalThis ? (name: string, start: number) => void performance.measure(name, { start }) : () => {}
-
-function rounded(cmd: Command, was?: Node): Command {
-  const cents = (v: number) => Math.round(v * 100) / 100
-  const out: Record<string, unknown> = { ...cmd }
-  for (const [k, v] of Object.entries(cmd)) {
-    const per = FRAMED.includes(cmd.type) ? GRID[k] : undefined
-    if (per && was?.[k as keyof Node] === v) continue
-    if (typeof v === 'number' && k !== 'by') out[k] = per ? (Math.round((v / MM) * per) / per) * MM : FRACTIONS.includes(k) ? Math.round(v * 1e4) / 1e4 : cents(v)
-    else if (Array.isArray(v) && v.every((n) => typeof n === 'number')) out[k] = v.map(cents)
-  }
-  return out as Command
-}
 
 export const UNTITLED: { name: string; handle: Handle | null } = { name: 'Untitled.satz', handle: null }
 
@@ -70,6 +55,7 @@ const verbs: Record<Command['type'], string> = {
   flip: 'flip the layer',
   flatten: 'flatten the layer',
   boolean: 'combine the shapes',
+  align: 'align the layers',
   fillArea: 'fill the area',
   delete: 'delete the layers',
   group: 'group the layers',
@@ -287,7 +273,7 @@ export class Editor {
     }
     if (this.status) this.say('')
     try {
-      const out = this.change(() => this.engine.apply(rounded(cmd, 'id' in cmd ? this.nodes.get(cmd.id)?.node : undefined)))
+      const out = this.change(() => this.engine.apply(cmd))
       const notes = this.engine.notes()
       if (notes.length) this.say(notes.join('. '))
       return out

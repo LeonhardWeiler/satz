@@ -34,10 +34,12 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+mod align;
 mod anchor;
 #[cfg(test)]
 mod bench;
 mod boolean;
+mod changes;
 mod clipboard;
 mod draw;
 mod history;
@@ -48,8 +50,10 @@ mod story;
 mod table;
 mod toc;
 
+pub use align::Alignment;
 pub use anchor::Anchoring;
 use anchor::*;
+pub use changes::changes;
 use clipboard::*;
 pub use draw::*;
 use pages::*;
@@ -210,6 +214,10 @@ pub enum Command {
     Boolean {
         ids: Vec<String>,
         op: BooleanOp,
+    },
+    Align {
+        ids: Vec<String>,
+        how: Alignment,
     },
     FillArea {
         id: String,
@@ -785,6 +793,7 @@ pub struct Doc {
     message: Cell<Option<&'static str>>,
     today: Cell<[u32; 3]>,
     replay: RefCell<Option<history::Replay>>,
+    exact: bool,
 }
 
 fn today() -> [u32; 3] {
@@ -1116,6 +1125,7 @@ impl Doc {
             frames: RefCell::default(),
             today: Cell::new(today()),
             replay: RefCell::default(),
+            exact: cfg!(test),
         }
     }
 
@@ -1634,7 +1644,7 @@ impl Doc {
         if alone {
             self.undo.group_start().map_err(err)?;
         }
-        let out = self.run(cmd);
+        let out = self.run(self.rounded(cmd));
         debug_assert!(
             out.is_ok() || self.doc.get_pending_txn_len() == 0,
             "a command wrote before it failed"
@@ -1655,6 +1665,113 @@ impl Doc {
 
     pub fn notes(&self) -> Vec<String> {
         self.notes.take()
+    }
+
+    fn rounded(&self, cmd: Command) -> Command {
+        if self.exact {
+            return cmd;
+        }
+        let cents = |v: f64| (v * 100.0).round() / 100.0;
+        let framed = |at: [f64; 4], was: Option<[f64; 4]>| -> [f64; 4] {
+            std::array::from_fn(|i| {
+                let per = [10.0, 10.0, 100.0, 100.0][i];
+                if was.is_some_and(|w| w[i] == at[i]) {
+                    at[i]
+                } else {
+                    (at[i] / MM * per).round() / per * MM
+                }
+            })
+        };
+        match cmd {
+            Command::Create {
+                parent,
+                kind,
+                x,
+                y,
+                w,
+                h,
+            } => {
+                let [x, y, w, h] = framed([x, y, w, h], None);
+                Command::Create {
+                    parent,
+                    kind,
+                    x,
+                    y,
+                    w,
+                    h,
+                }
+            }
+            Command::PlaceImage {
+                parent,
+                image,
+                name,
+                x,
+                y,
+                w,
+                h,
+            } => {
+                let [x, y, w, h] = framed([x, y, w, h], None);
+                Command::PlaceImage {
+                    parent,
+                    image,
+                    name,
+                    x,
+                    y,
+                    w,
+                    h,
+                }
+            }
+            Command::SetFrame {
+                id,
+                x,
+                y,
+                w,
+                h,
+                crop,
+            } => {
+                let was = self.layer(&id).ok().map(|n| self.bounds(n));
+                let [x, y, w, h] = framed([x, y, w, h], was);
+                Command::SetFrame {
+                    id,
+                    x,
+                    y,
+                    w,
+                    h,
+                    crop,
+                }
+            }
+            Command::SizeTable { id, columns, rows } => Command::SizeTable {
+                id,
+                columns: columns.into_iter().map(cents).collect(),
+                rows: rows.into_iter().map(cents).collect(),
+            },
+            Command::SetPath { id, path } => Command::SetPath {
+                id,
+                path: path
+                    .into_iter()
+                    .map(|v| (v * 100.0).round() / 100.0)
+                    .collect(),
+            },
+            Command::FillArea { id, x, y } => Command::FillArea {
+                id,
+                x: cents(x),
+                y: cents(y),
+            },
+            Command::SetPage {
+                id,
+                width,
+                height,
+                bleed,
+                scale,
+            } => Command::SetPage {
+                id,
+                width: width.map(cents),
+                height: height.map(cents),
+                bleed: bleed.map(cents),
+                scale,
+            },
+            cmd => cmd,
+        }
     }
 
     fn run(&mut self, cmd: Command) -> Res<Vec<String>> {
@@ -1717,6 +1834,7 @@ impl Doc {
             Command::Flip { id, vertical } => self.flip(&id, vertical),
             Command::Flatten { id } => self.flatten(&id),
             Command::Boolean { ids, op } => self.boolean(&ids, op),
+            Command::Align { ids, how } => self.align(&ids, how),
             Command::FillArea { id, x, y } => self.fill_area(&id, x, y),
             Command::Delete { ids } => self.delete(&ids),
             Command::Group { ids, frame } => {
