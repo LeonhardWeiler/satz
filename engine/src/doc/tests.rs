@@ -1075,7 +1075,7 @@ fn move_reorders_and_reparents() {
     let f = create(&mut d, &p, NewKind::Frame, [0.0; 4]);
     let mv = |d: &mut Doc, ids: &[&String], parent: &str, index| {
         d.apply(Command::Move {
-            ids: ids.iter().map(|s| s.to_string()).collect(),
+            ids: ids.iter().map(|s| (*s).clone()).collect(),
             parent: parent.into(),
             index,
         })
@@ -1130,7 +1130,7 @@ fn order_changes_z_order_within_the_parent() {
     let ids_of = |d: &Doc| ids(&page(d).children);
     let order = |d: &mut Doc, ids: &[&String], to| {
         d.apply(Command::Order {
-            ids: ids.iter().map(|s| s.to_string()).collect(),
+            ids: ids.iter().map(|s| (*s).clone()).collect(),
             to,
         })
         .unwrap();

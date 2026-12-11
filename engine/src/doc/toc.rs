@@ -168,7 +168,7 @@ mod tests {
         let run = |d: &mut Doc, styles: &[&String]| {
             d.apply(Command::Toc {
                 id: toc.clone(),
-                styles: styles.iter().map(|s| s.to_string()).collect(),
+                styles: styles.iter().map(|s| (*s).clone()).collect(),
             })
         };
         run(&mut d, &[&h1, &h2]).unwrap();

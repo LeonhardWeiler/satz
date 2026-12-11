@@ -428,7 +428,7 @@ mod tests {
         set_text(&mut d, &c, "below");
         let merge = |d: &mut Doc, ids: &[&String]| {
             d.apply(Command::MergeCells {
-                ids: ids.iter().map(|s| s.to_string()).collect(),
+                ids: ids.iter().map(|s| (*s).clone()).collect(),
             })
         };
         assert_eq!(
