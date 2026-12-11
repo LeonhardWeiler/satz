@@ -306,7 +306,6 @@ dependencies = [
  "kurbo",
  "linesweeper",
  "loro",
- "miniz_oxide 0.9.1",
  "moxcms",
  "png",
  "read-fonts 0.43.3",

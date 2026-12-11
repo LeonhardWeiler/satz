@@ -44,7 +44,7 @@ fn unzip(z: &[u8]) -> Res<Files> {
             name,
             match method {
                 0 => data.to_vec(),
-                8 => miniz_oxide::inflate::decompress_to_vec(data).map_err(|_| Error::NotFigma)?,
+                8 => crate::deflate::inflate(data).map_err(|_| Error::NotFigma)?,
                 _ => return Err(Error::NotFigma),
             },
         ));
@@ -211,7 +211,7 @@ fn segments(b: &[u8]) -> Res<Vec<Vec<u8>>> {
             std::io::Read::read_to_end(&mut d, &mut v).map_err(|_| Error::NotFigma)?;
             v
         } else {
-            miniz_oxide::inflate::decompress_to_vec(data).map_err(|_| Error::NotFigma)?
+            crate::deflate::inflate(data).map_err(|_| Error::NotFigma)?
         });
         at += 4 + n;
     }
@@ -603,13 +603,13 @@ pub(crate) mod tests {
         let files = unzip(fig).unwrap();
         let canvas = &files.iter().find(|f| f.0 == "canvas.fig").unwrap().1;
         let n = u32::from_le_bytes(canvas[12..16].try_into().unwrap()) as usize;
-        let mut schema = miniz_oxide::inflate::decompress_to_vec(&canvas[16..16 + n]).unwrap();
+        let mut schema = crate::deflate::inflate(&canvas[16..16 + n]).unwrap();
         let at = schema
             .windows(from.len())
             .position(|w| w == from.as_bytes())
             .unwrap();
         schema[at..at + to.len()].copy_from_slice(to.as_bytes());
-        let packed = miniz_oxide::deflate::compress_to_vec(&schema, 6);
+        let packed = crate::deflate::deflate(&schema);
         [
             &canvas[..12],
             &(packed.len() as u32).to_le_bytes(),

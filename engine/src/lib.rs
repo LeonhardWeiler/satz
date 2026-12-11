@@ -1,4 +1,6 @@
 mod color;
+#[cfg(feature = "io")]
+mod deflate;
 mod display_list;
 mod doc;
 mod error;
