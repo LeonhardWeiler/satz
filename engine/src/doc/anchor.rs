@@ -146,7 +146,7 @@ impl Doc {
     }
 }
 
-fn anchors(t: &LoroText) -> Vec<(usize, String)> {
+pub(super) fn anchors(t: &LoroText) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut at = 0;
     for d in t.to_delta() {

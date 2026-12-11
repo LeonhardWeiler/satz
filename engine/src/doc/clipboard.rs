@@ -1,5 +1,12 @@
 use super::*;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Clone, Deserialize)]
+pub struct Caret {
+    pub id: String,
+    pub range: [usize; 2],
+}
+
 pub(super) struct Clip {
     pub(super) id: TreeID,
     pub(super) meta: LoroValue,
@@ -170,9 +177,20 @@ impl Doc {
         &self,
         above: &[String],
         page: Option<String>,
+        at: Option<[f64; 2]>,
+        into: Option<Caret>,
     ) -> Res<Vec<String>> {
         let above = self.sorted(above)?.pop();
         let page = page.map(|p| self.sheet(&p)).transpose()?;
+        if let Some(Caret { id, range: [a, b] }) = &into {
+            let t = self.text(self.node(id)?)?;
+            if !(a <= b && *b <= t.len_utf16()) {
+                return Err(Error::RangeOutsideText);
+            }
+        }
+        if let Some(at) = at {
+            check_frame([at[0], at[1], 0.0, 0.0])?;
+        }
         let mut out = Vec::new();
         let mut pasted = Vec::new();
         for (i, (clip, from)) in self.clipboard.iter().enumerate() {
@@ -197,6 +215,25 @@ impl Doc {
             pasted.push((clip, copy));
         }
         self.rethread(&pasted)?;
+        let copies: Vec<TreeID> = pasted.iter().map(|p| p.1).collect();
+        if let Some(Caret { id, range }) = into {
+            self.edit_text(&id, range, "")?;
+            for &copy in copies.iter().rev() {
+                self.meta(copy).delete(ANCHORED).map_err(err)?;
+                self.anchor(copy.to_string(), &id, range[0])?;
+            }
+        } else if let Some([x, y]) = at
+            && !copies.is_empty()
+        {
+            let [bx, by, bw, bh] = union(copies.iter().map(|&c| self.bounds(c)));
+            if !(bx..=bx + bw).contains(&x) || !(by..=by + bh).contains(&y) {
+                let (dx, dy) = (x - bx - bw / 2.0, y - by - bh / 2.0);
+                for &c in &copies {
+                    let [cx, cy, cw, ch] = self.bounds(c);
+                    self.reframe(&c.to_string(), cx + dx, cy + dy, cw, ch, false)?;
+                }
+            }
+        }
         Ok(out)
     }
 }
@@ -205,6 +242,52 @@ impl Doc {
 mod tests {
     use super::*;
     use crate::doc::tests::*;
+
+    fn paste(d: &mut Doc, at: Option<[f64; 2]>, into: Option<Caret>) -> Res<Vec<String>> {
+        d.apply(Command::Paste {
+            above: vec![],
+            page: None,
+            at,
+            into,
+        })
+    }
+
+    #[test]
+    fn pasted_layers_center_on_a_point_outside_them_and_stay_over_one_inside() {
+        let (mut d, p) = empty();
+        let r = create(&mut d, &p, NewKind::Rect, [10.0, 10.0, 20.0, 10.0]);
+        d.apply(Command::Copy { ids: vec![r] }).unwrap();
+        let inside = paste(&mut d, Some([15.0, 15.0]), None).unwrap().remove(0);
+        assert_eq!(d.bounds(d.node(&inside).unwrap()), [10.0, 10.0, 20.0, 10.0]);
+        let moved = paste(&mut d, Some([70.0, 50.0]), None).unwrap().remove(0);
+        assert_eq!(d.bounds(d.node(&moved).unwrap()), [60.0, 45.0, 20.0, 10.0]);
+    }
+
+    #[test]
+    fn layers_pasted_into_text_replace_the_selected_range_in_order() {
+        let (mut d, p) = empty();
+        let t = fixed_text(&mut d, &p, [0.0, 0.0, 300.0, 300.0]);
+        set_text(&mut d, &t, "ab cd");
+        let r = create(&mut d, &p, NewKind::Rect, [200.0, 200.0, 20.0, 40.0]);
+        let e = create(&mut d, &p, NewKind::Ellipse, [200.0, 200.0, 20.0, 40.0]);
+        d.apply(Command::Copy { ids: vec![r, e] }).unwrap();
+        let caret = |range| Caret {
+            id: t.clone(),
+            range,
+        };
+        assert_eq!(
+            paste(&mut d, None, Some(caret([4, 9]))).err(),
+            Some(Error::RangeOutsideText)
+        );
+        let ids = paste(&mut d, Some([0.0, 0.0]), Some(caret([1, 4]))).unwrap();
+        let own = d.own_text(d.node(&t).unwrap()).unwrap();
+        let objects: Vec<String> = anchor::anchors(&own)
+            .into_iter()
+            .map(|(_, id)| id)
+            .collect();
+        assert_eq!(objects, ids);
+        assert_eq!(own.len_utf16(), 4);
+    }
 
     #[test]
     fn duplicate_copies_subtrees_above_the_originals() {
@@ -254,6 +337,8 @@ mod tests {
             .apply(Command::Paste {
                 above: vec![],
                 page: None,
+                at: None,
+                into: None,
             })
             .unwrap();
         assert_eq!(ids.len(), 1);
@@ -307,6 +392,8 @@ mod tests {
             .apply(Command::Paste {
                 above: vec![a.clone()],
                 page: None,
+                at: None,
+                into: None,
             })
             .unwrap();
         assert_eq!(pasted.len(), 2);
@@ -324,6 +411,8 @@ mod tests {
             .apply(Command::Paste {
                 above: vec![],
                 page: None,
+                at: None,
+                into: None,
             })
             .unwrap();
         let pg = page(&d);

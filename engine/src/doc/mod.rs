@@ -54,6 +54,7 @@ pub use align::Alignment;
 pub use anchor::Anchoring;
 use anchor::*;
 pub use changes::changes;
+pub use clipboard::Caret;
 use clipboard::*;
 pub use draw::*;
 use pages::*;
@@ -268,6 +269,10 @@ pub enum Command {
         above: Vec<String>,
         #[serde(default)]
         page: Option<String>,
+        #[serde(default)]
+        at: Option<[f64; 2]>,
+        #[serde(default)]
+        into: Option<Caret>,
     },
     AddPage {
         after: Option<String>,
@@ -1913,7 +1918,12 @@ impl Doc {
                 mode,
             } => self.use_mode(&id, collection, mode),
             Command::Copy { ids } => self.copy(&ids),
-            Command::Paste { above, page } => self.paste_clipboard(&above, page),
+            Command::Paste {
+                above,
+                page,
+                at,
+                into,
+            } => self.paste_clipboard(&above, page, at, into),
             Command::AddPage { after } => self.add_page(after),
             Command::SetSection { id, section } => self.set_section(&id, section),
             Command::DuplicatePage { id } => self.duplicate_page(&id),

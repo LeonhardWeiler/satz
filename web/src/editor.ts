@@ -580,25 +580,15 @@ export class Editor {
       }
       this.w.clip = clip
     }
-    const editing = this.editing
-    const ids = this.batch(() => {
-      const ids = this.apply({ type: 'paste', above: this.selection, page: this.page.id })
-      if (editing) {
-        const [a, b] = [Math.min(editing.anchor, editing.focus), Math.max(editing.anchor, editing.focus)]
-        if (a < b) this.apply({ type: 'editText', id: editing.id, range: [a, b], text: '' })
-        for (const id of [...ids].reverse()) this.apply({ type: 'anchor', id, text: editing.id, at: a })
-        this.set({ editing: { id: editing.id, anchor: a + ids.length, focus: a + ids.length } })
-        return ids
-      }
-      const nodes = ids.map((id) => this.nodes.get(id)!.node)
-      const b = bounds(nodes.map((n) => ({ ...n, x: n.x + this.dx(n.id) })))
-      const p = this.pointer
-      if (!nodes.length || !p || (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h)) return ids
-      const [dx, dy] = [p.x - b.x - b.w / 2, p.y - b.y - b.h / 2]
-      for (const n of nodes) this.apply({ type: 'setFrame', id: n.id, x: n.x + dx, y: n.y + dy, w: n.w, h: n.h })
-      return ids
-    })
-    if (!editing) this.set({ selection: ids })
+    const e = this.editing
+    const p = this.pointer
+    const [first] = this.selection
+    const into = e && { id: e.id, range: [Math.min(e.anchor, e.focus), Math.max(e.anchor, e.focus)] as [number, number] }
+    const at = !e && p ? ([p.x - (first ? this.dx(first) : this.page.x), p.y] as [number, number]) : null
+    const ids = this.apply({ type: 'paste', above: this.selection, page: this.page.id, at, into })
+    if (!into) return this.set({ selection: ids })
+    const caret = into.range[0] + ids.length
+    this.set({ editing: { id: into.id, anchor: caret, focus: caret } })
   }
 
   pasteText(text: string) {

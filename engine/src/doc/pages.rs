@@ -1190,6 +1190,8 @@ mod tests {
             d.apply(Command::Paste {
                 above: vec![],
                 page: Some(page.into()),
+                at: None,
+                into: None,
             })
             .unwrap()
             .remove(0)
