@@ -13,7 +13,7 @@ const run = (name: string, valid: string[], invalid: string[]) => {
 
 run(
   'no-test-timing',
-  ['await expect(page.getByRole("tooltip")).toBeVisible()', 'await expect.poll(() => n()).toBe(1)', 'const o = { timeout: 1 }'],
+  ['await expect(page.getByRole("tooltip")).toBeVisible()', 'await expect.poll(() => n()).toBe(1)', 'const o = { timeout: 1 }', 'export default defineConfig({ timeout: 60_000, expect: { timeout: 15_000 }, retries: 0 })'],
   [
     'await page.waitForTimeout(150)',
     'await new Promise((done) => setTimeout(done, 100))',
@@ -22,6 +22,8 @@ run(
     'await expect.poll(() => n(), { timeout: 15000 }).toBe(1)',
     'test.setTimeout(600_000)',
     'test.slow()',
+    'export default defineConfig({ retries: process.env.CI ? 1 : 0 })',
+    'test.describe.configure({ retries: 2 })',
   ],
 )
 
