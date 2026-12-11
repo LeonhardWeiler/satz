@@ -563,7 +563,10 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
   const items: (Item | null)[] = presets?.remove
     ? saved.map((p) => ({ label: p.name, run: () => setSettings({ gridPresets: saved.filter((q) => q !== p) }), danger: true }))
     : [
-        ...GRID_PRESETS.map(([name, kinds]) => ({ label: name, run: () => add(kinds.map(([kind, count]) => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))) })),
+        ...GRID_PRESETS.map(([name, kinds]) => {
+          const more = kinds.map(([kind, count]): Grid => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))
+          return { label: name ?? describe(more), run: () => add(more) }
+        }),
         null,
         ...saved.map((p) => ({ label: p.name, run: () => add(p.grids) })),
         ...(saved.length ? [null] : []),
@@ -623,7 +626,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
   )
 }
 
-const GRID_PRESETS: [string, [Grid['kind'], number][]][] = [
+const GRID_PRESETS: [string | null, [Grid['kind'], number][]][] = [
   ['1 column', [['columns', 1]]],
   ['2 columns', [['columns', 2]]],
   ['3 columns', [['columns', 3]]],
@@ -631,7 +634,7 @@ const GRID_PRESETS: [string, [Grid['kind'], number][]][] = [
   ['12 columns', [['columns', 12]]],
   ['3 × 3 modules', [['columns', 3], ['rows', 3]]],
   ['6 × 6 modules', [['columns', 6], ['rows', 6]]],
-  ['5 mm grid', [['grid', 1]]],
+  [null, [['grid', 1]]],
 ]
 
 const describe = (grids: Grid[]) =>
