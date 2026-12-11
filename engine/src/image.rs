@@ -1,4 +1,4 @@
-use crate::color::{byte, preview_pixels, separate_pixels, unit};
+use crate::color::{preview_pixels, separate_pixels};
 use crate::content_hash;
 use crate::error::{Error, Res};
 use krilla::Data;
@@ -620,9 +620,9 @@ pub fn plate(id: u32, [w, h]: [f32; 2], pick: impl Fn([f32; 4]) -> [f32; 3]) -> 
         .chunks(4)
         .zip(c.alpha.iter())
         .flat_map(|(p, &a)| {
-            let [x, y, z] = pick([p[0], p[1], p[2], p[3]].map(unit));
-            let a = unit(a);
-            [x * a, y * a, z * a, a].map(byte)
+            let [x, y, z] = pick([p[0], p[1], p[2], p[3]].map(crate::color::unit));
+            let a = crate::color::unit(a);
+            [x * a, y * a, z * a, a].map(crate::color::byte)
         })
         .collect();
     Pixmap::from_vec(data, tiny_skia::IntSize::from_wh(c.size.0, c.size.1)?).map(Rc::new)
