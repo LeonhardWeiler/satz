@@ -575,12 +575,20 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_page(&self, id: &str) -> Res<Vec<String>> {
-        let p = self.page(id)?;
-        if self.pages().len() == 1 {
+    pub(super) fn delete_pages(&self, ids: &[String]) -> Res<Vec<String>> {
+        let pages = ids
+            .iter()
+            .map(|id| self.page(id))
+            .collect::<Res<Vec<_>>>()?;
+        if (1..pages.len()).any(|i| pages[..i].contains(&pages[i])) {
+            return Err(Error::PageTwice);
+        }
+        if pages.len() >= self.pages().len() {
             return Err(Error::LastPage);
         }
-        self.remove(p)?;
+        for p in pages {
+            self.remove(p)?;
+        }
         Ok(vec![])
     }
 
@@ -771,6 +779,25 @@ mod tests {
     use crate::doc::tests::*;
 
     #[test]
+    fn pages_delete_together_but_never_the_last_one() {
+        let (mut d, p1) = empty();
+        let p2 = add_page(&mut d, Some(&p1));
+        let p3 = add_page(&mut d, Some(&p2));
+        let del = |d: &mut Doc, ids: &[&String]| {
+            d.apply(Command::DeletePages {
+                ids: ids.iter().map(|&s| s.clone()).collect(),
+            })
+        };
+        assert_eq!(del(&mut d, &[&p1, &p2, &p3]).err(), Some(Error::LastPage));
+        assert_eq!(del(&mut d, &[&p1, &p1]).err(), Some(Error::PageTwice));
+        assert_eq!(page_ids(&d).len(), 3);
+        del(&mut d, &[&p1, &p3]).unwrap();
+        assert_eq!(page_ids(&d), std::slice::from_ref(&p2));
+        d.apply(Command::Undo).unwrap();
+        assert_eq!(page_ids(&d), [p1, p2, p3]);
+    }
+
+    #[test]
     fn the_document_rasterizes_at_300_ppi_until_changed_within_72_to_1200() {
         let mut d = Doc::sample();
         assert_eq!(d.snapshot().raster_ppi, 300.0);
@@ -877,7 +904,10 @@ mod tests {
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(page_ids(&d), [&p1, &p2, &p3].map(String::clone));
-        d.apply(Command::DeletePage { id: p3.clone() }).unwrap();
+        d.apply(Command::DeletePages {
+            ids: vec![p3.clone()],
+        })
+        .unwrap();
         assert_eq!(page_ids(&d), [&p1, &p2].map(String::clone));
         assert_eq!(
             d.apply(Command::Delete {
@@ -895,10 +925,19 @@ mod tests {
             ids(&d.snapshot().pages[2].children),
             std::slice::from_ref(&r)
         );
-        d.apply(Command::DeletePage { id: p1.clone() }).unwrap();
-        d.apply(Command::DeletePage { id: p2.clone() }).unwrap();
+        d.apply(Command::DeletePages {
+            ids: vec![p1.clone()],
+        })
+        .unwrap();
+        d.apply(Command::DeletePages {
+            ids: vec![p2.clone()],
+        })
+        .unwrap();
         assert_eq!(
-            d.apply(Command::DeletePage { id: p3.clone() }).err(),
+            d.apply(Command::DeletePages {
+                ids: vec![p3.clone()]
+            })
+            .err(),
             Some(Error::LastPage)
         );
         assert_eq!(

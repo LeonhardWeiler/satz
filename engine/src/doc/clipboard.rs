@@ -148,7 +148,9 @@ impl Doc {
         Ok(())
     }
 
-    pub(super) fn duplicate(&self, ids: &[String]) -> Res<Vec<String>> {
+    pub(super) fn duplicate(&self, ids: &[String], by: Option<[f64; 2]>) -> Res<Vec<String>> {
+        let [dx, dy] = by.unwrap_or_default();
+        check_frame([dx, dy, 0.0, 0.0])?;
         let mut out = Vec::new();
         let mut clips = Vec::new();
         for id in self.sorted(ids)?.into_iter().rev() {
@@ -160,6 +162,12 @@ impl Doc {
             clips.push((clip, copy));
         }
         self.rethread(&clips)?;
+        if dx != 0.0 || dy != 0.0 {
+            for (_, copy) in &clips {
+                let [x, y, w, h] = self.bounds(*copy);
+                self.reframe(&copy.to_string(), x + dx, y + dy, w, h, false)?;
+            }
+        }
         out.reverse();
         Ok(out)
     }
@@ -290,6 +298,23 @@ mod tests {
     }
 
     #[test]
+    fn duplicates_move_by_the_step_they_are_given() {
+        let (mut d, p) = empty();
+        let r = create(&mut d, &p, NewKind::Rect, [10.0, 10.0, 20.0, 10.0]);
+        let dup = |d: &mut Doc, by| {
+            d.apply(Command::Duplicate {
+                ids: vec![r.clone()],
+                by,
+            })
+        };
+        let copy = dup(&mut d, Some([5.0, -2.5])).unwrap().remove(0);
+        assert_eq!(d.bounds(d.node(&copy).unwrap()), [15.0, 7.5, 20.0, 10.0]);
+        let before = page(&d).children.len();
+        assert!(dup(&mut d, Some([f64::NAN, 0.0])).is_err());
+        assert_eq!(page(&d).children.len(), before);
+    }
+
+    #[test]
     fn duplicate_copies_subtrees_above_the_originals() {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 9.0, 9.0]);
@@ -302,6 +327,7 @@ mod tests {
         let copy = d
             .apply(Command::Duplicate {
                 ids: vec![f.clone()],
+                by: None,
             })
             .unwrap()
             .remove(0);

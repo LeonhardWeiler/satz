@@ -290,6 +290,7 @@ mod tests {
         let dup = |d: &mut Doc, ids: &[&String]| {
             d.apply(Command::Duplicate {
                 ids: ids.iter().map(|s| (*s).clone()).collect(),
+                by: None,
             })
             .unwrap()
         };

@@ -252,6 +252,8 @@ pub enum Command {
     },
     Duplicate {
         ids: Vec<String>,
+        #[serde(default)]
+        by: Option<[f64; 2]>,
     },
     Copy {
         ids: Vec<String>,
@@ -301,8 +303,8 @@ pub enum Command {
         id: String,
         guides: Guides,
     },
-    DeletePage {
-        id: String,
+    DeletePages {
+        ids: Vec<String>,
     },
     MovePages {
         ids: Vec<String>,
@@ -1874,7 +1876,7 @@ impl Doc {
                 self.grouped = false;
                 Ok(vec![])
             }
-            Command::Duplicate { ids } => self.duplicate(&ids),
+            Command::Duplicate { ids, by } => self.duplicate(&ids, by),
             Command::SetDocument(s) => self.set_document(&s),
             Command::Relink { image, to, name } => self.relink_image(image, &to, name),
             Command::Embed { images } => self.embed(&images),
@@ -1936,7 +1938,7 @@ impl Doc {
             } => self.set_page(&id, width, height, bleed, scale),
             Command::SetGrids { id, grids } => self.set_grids(&id, grids),
             Command::SetGuides { id, guides } => self.set_guides(&id, guides),
-            Command::DeletePage { id } => self.delete_page(&id),
+            Command::DeletePages { ids } => self.delete_pages(&ids),
             Command::MovePages { ids, index } => self.move_pages(&ids, index),
             Command::AddMaster { like, layers } => self.add_master(like, layers),
             Command::SetMaster { id, name } => self.set_master(&id, name),
