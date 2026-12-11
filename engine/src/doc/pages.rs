@@ -363,9 +363,7 @@ impl Doc {
     }
 
     pub(super) fn detached(&self, p: TreeID) -> Vec<String> {
-        value(&self.meta(p), DETACHED)
-            .and_then(|v| serde_json::from_value(serde_json::to_value(v).ok()?).ok())
-            .unwrap_or_default()
+        self.json(p, DETACHED)
     }
 
     pub(super) fn set_document(&self, s: Settings) -> Res<Vec<String>> {
@@ -557,7 +555,7 @@ impl Doc {
     }
 
     pub(super) fn section(&self, p: TreeID) -> Option<Section> {
-        serde_json::from_value(serde_json::to_value(value(&self.meta(p), SECTION)?).ok()?).ok()
+        self.json(p, SECTION)
     }
 
     pub(super) fn set_grids(&self, id: String, grids: Vec<Grid>) -> Res<Vec<String>> {

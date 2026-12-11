@@ -816,20 +816,19 @@ impl Doc {
                 .flat_map(|page| page.children.iter().map(|n| (n.id.as_str(), n)))
                 .collect();
             let m = self.meta(p);
-            let v = serde_json::to_value(m.get_value()).unwrap_or_default();
             let modes = self.modes(p);
             Rc::new(Page {
                 id: p.to_string(),
-                name: v["name"].as_str().unwrap_or_default().into(),
+                name: self.json(p, "name"),
                 width: num(&m, "width"),
                 height: num(&m, "height"),
                 bleed: num(&m, "bleed"),
                 side: place.and_then(|p| p.side),
                 x: place.map_or(0.0, |p| p.x),
                 master: self.master_of(p).map(|m| m.to_string()),
-                detached: serde_json::from_value(v[DETACHED].clone()).unwrap_or_default(),
-                grids: serde_json::from_value(v[GRIDS].clone()).unwrap_or_default(),
-                guides: serde_json::from_value(v[GUIDES].clone()).unwrap_or_default(),
+                detached: self.detached(p),
+                grids: self.json(p, GRIDS),
+                guides: self.json(p, GUIDES),
                 section: self.section(p),
                 children: self
                     .children(p)

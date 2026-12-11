@@ -339,8 +339,7 @@ impl Doc {
                 ..Props::default()
             },
         )?;
-        m.insert("areas", loro(serde_json::to_value(areas).map_err(err)?)?)
-            .map_err(err)?;
+        m.insert("areas", loro(areas)?).map_err(err)?;
         Ok(vec![])
     }
 
