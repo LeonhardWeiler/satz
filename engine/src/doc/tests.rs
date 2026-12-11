@@ -2942,7 +2942,7 @@ fn fixture_types() {
     d.visit::<Props>();
     d.visit::<Palette>();
     d.visit::<history::Version>();
-    d.visit::<crate::Delta>();
+    d.visit::<changes::Delta>();
     d.visit::<crate::Scope>();
     d.visit::<crate::image::ImageInfo>();
     d.visit::<crate::error::Error>();

@@ -38,6 +38,7 @@ mod anchor;
 #[cfg(test)]
 mod bench;
 mod boolean;
+mod changes;
 mod clipboard;
 mod draw;
 mod history;
@@ -50,6 +51,7 @@ mod toc;
 
 pub use anchor::Anchoring;
 use anchor::*;
+pub use changes::changes;
 use clipboard::*;
 pub use draw::*;
 use pages::*;
