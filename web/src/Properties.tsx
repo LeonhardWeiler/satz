@@ -10,7 +10,7 @@ import { canLink, pickProfile } from './file'
 import { length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
-import { align, ALIGNS, BOOLEANS, combinable, combine, frameOf, rowOf, setGap } from './align'
+import { align, ALIGNS, frameOf, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
 import { ContentsSection, sameOf, TextFrameSection, TextSection } from './Text'
@@ -196,13 +196,6 @@ export function Properties({ editor }: { editor: Editor }) {
               Reset
             </Button>
           </>
-        )}
-        {box && combinable(editor) && (
-          <div role="toolbar" aria-label="Boolean" className="booleans">
-            {BOOLEANS.map(([op, title, icon]) => (
-              <Button key={op} variant="icon" action={title} onClick={() => combine(editor, op)} icon={icon} />
-            ))}
-          </div>
         )}
       </header>
       {!box && <DocumentSection editor={editor} pagesOnly={!!overview} />}
