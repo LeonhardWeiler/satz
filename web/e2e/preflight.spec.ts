@@ -43,6 +43,7 @@ test('export with errors opens the preflight, which names them but still downloa
   await page.keyboard.press('r')
   await drag(page, await screen(page, 20, -1), await screen(page, 40, 20))
   await expect(exportPdf).toHaveText('Export with 1 error')
+  await expect(page.getByRole('button', { name: /^Preflight, 1 error, \d+ issues?$/ })).toHaveText('1')
   await page.keyboard.press('Control+Alt+Y')
   await expect(exportPdf).toHaveCount(0)
   await page.keyboard.press('Control+Shift+E')

@@ -301,7 +301,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             variant="tool"
             className="pf-count"
             data-sev={errors ? 'error' : issues.length ? 'warn' : undefined}
-            label={issues.length ? `Preflight, ${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
+            label={issues.length ? `Preflight, ${errors ? `${errors} error${errors === 1 ? '' : 's'}, ` : ''}${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
             tip="Preflight and export options"
             action="Preflight"
             aria-pressed={preflight}
