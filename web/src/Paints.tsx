@@ -91,6 +91,12 @@ export function PaintList({
                   onDragOver={(e) => dragged !== null && e.preventDefault()}
                   onDrop={() => dragged !== null && dragged !== i && onChange(moved(dragged, i))}
                   onDragEnd={() => setDragged(null)}
+                  onKeyDown={(e) => {
+                    const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
+                    if (!d || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+                    e.preventDefault()
+                    if (paints[i + d]) onChange(moved(i, i + d))
+                  }}
                 >
                   <PaintRow
                     editor={editor}

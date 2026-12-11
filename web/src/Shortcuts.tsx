@@ -45,6 +45,7 @@ const gestures = (): Record<string, [string, string][]> => ({
     ['Drag the label', 'Change the value'],
     ['Double-click the label', 'Reset to the default'],
     ['↑ ↓', 'Step by 1, with Shift by 10, with Alt by 0.1'],
+    ['Alt ↑ ↓ in a fill or stroke', 'Move it above or below the next one'],
     ['118/2', 'Type a sum; Enter calculates it'],
     ['12pt', 'Type a unit; Enter converts it'],
   ],
