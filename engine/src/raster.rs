@@ -170,20 +170,20 @@ fn box_blur(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, horizontal
 #[inline(always)]
 fn add(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
     [
-        s[0] + p[0] as u32,
-        s[1] + p[1] as u32,
-        s[2] + p[2] as u32,
-        s[3] + p[3] as u32,
+        s[0] + u32::from(p[0]),
+        s[1] + u32::from(p[1]),
+        s[2] + u32::from(p[2]),
+        s[3] + u32::from(p[3]),
     ]
 }
 
 #[inline(always)]
 fn sub(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
     [
-        s[0] - p[0] as u32,
-        s[1] - p[1] as u32,
-        s[2] - p[2] as u32,
-        s[3] - p[3] as u32,
+        s[0] - u32::from(p[0]),
+        s[1] - u32::from(p[1]),
+        s[2] - u32::from(p[2]),
+        s[3] - u32::from(p[3]),
     ]
 }
 
@@ -413,7 +413,7 @@ fn full(px: &Pixmap, clip: Option<&Mask>) -> Mask {
 
 fn multiply(m: &mut Mask, by: &Mask) {
     for (a, b) in m.data_mut().iter_mut().zip(by.data()) {
-        *a = ((*a as u32 * *b as u32 + 127) / 255) as u8;
+        *a = ((u32::from(*a) * u32::from(*b) + 127) / 255) as u8;
     }
 }
 
@@ -533,14 +533,16 @@ mod tests {
         let n = (2 * r + 1) as u32;
         for line in 0..lines {
             for c in 0..4 {
-                let mut sum: u32 = (0..r.min(len)).map(|i| src[at(line, i) + c] as u32).sum();
+                let mut sum: u32 = (0..r.min(len))
+                    .map(|i| u32::from(src[at(line, i) + c]))
+                    .sum();
                 for i in 0..len {
                     if i + r < len {
-                        sum += src[at(line, i + r) + c] as u32;
+                        sum += u32::from(src[at(line, i + r) + c]);
                     }
                     dst[at(line, i) + c] = ((sum + n / 2) / n) as u8;
                     if i >= r {
-                        sum -= src[at(line, i - r) + c] as u32;
+                        sum -= u32::from(src[at(line, i - r) + c]);
                     }
                 }
             }
@@ -595,7 +597,12 @@ mod tests {
             image::pixmap(id)
         })
         .unwrap();
-        let sum = |px: &Pixmap| px.pixels().iter().map(|p| p.alpha() as u32).sum::<u32>();
+        let sum = |px: &Pixmap| {
+            px.pixels()
+                .iter()
+                .map(|p| u32::from(p.alpha()))
+                .sum::<u32>()
+        };
         let before = sum(&px);
         blur(&mut px, 2.0);
         assert!(alpha(&px, 8, 11) > 0);

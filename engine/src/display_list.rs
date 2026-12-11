@@ -299,7 +299,7 @@ pub fn encode(ops: &[Op]) -> Vec<u32> {
                 out.extend(
                     glyphs
                         .chunks(2)
-                        .map(|c| c[0] as u32 | (*c.get(1).unwrap_or(&0) as u32) << 16),
+                        .map(|c| u32::from(c[0]) | u32::from(*c.get(1).unwrap_or(&0)) << 16),
                 );
                 floats(&mut out, positions);
             }
@@ -308,7 +308,7 @@ pub fn encode(ops: &[Op]) -> Vec<u32> {
                 floats(&mut out, transform);
             }
             Op::PushClip { path, invert } => {
-                out.extend([6, *invert as u32, path.len() as u32]);
+                out.extend([6, u32::from(*invert), path.len() as u32]);
                 floats(&mut out, path);
             }
             Op::PopClip => out.push(7),

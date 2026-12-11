@@ -754,7 +754,10 @@ pub(crate) fn heavy(n: usize) -> Doc {
         );
     }
     for i in 0..20 {
-        let (x, y) = ((i % 5) as f64 * 38.0 + 10.0, (i / 5) as f64 * 8.0 + 140.0);
+        let (x, y) = (
+            f64::from(i % 5) * 38.0 + 10.0,
+            f64::from(i / 5) * 8.0 + 140.0,
+        );
         b.text(
             p,
             [x, y, 36.0, 0.0],

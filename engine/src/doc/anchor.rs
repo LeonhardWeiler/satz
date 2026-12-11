@@ -202,21 +202,21 @@ mod tests {
         );
         let (xs, low) = line(&d, &t);
         assert_eq!(xs.len(), plain.len() + 1);
-        assert!(close(xs[3] as f64 - plain[2] as f64, 20.0));
+        assert!(close(f64::from(xs[3]) - f64::from(plain[2]), 20.0));
         assert!(low > base, "the line grows to hold the layer");
-        assert_eq!(xy(&d, &r), [xs[2] as f64, low as f64 - 40.0]);
+        assert_eq!(xy(&d, &r), [f64::from(xs[2]), f64::from(low) - 40.0]);
         assert_eq!(d.snapshot().pages[0].children.last().unwrap().id, r);
 
         edit(&mut d, &t, [0, 0], "xx").unwrap();
-        assert!(xy(&d, &r)[0] > xs[2] as f64);
+        assert!(xy(&d, &r)[0] > f64::from(xs[2]));
         let moved = xy(&d, &r);
         d.apply(Command::Undo).unwrap();
-        assert_eq!(xy(&d, &r), [xs[2] as f64, low as f64 - 40.0]);
+        assert_eq!(xy(&d, &r), [f64::from(xs[2]), f64::from(low) - 40.0]);
         d.apply(Command::Redo).unwrap();
         assert_eq!(xy(&d, &r), moved);
         set_frame(&mut d, &r, [0.0, 0.0, 50.0, 40.0]);
         let (xs, _) = line(&d, &t);
-        assert_eq!(xy(&d, &r), [xs[4] as f64, low as f64 - 40.0]);
+        assert_eq!(xy(&d, &r), [f64::from(xs[4]), f64::from(low) - 40.0]);
         assert!((50.0..55.0).contains(&(xs[5] - xs[4])), "{xs:?}");
         assert_eq!(
             anchor(&mut d, &r, &t, 0).err(),

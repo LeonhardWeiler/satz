@@ -1184,7 +1184,7 @@ fn an_undo_group_is_undone_in_one_step() {
     for x in 1..4 {
         d.apply(Command::SetFrame {
             id: id.clone(),
-            x: x as f64,
+            x: f64::from(x),
             y: 0.0,
             w: 1.0,
             h: 1.0,

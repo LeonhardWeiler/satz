@@ -290,7 +290,7 @@ impl Engine {
     #[wasm_bindgen(js_name = imageSource)]
     pub fn image_source(&self, id: u32) -> Vec<f64> {
         image::source(id).map_or(Vec::new(), |(source, f)| {
-            [source as f64]
+            [f64::from(source)]
                 .into_iter()
                 .chain(f.map(f64::from))
                 .collect()
@@ -561,7 +561,7 @@ impl Engine {
 
 pub(crate) fn content_hash(bytes: &[u8]) -> String {
     let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, &b| {
-        (h ^ b as u64).wrapping_mul(0x100000001b3)
+        (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
     });
     format!("{hash:016x}")
 }

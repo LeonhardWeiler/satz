@@ -430,9 +430,9 @@ pub fn contains(path: &[f32], x: f32, y: f32) -> bool {
             if (a[1] <= y) != (b[1] <= y) {
                 let cross = (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]);
                 winding += if b[1] > a[1] {
-                    (cross > 0.0) as i32
+                    i32::from(cross > 0.0)
                 } else {
-                    -((cross < 0.0) as i32)
+                    -i32::from(cross < 0.0)
                 };
             }
         }

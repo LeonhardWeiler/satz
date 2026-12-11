@@ -425,7 +425,7 @@ impl Doc {
             m.insert("imagePpi", ppi).map_err(err)?;
         }
         if let Some(q) = s.jpeg_quality {
-            m.insert("jpegQuality", q as i64).map_err(err)?;
+            m.insert("jpegQuality", i64::from(q)).map_err(err)?;
         }
         if let Some(on) = s.link_images {
             m.insert("linkImages", on).map_err(err)?;

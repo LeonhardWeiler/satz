@@ -467,7 +467,9 @@ mod tests {
         let rgb = preview_pixels(&cmyk.map(byte));
         let one = to_rgb(cmyk).map(|v| i32::from(byte(v)));
         assert!(
-            rgb.iter().zip(one).all(|(&a, b)| (a as i32 - b).abs() <= 2),
+            rgb.iter()
+                .zip(one)
+                .all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
             "{rgb:?} vs {one:?}"
         );
     }
@@ -480,7 +482,7 @@ mod tests {
             cmyk[..4]
                 .iter()
                 .zip(red)
-                .all(|(&a, b)| (a as i32 - b).abs() <= 2),
+                .all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
             "{cmyk:?} vs {red:?}"
         );
         assert!(cmyk[7] > 200);

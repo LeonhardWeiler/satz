@@ -28,7 +28,7 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
             } => [width, stretch, shrink],
             Item::Penalty { .. } => [0.0; 3],
         };
-        sum[k + 1] = [0, 1, 2].map(|c| sum[k][c] + d[c] as f64);
+        sum[k + 1] = [0, 1, 2].map(|c| sum[k][c] + f64::from(d[c]));
     }
     let last = widths.len() - 1;
     let mut nodes: Vec<(usize, Option<usize>, f32)> = Vec::new();
@@ -36,7 +36,9 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
     for j in 0..items.len() {
         let (extra, cost) = match items[j] {
             Item::Glue { .. } if j > 0 && matches!(items[j - 1], Item::Box(_)) => (0.0, 0.0),
-            Item::Penalty { width, cost } if cost < f32::INFINITY => (width as f64, cost as f64),
+            Item::Penalty { width, cost } if cost < f32::INFINITY => {
+                (f64::from(width), f64::from(cost))
+            }
             _ => continue,
         };
         let line = |s: usize, width: f64| {
@@ -66,7 +68,7 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
         let lines: Vec<_> = starts
             .iter()
             .map(|&(n, d, l)| {
-                let (ld, r) = line(n.map_or(0, |n| nodes[n].0 + 1), widths[l] as f64);
+                let (ld, r) = line(n.map_or(0, |n| nodes[n].0 + 1), f64::from(widths[l]));
                 (n, d + ld, r, (l + 1).min(last))
             })
             .collect();

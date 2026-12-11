@@ -138,7 +138,7 @@ fn prof() {
             _ => {
                 let cmd = Command::SetFrame {
                     id: shape.clone(),
-                    x: (runs % 2) as f64 * 10.0,
+                    x: f64::from(runs % 2) * 10.0,
                     y: 0.0,
                     w: 40.0,
                     h: 40.0,
@@ -151,7 +151,7 @@ fn prof() {
     }
     println!(
         "{:.2} ms each",
-        start.elapsed().as_secs_f64() * 1e3 / runs as f64
+        start.elapsed().as_secs_f64() * 1e3 / f64::from(runs)
     );
 }
 

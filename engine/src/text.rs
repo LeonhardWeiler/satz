@@ -921,7 +921,7 @@ pub fn outline(id: u32, size: f32, glyphs: &[u16], positions: &[f32]) -> Vec<f32
         at: [0.0; 2],
     };
     for (g, p) in glyphs.iter().zip(positions.chunks(2)) {
-        if let Some(o) = outlines.get(skrifa::GlyphId::new(*g as u32)) {
+        if let Some(o) = outlines.get(skrifa::GlyphId::new(u32::from(*g))) {
             pen.origin = [p[0], p[1]];
             let size = skrifa::instance::Size::new(size);
             let settings = skrifa::outline::DrawSettings::unhinted(size, &location);
@@ -980,7 +980,7 @@ impl skrifa::outline::OutlinePen for Pen {
 fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
     let bytes = font_bytes(id);
     let f = FontRef::new(&bytes).ok()?;
-    let upem = f.head().ok()?.units_per_em() as f32;
+    let upem = f32::from(f.head().ok()?.units_per_em());
     let [at, thick] = match decoration {
         TextDecoration::None => return None,
         TextDecoration::Underline => f.post().ok().map_or([-100, 50], |p| {
@@ -993,7 +993,7 @@ fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
             [o.y_strikeout_position(), o.y_strikeout_size()]
         }),
     }
-    .map(|v| v as f32 / upem);
+    .map(|v| f32::from(v) / upem);
     Some([at, thick.max(0.02)])
 }
 
@@ -1275,7 +1275,7 @@ fn face(id: u32) -> Rc<Face> {
             let instance =
                 ShaperInstance::from_variations(&font, at.iter().map(|(t, v)| (t.as_str(), *v)));
             let shaper = data.shaper(&font).instance(Some(&instance)).build();
-            let upem = font.head().unwrap().units_per_em() as f32;
+            let upem = f32::from(font.head().unwrap().units_per_em());
             let hhea = font.hhea().unwrap();
             let mut buf = UnicodeBuffer::new();
             buf.push_str("-");
@@ -1287,10 +1287,10 @@ fn face(id: u32) -> Rc<Face> {
                     .os2()
                     .ok()
                     .and_then(|o| o.s_cap_height())
-                    .map_or(0.7, |c| c as f32 / upem),
-                ascent: hhea.ascender().to_i16() as f32 / upem,
-                descent: -hhea.descender().to_i16() as f32 / upem,
-                gap: hhea.line_gap().to_i16() as f32 / upem,
+                    .map_or(0.7, |c| f32::from(c) / upem),
+                ascent: f32::from(hhea.ascender().to_i16()) / upem,
+                descent: f32::from(-hhea.descender().to_i16()) / upem,
+                gap: f32::from(hhea.line_gap().to_i16()) / upem,
                 hyphen: dash.glyph_infos()[0].glyph_id as u16,
                 hyphen_adv: dash.glyph_positions()[0].x_advance as f32 / upem,
             };

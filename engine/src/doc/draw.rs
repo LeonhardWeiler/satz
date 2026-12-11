@@ -623,7 +623,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
             return;
         }
         let key = n.id.bytes().fold(0x811c9dc5u32, |h, b| {
-            (h ^ b as u32).wrapping_mul(0x01000193)
+            (h ^ u32::from(b)).wrapping_mul(0x01000193)
         });
         ops.push(Op::BeginItem { item: key });
         ops.extend(body);
@@ -725,7 +725,7 @@ pub(super) fn hit(
                 } else {
                     0.0
                 };
-                near_by(tolerance + stroke as f64 + 1.0) && {
+                near_by(tolerance + f64::from(stroke) + 1.0) && {
                     let p = &n.outline;
                     let (x, y) = (x as f32, y as f32);
                     closed(p) && contains(p, x, y) || near(p, x, y, tolerance as f32 + stroke)
@@ -2029,7 +2029,7 @@ mod tests {
             .collect();
         let key = |id: &String| {
             id.bytes().fold(0x811c9dc5u32, |h, b| {
-                (h ^ b as u32).wrapping_mul(0x01000193)
+                (h ^ u32::from(b)).wrapping_mul(0x01000193)
             })
         };
         let item = |id| Op::BeginItem { item: key(id) };

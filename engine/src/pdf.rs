@@ -281,7 +281,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                         let (x, y) = (positions[2 * i], positions[2 * i + 1]);
                         let next = positions.get(2 * i + 2).map_or(x, |nx| *nx);
                         KrillaGlyph::new(
-                            GlyphId::new(*g as u32),
+                            GlyphId::new(u32::from(*g)),
                             (next - x) / size,
                             0.0,
                             (y0 - y) / size,
