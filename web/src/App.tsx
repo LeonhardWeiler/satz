@@ -335,7 +335,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           label="Actions"
           onClose={() => setMenu(null)}
           items={MENU[menu.sub ?? (selected ? 'selected' : 'none')]
-            .filter((t) => !t || !ONLY_WHEN_ABLE.has(t) || (t === 'Table' ? MENU.table : [t]).some((t) => able(editor, ACTIONS.find((a) => a.title === t)!)))
+            .filter((t) => !t || (t === 'Table' ? MENU.table : [t]).some((t) => !ONLY_WHEN_ABLE.has(t) || able(editor, ACTIONS.find((a) => a.title === t)!)))
             .map((title) => {
             if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
             const a = title && ACTIONS.find((a) => a.title === title)!

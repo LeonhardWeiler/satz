@@ -70,7 +70,7 @@ test('the arrow keys pick a result and a click runs it', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Page overview' })).toBeVisible()
 })
 
-test('commands that cannot act are greyed out after the others, and booleans are left out', async ({ page }) => {
+test('commands that cannot act are greyed out after the others, and booleans and table commands are left out', async ({ page }) => {
   await open(page)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+k')
@@ -83,6 +83,8 @@ test('commands that cannot act are greyed out after the others, and booleans are
   await expect(palette(page).getByRole('option').first()).toBeEnabled()
   await search.fill('union')
   await expect(palette(page).getByRole('option', { name: /^Union/ })).toHaveCount(0)
+  await search.fill('insert row')
+  await expect(palette(page).getByRole('option', { name: /^Insert row/ })).toHaveCount(0)
   await search.fill('bring forward')
   await expect(palette(page).getByRole('option', { name: /^Bring forward/ })).toBeDisabled()
   await page.keyboard.press('Escape')
