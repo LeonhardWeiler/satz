@@ -47,7 +47,15 @@ struct Entry {
     format: Format,
     bytes: LoroBinaryValue,
     source: Option<(Rc<Entry>, [f32; 3])>,
+    #[expect(
+        clippy::option_option,
+        reason = "None is not decoded yet, Some(None) failed to decode"
+    )]
     pixels: RefCell<Option<Option<Rc<Pixmap>>>>,
+    #[expect(
+        clippy::option_option,
+        reason = "None is not converted yet, Some(None) has no CMYK"
+    )]
     cmyk: RefCell<Option<Option<Pixels>>>,
     small: RefCell<Option<(u32, Pixels)>>,
     pdf: RefCell<HashMap<PdfKey, Option<krilla::image::Image>>>,

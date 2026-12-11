@@ -48,10 +48,18 @@ fn photo_black(alpha: f32) -> Color {
     cmyk(c, m, y, k, alpha)
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it fills an optional field of Props"
+)]
 fn solid(c: Color) -> Option<Vec<Fill>> {
     Some(vec![Fill::solid(c)])
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it fills an optional field of Props"
+)]
 fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<(f32, Color)>) -> Option<Vec<Fill>> {
     Some(vec![Fill {
         kind,
@@ -840,7 +848,7 @@ beyond the orbit of the Earth. Frank Borman, James Lovell and William Anders wer
 way to the Moon, a journey of almost three days.";
 
 #[test]
-#[ignore]
+#[ignore = "slow; writes large documents for profiling"]
 fn heavy_documents() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/perf");
     std::fs::create_dir_all(dir).unwrap();

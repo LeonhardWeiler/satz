@@ -4,7 +4,9 @@ pub fn zip(files: &[(String, Vec<u8>)], date: &str) -> Vec<u8> {
     let time = (n(11, 13) << 11) | (n(14, 16) << 5) | (n(17, 19) / 2);
     let (mut out, mut central) = (Vec::new(), Vec::new());
     for (name, data) in files {
-        let store = name.ends_with(".png") || name.ends_with(".jpg");
+        let store = std::path::Path::new(&name)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("jpg"));
         let packed = if store {
             data
         } else {

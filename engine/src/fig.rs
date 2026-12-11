@@ -13,6 +13,7 @@ use crate::import::{Item, Shape, Sheet, gradient, quad, rgba, then};
 use crate::style::{Blend, Cap, Fill, FillKind, FillStop, Join};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
+use std::fmt::Write;
 
 use crate::error::{Error, Res};
 type Files = Vec<(String, Vec<u8>)>;
@@ -378,7 +379,7 @@ impl Fig<'_> {
         out
     }
 
-    fn paints(&self, paints: &Value, size: [f32; 2], t: [f32; 6]) -> Vec<Fill> {
+    fn paints(paints: &Value, size: [f32; 2], t: [f32; 6]) -> Vec<Fill> {
         let box_ = then(t, [size[0], 0.0, 0.0, size[1], 0.0, 0.0]);
         paints
             .as_array()
@@ -423,7 +424,7 @@ impl Fig<'_> {
         }
         let opacity = opacity * n["opacity"].as_f64().unwrap_or(1.0) as f32;
         let size = [num(at(n, "/size/x")), num(at(n, "/size/y"))];
-        let fills = self.paints(&n["fillPaints"], size, t);
+        let fills = Self::paints(&n["fillPaints"], size, t);
         let mut shape = |path: Vec<f32>, fills: Vec<Fill>| {
             out.push(Item::Shape(Shape {
                 path,
@@ -451,7 +452,7 @@ impl Fig<'_> {
             ];
             shape(self.path(&g["commandsBlob"], then(t, at)), fills.clone());
         }
-        let strokes = self.paints(&n["strokePaints"], size, t);
+        let strokes = Self::paints(&n["strokePaints"], size, t);
         for g in n["strokeGeometry"].as_array().into_iter().flatten() {
             shape(self.path(&g["commandsBlob"], t), strokes.clone());
         }
@@ -461,10 +462,12 @@ impl Fig<'_> {
             .flatten()
             .filter(|p| p["visible"] != false)
         {
-            let hash: String = bytes(at(p, "/image/hash"))
+            let hash = bytes(at(p, "/image/hash"))
                 .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
+                .fold(String::new(), |mut s, b| {
+                    let _ = write!(s, "{b:02x}");
+                    s
+                });
             let Some((_, image)) = self.images.iter().find(|i| i.0 == hash) else {
                 continue;
             };

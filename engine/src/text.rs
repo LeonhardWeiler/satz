@@ -13,6 +13,7 @@ use skrifa::MetadataProvider;
 use skrifa::string::StringId;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write;
 use std::hash::Hash;
 use std::rc::Rc;
 use std::thread::LocalKey;
@@ -144,7 +145,7 @@ pub fn add_font(bytes: &[u8]) -> Res<Typeface> {
     Ok(face)
 }
 
-pub fn font_id(face: &Option<Typeface>) -> u32 {
+pub fn font_id(face: Option<&Typeface>) -> u32 {
     let Some(face) = face else { return 0 };
     FONTS
         .with_borrow(|f| {
@@ -155,7 +156,7 @@ pub fn font_id(face: &Option<Typeface>) -> u32 {
 }
 
 pub fn font_of(a: &Attrs) -> u32 {
-    let id = font_id(&a.font);
+    let id = font_id(a.font.as_ref());
     if id & MISSING != 0 || a.axes.is_empty() {
         return id;
     }
@@ -1658,8 +1659,10 @@ fn rows(
         let shown: String = [PAGE_NUMBER, DATE]
             .into_iter()
             .filter(|&m| para.contains(m))
-            .map(|m| format!("{m}{}", tf.marker(m)))
-            .collect();
+            .fold(String::new(), |mut s, m| {
+                let _ = write!(s, "{m}{}", tf.marker(m));
+                s
+            });
         let shaped = kept(&SHAPED, (para.to_string(), shown, runs), || {
             shape_para(para, start)
         });
@@ -1770,8 +1773,12 @@ fn rows(
                 };
                 let (mut mark, w) = shape(&marker, first_span, start);
                 let hang = (first.drawn() * 1.5).max(w + first.drawn() / 4.0);
-                marks.iter_mut().for_each(|g| g.x += hang);
-                lead.iter_mut().for_each(|s| s.1 += hang);
+                for g in &mut marks {
+                    g.x += hang;
+                }
+                for s in &mut lead {
+                    s.1 += hang;
+                }
                 if from <= start {
                     mark.append(&mut marks);
                     marks = mark;
@@ -1816,8 +1823,12 @@ fn rows(
         widest = widest.max(natural);
         let mut left = vec![indent + dw + hang; if dw > 0.0 { lines } else { 1 }];
         left.push(indent + hang);
-        marks.iter_mut().for_each(|g| g.x += indent);
-        lead.iter_mut().for_each(|s| s.1 += indent);
+        for g in &mut marks {
+            g.x += indent;
+        }
+        for s in &mut lead {
+            s.1 += indent;
+        }
         let para = Para {
             items,
             glyphs,

@@ -615,6 +615,10 @@ pub struct TextProps {
         deserialize_with = "some",
         skip_serializing_if = "Option::is_none"
     )]
+    #[expect(
+        clippy::option_option,
+        reason = "a missing shading keeps it, null clears it"
+    )]
     pub shading: Option<Option<Color>>,
 }
 
@@ -892,12 +896,11 @@ fn constrain(
     [n0, ns]: [f64; 2],
 ) -> [f64; 2] {
     match k {
-        Constraint::Min => [n0 + c0 - p0, cs],
         Constraint::Max => [n0 + ns - (p0 + ps - c0), cs],
         Constraint::Stretch => [n0 + c0 - p0, (cs + ns - ps).max(0.0)],
         Constraint::Center => [n0 + ns / 2.0 - (p0 + ps / 2.0 - c0), cs],
         Constraint::Scale if ps > 0.0 => [n0 + (c0 - p0) * ns / ps, cs * ns / ps],
-        Constraint::Scale => [n0 + c0 - p0, cs],
+        Constraint::Min | Constraint::Scale => [n0 + c0 - p0, cs],
     }
 }
 
@@ -1077,7 +1080,7 @@ impl Doc {
         tree.enable_fractional_index(0);
         let changed = Arc::new(Mutex::new(None));
         let c = changed.clone();
-        let _changes = doc.subscribe_root(Arc::new(move |e| {
+        let changes = doc.subscribe_root(Arc::new(move |e| {
             let mut c = c.lock().unwrap();
             if let Some(nodes) = c.as_mut()
                 && !e.events.iter().all(|d| in_palette(d) || touched(d, nodes))
@@ -1088,7 +1091,7 @@ impl Doc {
         Doc {
             changed,
             painted: RefCell::new(None),
-            _changes,
+            _changes: changes,
             sheets: RefCell::default(),
             reflowed: RefCell::default(),
             notes: RefCell::default(),

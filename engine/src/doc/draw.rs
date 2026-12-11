@@ -717,7 +717,11 @@ pub(super) fn hit(
         let found = match &n.kind {
             Kind::Group { children } => hit(children, x, y, tolerance, locks, path),
             Kind::Frame { children, clip, .. } => {
-                (inside || !clip) && hit(children, x, y, tolerance, locks, path) || inside
+                if inside || !clip {
+                    hit(children, x, y, tolerance, locks, path) || inside
+                } else {
+                    false
+                }
             }
             Kind::Shape(_) => {
                 let stroke = if n.style.strokes.iter().any(|f| f.visible) {
@@ -731,7 +735,7 @@ pub(super) fn hit(
                     closed(p) && contains(p, x, y) || near(p, x, y, tolerance as f32 + stroke)
                 }
             }
-            _ => inside,
+            Kind::Text { .. } => inside,
         };
         if found {
             return true;
@@ -861,7 +865,7 @@ impl Doc {
         let mut missing_fonts: Vec<MissingFont> = Vec::new();
         for (id, story) in &stories {
             for font in story.spans.iter().filter_map(|s| s.attrs.font.as_ref()) {
-                if text::font_id(&Some(font.clone())) & text::MISSING == 0 {
+                if text::font_id(Some(font)) & text::MISSING == 0 {
                     continue;
                 }
                 match missing_fonts.iter_mut().find(|m| m.font.hash == font.hash) {
@@ -975,7 +979,9 @@ impl Doc {
         })?;
         for c in px.data_mut().chunks_mut(4) {
             let paper = 255 - c[3];
-            c.iter_mut().for_each(|v| *v += paper);
+            for v in c.iter_mut() {
+                *v += paper;
+            }
         }
         crate::image::encode(px.data(), (px.width(), px.height()))
     }
@@ -1019,7 +1025,12 @@ impl Doc {
         let fonts: std::collections::BTreeSet<u32> = self
             .flows()
             .values()
-            .flat_map(|f| f.story.spans.iter().map(|s| text::font_id(&s.attrs.font)))
+            .flat_map(|f| {
+                f.story
+                    .spans
+                    .iter()
+                    .map(|s| text::font_id(s.attrs.font.as_ref()))
+            })
             .filter(|id| id & text::MISSING == 0)
             .collect();
         for id in fonts {
@@ -1057,6 +1068,7 @@ impl Doc {
                 .rfind('.')
                 .filter(|&i| i > path.rfind('/').unwrap_or(0));
             let (stem, ext) = path.split_at(dot.unwrap_or(path.len()));
+            #[expect(clippy::maybe_infinite_iter, reason = "a free name is always found")]
             let unique = (1..)
                 .map(|n| match n {
                     1 => path.clone(),
@@ -1611,7 +1623,7 @@ impl Doc {
         if out.is_empty() {
             out.push(Span {
                 len: 0,
-                attrs: resolve(Default::default()),
+                attrs: resolve(serde_json::Map::new()),
             });
         }
         out

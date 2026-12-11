@@ -128,11 +128,6 @@ impl<'a> Tail<'a> {
     }
 
     fn keeps(&self, j: usize, start: usize, text: &str, spans: &[Span]) -> bool {
-        let (o, at) = (&self.old.story, self.old.out[j].1);
-        let Some(nl) = o.text[..at].rfind('\n') else {
-            return false;
-        };
-        let moved = |v: usize| v.wrapping_add_signed(self.bytes);
         fn tail(s: &[Span], from: usize) -> impl Iterator<Item = (usize, &Attrs)> {
             let mut end = 0;
             s.iter().filter_map(move |s| {
@@ -140,6 +135,11 @@ impl<'a> Tail<'a> {
                 (end > from).then(|| (end - from, &s.attrs))
             })
         }
+        let (o, at) = (&self.old.story, self.old.out[j].1);
+        let Some(nl) = o.text[..at].rfind('\n') else {
+            return false;
+        };
+        let moved = |v: usize| v.wrapping_add_signed(self.bytes);
         j >= self.frames
             && start == moved(at)
             && nl >= o.text.len() - self.q
@@ -2513,7 +2513,7 @@ mod tests {
         );
         let woff2 = text::add_font(include_bytes!("../../fonts/DMMono-Regular.woff2")).unwrap();
         assert_eq!(woff2.name, face.name);
-        let id = text::font_id(&Some(woff2));
+        let id = text::font_id(Some(&woff2));
         assert!(text::typeface(&text::font_bytes(id)).is_ok());
     }
 

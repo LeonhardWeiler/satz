@@ -167,6 +167,7 @@ fn box_blur(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, horizontal
     }
 }
 
+#[expect(clippy::inline_always, reason = "the inner loop of the box blur")]
 #[inline(always)]
 fn add(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
     [
@@ -177,6 +178,7 @@ fn add(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
     ]
 }
 
+#[expect(clippy::inline_always, reason = "the inner loop of the box blur")]
 #[inline(always)]
 fn sub(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
     [
@@ -187,6 +189,7 @@ fn sub(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
     ]
 }
 
+#[expect(clippy::inline_always, reason = "the inner loop of the box blur")]
 #[inline(always)]
 fn means(s: [u32; 4], mean: &[u8]) -> [u8; 4] {
     [

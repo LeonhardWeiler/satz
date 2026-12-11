@@ -29,7 +29,7 @@ fn heavy_page(n: usize) -> (Doc, String, String, String) {
 }
 
 #[test]
-#[ignore]
+#[ignore = "benchmark, run on demand"]
 fn bench() {
     println!("pages  set_frame  keystroke  json   render  hit    save   (median, ms)");
     for n in [1, 8, 32] {
@@ -106,7 +106,7 @@ fn bench() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "profile run, on demand"]
 fn prof() {
     let n = std::env::var("PAGES").map_or(32, |p| p.parse().unwrap());
     let (mut d, page, shape, frame) = heavy_page(n);
@@ -158,14 +158,6 @@ fn prof() {
 #[test]
 fn fuzz() {
     use serde_json::{Value, json};
-    let env = |k, d| std::env::var(k).map_or(d, |v| v.parse().unwrap());
-    let mut seed: u64 = env("SEED", 1);
-    let mut rand = |n: usize| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        (seed % n as u64) as usize
-    };
     const COMMANDS: &[(&str, &[&str])] = &[
         ("create", &["parent", "kind", "x", "y", "w", "h"]),
         ("setFrame", &["id", "x", "y", "w", "h", "crop"]),
@@ -214,20 +206,28 @@ fn fuzz() {
         ("redo", &[]),
     ];
     const NUMBERS: &[f64] = &[-50.0, 0.0, 0.5, 1.0, 10.0, 100.0, 1e6];
+    fn collect(v: &Value, ids: &mut Vec<String>) {
+        match v {
+            Value::Object(o) => o.iter().for_each(|(k, v)| match v {
+                Value::String(s) if k == "id" => ids.push(s.clone()),
+                _ => collect(v, ids),
+            }),
+            Value::Array(a) => a.iter().for_each(|v| collect(v, ids)),
+            _ => {}
+        }
+    }
+    let env = |k, d| std::env::var(k).map_or(d, |v| v.parse().unwrap());
+    let mut seed: u64 = env("SEED", 1);
+    let mut rand = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
     let mut d = heavy(2);
     let steps = env("STEPS", 40);
     for step in 0..steps {
         let mut ids = Vec::new();
-        fn collect(v: &Value, ids: &mut Vec<String>) {
-            match v {
-                Value::Object(o) => o.iter().for_each(|(k, v)| match v {
-                    Value::String(s) if k == "id" => ids.push(s.clone()),
-                    _ => collect(v, ids),
-                }),
-                Value::Array(a) => a.iter().for_each(|v| collect(v, ids)),
-                _ => {}
-            }
-        }
         collect(&serde_json::to_value(&*d.snapshot()).unwrap(), &mut ids);
         let (kind, fields) = COMMANDS[rand(COMMANDS.len())];
         let mut cmd = json!({ "type": kind });

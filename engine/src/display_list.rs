@@ -387,6 +387,10 @@ pub fn recolor(ops: &[Op], f: &impl Fn(&[f32; 4], &Ink, bool) -> [f32; 4]) -> Ve
         .collect()
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serialize_with passes a reference"
+)]
 fn number<S: Serializer>(blend: &Blend, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_u32(*blend as u32)
 }

@@ -203,6 +203,10 @@ pub(super) fn frames(d: &Doc, id: &str) -> Vec<[f64; 4]> {
         .collect()
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it fills an optional field of a command"
+)]
 pub(super) fn sizing(horizontal: Size, vertical: Size) -> Option<Sizing> {
     Some(Sizing {
         horizontal,
@@ -1615,7 +1619,7 @@ fn a_command_that_fails_leaves_the_document_as_it_was() {
             },
         )
     };
-    let bad = [
+    let bad = vec![
         (
             Command::SetDocument(Settings {
                 raster_ppi: Some(150.0),
@@ -2910,6 +2914,7 @@ fn image_fills_need_an_image_of_the_document_and_a_layer_other_than_text() {
 
 #[test]
 fn fixture_types() {
+    use std::fmt::Write;
     use ts_rs::{Config, TS, TypeVisitor};
     struct Decls(Config, BTreeMap<String, String>);
     impl TypeVisitor for Decls {
@@ -2938,9 +2943,13 @@ fn fixture_types() {
     d.visit::<crate::Scope>();
     d.visit::<crate::image::ImageInfo>();
     d.visit::<crate::error::Error>();
-    let mut ts: String = d.1.values().map(|v| format!("export {v}\n")).collect();
+    let mut ts = d.1.values().fold(String::new(), |mut s, v| {
+        let _ = writeln!(s, "export {v}");
+        s
+    });
     let list = |l: &[&str]| serde_json::to_string(l).unwrap();
-    ts += &format!(
+    let _ = write!(
+        ts,
         "export type Sheet = Omit<Page, \"children\"> & {{ children: Array<string | Node> }}\nexport type Changes = Omit<Snapshot, keyof Delta> & Delta\nexport type Process = Extract<Color, number | {{ cmyk: Array<number> }}>\nexport const MM = {MM}\nexport const PT_PER_IN = {PT_PER_IN}\nexport const MAX_PAGE = {MAX_PAGE}\nexport const FALLBACK = {{ family: \"{}\", style: \"{}\" }} as const\nexport const ANCHOR = \"{}\"\nexport const SELECTION = {:?}\nexport const STYLED = {} as const\nexport type Styled = (typeof STYLED)[number]\nexport const BINDABLE = {{{}}} as const\nexport type Bindable = keyof typeof BINDABLE | Styled\n",
         crate::text::FALLBACK[0],
         crate::text::FALLBACK[1],
@@ -2955,6 +2964,7 @@ fn fixture_types() {
 #[cfg(feature = "io")]
 #[test]
 fn damaged_files_fail_without_a_panic() {
+    type Entry<'a> = (&'a str, &'a [u8], Box<dyn Fn(&[u8]) -> bool + 'a>);
     let damaged = |bytes: &[u8]| {
         let n = bytes.len();
         let mut seed = 0x2545_f491_4f6c_dd1du64;
@@ -2995,7 +3005,6 @@ fn damaged_files_fail_without_a_panic() {
     let ycck = include_bytes!("../../testdata/ycck-cyan.jpg");
     let woff2 = include_bytes!("../../fonts/DMMono-Regular.woff2");
     let icc = include_bytes!("../../icc/FOGRA51.icc");
-    type Entry<'a> = (&'a str, &'a [u8], Box<dyn Fn(&[u8]) -> bool + 'a>);
     let entries: Vec<Entry> = vec![
         ("load", &saved, Box::new(|b| Doc::load(b).is_ok())),
         (

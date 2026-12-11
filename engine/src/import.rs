@@ -504,7 +504,7 @@ impl Sink {
                     Some(f) => f,
                     None => return,
                 },
-                _ => return,
+                hayro_interpret::pattern::Pattern::Tiling(_) => return,
             },
         };
         let (fill, stroke) = match mode {

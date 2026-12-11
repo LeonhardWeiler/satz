@@ -241,7 +241,7 @@ impl Engine {
         let mut out = fields(&Snapshot {
             pages: Vec::new(),
             masters: Vec::new(),
-            stories: Default::default(),
+            stories: BTreeMap::new(),
             ..(*snap).clone()
         })?;
         out.extend(fields(&Delta {

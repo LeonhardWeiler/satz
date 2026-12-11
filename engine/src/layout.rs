@@ -124,11 +124,10 @@ pub fn arrange(
     let used: f64 = mains.iter().sum();
     let free = inner[0] - used - gaps;
     let (mut at, gap) = match l.align_main {
-        MainAlign::Start => (0.0, l.gap),
         MainAlign::Center => (free / 2.0, l.gap),
         MainAlign::End => (free, l.gap),
         MainAlign::SpaceBetween if n > 1.0 => (0.0, (inner[0] - used) / (n - 1.0)),
-        MainAlign::SpaceBetween => (0.0, l.gap),
+        MainAlign::Start | MainAlign::SpaceBetween => (0.0, l.gap),
     };
     let boxes = children
         .iter()

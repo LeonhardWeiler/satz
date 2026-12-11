@@ -192,13 +192,13 @@ pub enum GridKind {
 }
 
 pub(super) fn spreads(n: usize, facing: bool) -> Vec<Vec<usize>> {
-    if !facing {
-        (0..n).map(|i| vec![i]).collect()
-    } else {
+    if facing {
         (0..n.min(1))
             .map(|i| vec![i])
             .chain((1..n).step_by(2).map(|i| (i..(i + 2).min(n)).collect()))
             .collect()
+    } else {
+        (0..n).map(|i| vec![i]).collect()
     }
 }
 
@@ -286,7 +286,7 @@ impl Doc {
                 continue;
             }
             for d in detached.iter_mut().filter(|d| **d == from) {
-                *d = to.clone();
+                d.clone_from(&to);
             }
             self.meta(p)
                 .insert(DETACHED, loro(detached)?)
@@ -1059,6 +1059,7 @@ mod tests {
 
     #[test]
     fn facing_pages_pair_the_pages_into_spreads_after_the_first_right_page() {
+        use Side::{Left, Right};
         let (mut d, p1) = empty();
         assert!(d.snapshot().facing_pages);
         let p2 = add_page(&mut d, None);
@@ -1075,7 +1076,6 @@ mod tests {
                 vec![p4.clone()]
             ]
         );
-        use Side::{Left, Right};
         assert_eq!(sides(&d), [Right, Left, Right, Left].map(Some));
         facing(&mut d, false);
         let s = d.snapshot();

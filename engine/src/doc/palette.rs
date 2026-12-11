@@ -1025,7 +1025,7 @@ mod tests {
         };
         let mm = |v: f64| v * MM;
         assert_eq!(rect(&d), (mm(10.0), mm(10.0) as f32, 10.0, 0.5));
-        assert_eq!(page(&d).children[0].bindings, Default::default());
+        assert!(page(&d).children[0].bindings.is_empty());
         assert_eq!(children(&page(&d).children[0])[0].bindings["w"], size);
         use_mode(&mut d, &f, &c, Some(&big));
         assert_eq!(rect(&d).0, mm(20.0));
