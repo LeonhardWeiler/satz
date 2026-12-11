@@ -1,5 +1,5 @@
 import { Keys } from './controls'
-import { keysFor } from './keys'
+import { keysFor, keyWatchers } from './keys'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const DELAY = 500
@@ -51,7 +51,7 @@ export function Tooltip() {
     document.addEventListener('focusin', focus)
     document.addEventListener('focusout', blur)
     document.addEventListener('pointerdown', cancel, true)
-    document.addEventListener('keydown', cancel, true)
+    keyWatchers.add(cancel)
     document.addEventListener('wheel', cancel, true)
     return () => {
       hide()
@@ -59,7 +59,7 @@ export function Tooltip() {
       document.removeEventListener('focusin', focus)
       document.removeEventListener('focusout', blur)
       document.removeEventListener('pointerdown', cancel, true)
-      document.removeEventListener('keydown', cancel, true)
+      keyWatchers.delete(cancel)
       document.removeEventListener('wheel', cancel, true)
     }
   }, [])

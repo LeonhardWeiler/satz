@@ -10,7 +10,7 @@ import { Find } from './Find'
 import { History } from './History'
 import { autosave, autosaving, download, drop, exportFile, flush, open, placeImages, save, show, type Handle } from './file'
 import { Icon } from './icons'
-import { ignored, isTyping, keysOf, onKey } from './keys'
+import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
 import { Overview } from './Overview'
 import { Palette } from './Palette'
@@ -156,8 +156,12 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => onKey(editor, e)
+    window.addEventListener('keydown', watchKey, true)
     window.addEventListener('keydown', f)
-    return () => window.removeEventListener('keydown', f)
+    return () => {
+      window.removeEventListener('keydown', watchKey, true)
+      window.removeEventListener('keydown', f)
+    }
   }, [editor])
 
   useEffect(() => {

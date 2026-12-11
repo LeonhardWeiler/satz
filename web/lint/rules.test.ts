@@ -55,6 +55,12 @@ run(
 )
 
 run(
+  'one-dispatcher',
+  ["el.addEventListener('keydown', f)", "window.addEventListener('pointerdown', f)", 'keyWatchers.add(cancel)'],
+  ["window.addEventListener('keydown', f)", "document.addEventListener('paste', f)", "addEventListener('keydown', f, true)", "window.addEventListener('contextmenu', f)"],
+)
+
+run(
   'way-out',
   [
     'class Editor { loadImage(bytes) { this.set({ placing: [{ url: URL.createObjectURL(new Blob([bytes])) }] }) } set(patch) { for (const p of this.placing) URL.revokeObjectURL(p.url) } }',

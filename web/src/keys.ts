@@ -47,6 +47,13 @@ export const keysFor = (id: string) => {
 }
 export const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
 
+export const keyWatchers = new Set<(e: KeyboardEvent) => void>()
+
+export function watchKey(e: KeyboardEvent) {
+  if (e.key === 'Tab' || e.key === 'F6') document.documentElement.removeAttribute('data-pointer')
+  for (const w of keyWatchers) w(e)
+}
+
 export const ignored = (e: Event) => e.defaultPrevented || document.querySelector('dialog:modal') !== null
 
 export function isTyping(e: Event) {

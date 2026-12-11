@@ -119,6 +119,7 @@ export default defineConfig({
       { files: ['src/**'], excludeFiles: ['src/controls.tsx'], rules: { 'satz/primitives': 'error' } },
       { files: ['src/**'], rules: { 'satz/message-period': 'error', 'satz/no-engine-literal': 'error', 'satz/no-cached-rejection': 'error', 'satz/no-shortcut-in-title': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/file.ts'], rules: { 'satz/one-modal': 'error' } },
+      { files: ['src/**'], excludeFiles: ['src/App.tsx', 'src/Canvas.tsx', 'src/Popover.tsx', 'src/**/*.test.ts'], rules: { 'satz/one-dispatcher': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/Tooltip.tsx', 'src/main.tsx', 'src/**/*.test.ts'], rules: { 'satz/dismiss-in-popover': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/main.tsx', 'src/exportWorker.ts', 'src/settings.ts'], rules: { 'satz/way-out': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/SettingsDialog.tsx', 'src/Shortcuts.tsx'], rules: { 'satz/no-unit-text': 'error' } },
