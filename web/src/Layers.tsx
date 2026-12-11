@@ -117,7 +117,7 @@ export function Layers({ editor }: { editor: Editor }) {
       return (
         <li key={node.id} role="treeitem" data-id={node.id} aria-level={level} aria-selected={selection.includes(node.id)} aria-expanded={kids ? open : undefined}>
           <div
-            className="layer"
+            className="layer group relative mb-2 flex h-28 items-center gap-4 rounded-md text-text select-none transition-[background-color,border-color,box-shadow,color,opacity,transform] duration-(--fast) ease-out hover:bg-hover data-dragging:opacity-(--dim) data-[drop=into]:shadow-[inset_0_0_0_2px_var(--accent)] before:hidden data-[drop]:before:block before:absolute before:right-0 before:left-8 before:h-2 data-[drop=above]:before:-top-1 data-[drop=above]:before:bg-accent data-[drop=below]:before:-bottom-1 data-[drop=below]:before:bg-accent data-hidden:[&>:not(.acts,.chevron)]:opacity-(--dim) [[aria-selected=true]>&]:bg-selected [:root:not([data-pointer])_&]:has-[>.layer-name:focus-visible]:outline-2 [:root:not([data-pointer])_&]:has-[>.layer-name:focus-visible]:-outline-offset-[1.5px] [:root:not([data-pointer])_&]:has-[>.layer-name:focus-visible]:outline-accent"
             style={{ paddingLeft: 4 + (level - 1) * 16 }}
             data-hidden={node.hidden || undefined}
             data-locked={node.locked || undefined}
@@ -142,7 +142,7 @@ export function Layers({ editor }: { editor: Editor }) {
             {kids ? (
               <Button className="chevron" tabIndex={-1} label={open ? 'Collapse' : 'Expand'} data-open={open || undefined} onClick={() => toggle(node.id)} icon="chevron" />
             ) : mask ? (
-              <span className="chevron masked" title={`Masked by ${mask.name}`}>
+              <span className="chevron text-muted" title={`Masked by ${mask.name}`}>
                 <Icon name="masked" />
               </span>
             ) : (
@@ -150,7 +150,7 @@ export function Layers({ editor }: { editor: Editor }) {
             )}
             <KindIcon node={node} />
             {node.overrideOf && (
-              <span className="kind override" title="Overrides a master layer">
+              <span className="kind text-accent" title="Overrides a master layer">
                 <Icon name="master" />
               </span>
             )}
@@ -169,7 +169,7 @@ export function Layers({ editor }: { editor: Editor }) {
               />
             ) : (
               <Button
-                className="layer-name"
+                className="layer-name h-full min-w-0 flex-1 cursor-default truncate border-0 [background:none] px-4 text-left focus-visible:outline-none supports-[animation-timeline:scroll()]:animate-fade! supports-[animation-timeline:scroll()]:[animation-timeline:view(inline)]!"
                 tabIndex={node.id === stop ? 0 : -1}
                 onClick={(e) => select(node.id, e)}
                 onContextMenu={() => selection.includes(node.id) || editor.set({ selection: [node.id] })}
@@ -178,7 +178,7 @@ export function Layers({ editor }: { editor: Editor }) {
                 {node.name}
               </Button>
             )}
-            <span className="acts">
+            <span className="acts flex flex-none [&_button:not([data-on])]:hidden group-hover:[&_button]:grid!">
               <Button
                 variant="icon"
                 tabIndex={-1}
@@ -206,12 +206,12 @@ export function Layers({ editor }: { editor: Editor }) {
 
   return (
     <nav className="panel layers" aria-label="Layers" inert={looked !== null}>
-      {looked === null && pages.every((p) => !p.children.length) && <p className="empty layers-empty">No layers yet. Draw one with the toolbar.</p>}
-      <ul role="tree" aria-label="Layers" aria-multiselectable="true" className="tree" onKeyDown={onKey} onMouseLeave={() => editor.point({ hover: null })}>
+      {looked === null && pages.every((p) => !p.children.length) && <p className="empty px-12 py-4">No layers yet. Draw one with the toolbar.</p>}
+      <ul role="tree" aria-label="Layers" aria-multiselectable="true" className="m-0 flex-1 list-none overflow-auto overscroll-contain px-12 py-8 [&_ul]:m-0 [&_ul]:list-none [&_ul]:p-0" onKeyDown={onKey} onMouseLeave={() => editor.point({ hover: null })}>
         {pages.length > 1
           ? pages.map((p) => (
               <li key={p.id} role="treeitem" aria-level={1} aria-expanded={!collapsed.has(p.id)}>
-                <Button className="layer layer-page" tabIndex={-1} onClick={() => toggle(p.id)}>
+                <Button className="layer group relative mb-2 flex h-28 w-full cursor-pointer items-center gap-4 rounded-md border-0 [background:none] pl-4 font-[inherit] text-xs font-semibold text-muted select-none hover:bg-hover" tabIndex={-1} onClick={() => toggle(p.id)}>
                   <span className="chevron" data-open={!collapsed.has(p.id) || undefined}>
                     <Icon name="chevron" />
                   </span>

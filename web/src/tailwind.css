@@ -1,0 +1,16 @@
+@import 'tailwindcss/utilities.css';
+
+@theme inline {
+  --*: initial;
+  --spacing: 1px;
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --radius-md: 6px;
+  --text-xs: 11px;
+  --font-weight-semibold: 600;
+  --ease-out: var(--ease);
+  --animate-fade: fade linear both;
+}

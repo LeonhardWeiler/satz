@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite-plus'
@@ -17,6 +18,7 @@ const restricted = (allowed?: string) => Object.entries(GLOBALS).flatMap(([name,
 export default defineConfig({
   base,
   plugins: [
+    tailwindcss(),
     react(),
     {
       name: 'preload-wasm',

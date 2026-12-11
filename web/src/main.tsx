@@ -9,6 +9,7 @@ import { Editor, onTrap } from './editor'
 import { openProject, show, storedFonts, warm } from './file'
 import { followBrowser } from './settings'
 import './index.css'
+import './tailwind.css'
 
 followBrowser()
 restorePanels()
