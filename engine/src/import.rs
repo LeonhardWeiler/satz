@@ -418,7 +418,10 @@ fn coeffs(t: Affine) -> [f32; 6] {
 }
 
 const BLENDS: [Blend; 16] = {
-    use Blend::*;
+    use Blend::{
+        Color, ColorBurn, ColorDodge, Darken, Difference, Exclusion, HardLight, Hue, Lighten,
+        Luminosity, Multiply, Normal, Overlay, Saturation, Screen, SoftLight,
+    };
     [
         Normal, Multiply, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight,
         SoftLight, Difference, Exclusion, Hue, Saturation, Color, Luminosity,
