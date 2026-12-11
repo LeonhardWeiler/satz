@@ -84,7 +84,6 @@ pub struct Settings {
     pub link_images: Option<bool>,
 }
 
-#[allow(clippy::large_enum_variant)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Deserialize)]
 #[serde(
@@ -1430,7 +1429,10 @@ impl Doc {
         Ok(d)
     }
 
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this is Doc::read, which runs check_file"
+    )]
     pub(super) fn read(bytes: &[u8]) -> Res<Doc> {
         let doc = LoroDoc::new();
         doc.import(bytes).map_err(|_| Error::NotSatz)?;
@@ -1482,7 +1484,10 @@ impl Doc {
             .unwrap_or_else(|| (self.doc).export(ExportMode::Snapshot).expect("export"))
     }
 
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "updates come from this document's own autosave or main thread, not from a file"
+    )]
     pub fn sync(&mut self, bytes: &[u8]) -> Res<()> {
         let meta = LoroDoc::decode_import_blob_meta(bytes, false).map_err(err)?;
         if meta.mode.is_snapshot() {

@@ -587,7 +587,12 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
 }
 
 #[cfg(test)]
-#[allow(clippy::indexing_slicing, clippy::unwrap_used, clippy::panic)]
+#[expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 pub(crate) mod tests {
     use super::*;
 

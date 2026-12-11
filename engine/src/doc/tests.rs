@@ -2809,7 +2809,10 @@ fn images_go_into_the_saved_document_and_undo_leaves_them_there() {
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "reads the saved bytes raw to see what they hold"
+)]
 fn a_saved_document_leaves_out_the_images_no_layer_uses() {
     let (mut d, p) = empty();
     let (kept, a) = place(&mut d, &p, 60, 30);

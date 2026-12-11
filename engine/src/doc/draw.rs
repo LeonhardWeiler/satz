@@ -186,7 +186,6 @@ pub struct Node {
     pub kind: Kind,
 }
 
-#[allow(clippy::large_enum_variant)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -196,7 +195,7 @@ pub enum Kind {
         #[serde(skip)]
         content: Rc<Story>,
         #[serde(flatten)]
-        frame: TextFrame,
+        frame: Box<TextFrame>,
         story: String,
         prev: Option<String>,
         next: Option<String>,
@@ -1348,7 +1347,7 @@ impl Doc {
                 let id = TreeID::try_from(n.id.as_str()).ok()?;
                 let f = flows.get(&id)?;
                 *content = f.content.clone();
-                *frame = self.text_frame_of(id);
+                **frame = self.text_frame_of(id);
                 *story = f.head.to_string();
                 *prev = f.prev.map(|p| p.to_string());
                 *next = f.next.map(|n| n.to_string());
@@ -1393,7 +1392,7 @@ impl Doc {
             Some(NodeKind::Text) => match flows.get(&id) {
                 Some(f) => Kind::Text {
                     content: f.content.clone(),
-                    frame: self.text_frame_of(id),
+                    frame: Box::new(self.text_frame_of(id)),
                     story: f.head.to_string(),
                     prev: f.prev.map(|p| p.to_string()),
                     next: f.next.map(|n| n.to_string()),
@@ -1418,7 +1417,7 @@ impl Doc {
                     let placed = text::set(&content.text, &content.spans, bounds, &frame, 0).0;
                     Kind::Text {
                         content: Rc::new(content),
-                        frame,
+                        frame: Box::new(frame),
                         story: id.to_string(),
                         prev: None,
                         next: None,

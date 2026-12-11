@@ -50,3 +50,7 @@ unicode_names2 = "4.0.0"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
