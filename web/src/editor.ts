@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { Engine } from './engine/engine'
 import { textSizing, type Command, type Props, type Container, type Modes, type Node, type Page, type Palette, type Resizing, type Scope, type Sheet, type Snapshot, type TextNode, type Typeface, type Version } from './model'
-import type { Previewed } from './exportWorker'
+import type { Previewed } from './exportProtocol'
 import type { Handle } from './file'
 import { penPath, type Anchor } from './pen'
 import { spin } from './handles'
