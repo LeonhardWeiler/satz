@@ -1340,7 +1340,7 @@ mod tests {
     #[test]
     fn masters_move_among_masters_and_not_with_pages() {
         let (mut d, p) = empty();
-        let [a, b, c] = [(); 3].map(|_| add_master(&mut d));
+        let [a, b, c] = [(); 3].map(|()| add_master(&mut d));
         let order = |d: &Doc| {
             d.snapshot()
                 .masters
