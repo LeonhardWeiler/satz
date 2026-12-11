@@ -2953,13 +2953,16 @@ fn fixture_types() {
     let list = |l: &[&str]| serde_json::to_string(l).unwrap();
     let _ = write!(
         ts,
-        "export type Sheet = Omit<Page, \"children\"> & {{ children: Array<string | Node> }}\nexport type Changes = Omit<Snapshot, keyof Delta> & Delta\nexport type Process = Extract<Color, number | {{ cmyk: Array<number> }}>\nexport const MM = {MM}\nexport const PT_PER_IN = {PT_PER_IN}\nexport const MAX_PAGE = {MAX_PAGE}\nexport const FALLBACK = {{ family: \"{}\", style: \"{}\" }} as const\nexport const ANCHOR = \"{}\"\nexport const SELECTION = {:?}\nexport const STYLED = {} as const\nexport type Styled = (typeof STYLED)[number]\nexport const BINDABLE = {{{}}} as const\nexport type Bindable = keyof typeof BINDABLE | Styled\n",
+        "export type Sheet = Omit<Page, \"children\"> & {{ children: Array<string | Node> }}\nexport type Changes = Omit<Snapshot, keyof Delta> & Delta\nexport type Process = Extract<Color, number | {{ cmyk: Array<number> }}>\nexport const MM = {MM}\nexport const PT_PER_IN = {PT_PER_IN}\nexport const MAX_PAGE = {MAX_PAGE}\nexport const FALLBACK = {{ family: \"{}\", style: \"{}\" }} as const\nexport const ANCHOR = \"{}\"\nexport const SELECTION = {:?}\nexport const STYLED = {} as const\nexport type Styled = (typeof STYLED)[number]\nexport const BINDABLE = {{{}}} as const\nexport type Bindable = keyof typeof BINDABLE | Styled\nexport const LEAST_ALIGNED = {{ tidy: {}, distributeX: {}, distributeY: {} }} as const\n",
         crate::text::FALLBACK[0],
         crate::text::FALLBACK[1],
         crate::text::ANCHOR.escape_unicode(),
         SELECTION,
         list(&STYLED),
         BINDABLE.map(|(p, s)| format!("\"{p}\": {s}")).join(", "),
+        Alignment::Tidy.least(),
+        Alignment::DistributeX.least(),
+        Alignment::DistributeY.least(),
     );
     crate::fixture("types.ts", ts.as_bytes());
 }

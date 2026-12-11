@@ -55,6 +55,7 @@ const verbs: Record<Command['type'], string> = {
   flip: 'flip the layer',
   flatten: 'flatten the layer',
   boolean: 'combine the shapes',
+  align: 'align the layers',
   fillArea: 'fill the area',
   delete: 'delete the layers',
   group: 'group the layers',

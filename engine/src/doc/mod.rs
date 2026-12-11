@@ -34,6 +34,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+mod align;
 mod anchor;
 #[cfg(test)]
 mod bench;
@@ -49,6 +50,7 @@ mod story;
 mod table;
 mod toc;
 
+pub use align::Alignment;
 pub use anchor::Anchoring;
 use anchor::*;
 pub use changes::changes;
@@ -212,6 +214,10 @@ pub enum Command {
     Boolean {
         ids: Vec<String>,
         op: BooleanOp,
+    },
+    Align {
+        ids: Vec<String>,
+        how: Alignment,
     },
     FillArea {
         id: String,
@@ -1828,6 +1834,7 @@ impl Doc {
             Command::Flip { id, vertical } => self.flip(&id, vertical),
             Command::Flatten { id } => self.flatten(&id),
             Command::Boolean { ids, op } => self.boolean(&ids, op),
+            Command::Align { ids, how } => self.align(&ids, how),
             Command::FillArea { id, x, y } => self.fill_area(&id, x, y),
             Command::Delete { ids } => self.delete(&ids),
             Command::Group { ids, frame } => {
