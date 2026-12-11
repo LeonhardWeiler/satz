@@ -1014,3 +1014,20 @@ fn a_frame_that_starts_at_a_later_paragraph_skips_the_ones_before() {
     assert_eq!(rest.len(), 1);
     assert_eq!(rest[0].len(), 4);
 }
+
+#[test]
+fn a_removed_font_hands_out_the_bundled_serif_for_its_old_id() {
+    let mut bytes = font_bytes(0).to_vec();
+    bytes.extend([0; 4]);
+    let t = add_font(&bytes).unwrap();
+    let id = font_id(Some(&t));
+    assert_ne!(id & MISSING, MISSING);
+    remove_font(&t.hash);
+    assert_eq!(font_id(Some(&t)), MISSING);
+    assert_eq!(*font_bytes(id), *font_bytes(0));
+    let glyphs: Vec<u16> = (0..40).collect();
+    let at = vec![0.0; 80];
+    let serif = outline(0, 10.0, &glyphs, &at);
+    assert_ne!(serif, [] as [f32; 0]);
+    assert_eq!(outline(id, 10.0, &glyphs, &at), serif);
+}

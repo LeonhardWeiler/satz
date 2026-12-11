@@ -161,9 +161,7 @@ pub fn font_of(a: &Attrs) -> u32 {
         return id;
     }
     let bytes = font_bytes(id);
-    let Ok(f) = skrifa::FontRef::new(&bytes) else {
-        return id;
-    };
+    let f = skrifa::FontRef::new(&bytes).unwrap();
     let at: Location = (f.axes().iter())
         .filter_map(|x| {
             let tag = x.tag().to_string();
@@ -193,7 +191,13 @@ pub fn located(id: u32) -> (u32, Location) {
 
 pub fn font_bytes(id: u32) -> Rc<[u8]> {
     let id = located(id).0;
-    FONTS.with_borrow(|f| f.get(id as usize).unwrap_or(&f[0]).1.clone())
+    FONTS.with_borrow(|f| {
+        let (_, b) = f
+            .get(id as usize)
+            .filter(|(_, b)| !b.is_empty())
+            .unwrap_or(&f[0]);
+        b.clone()
+    })
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -235,9 +239,7 @@ pub fn characters(hash: Option<&str>) -> (u32, Vec<u32>) {
         })
         .unwrap_or(0) as u32;
     let bytes = font_bytes(id);
-    let Ok(f) = skrifa::FontRef::new(&bytes) else {
-        return (id, Vec::new());
-    };
+    let f = skrifa::FontRef::new(&bytes).unwrap();
     let chars = f
         .charmap()
         .mappings()
@@ -253,8 +255,7 @@ pub fn missing_glyph(text: &str, spans: &[Span]) -> Option<char> {
     spans.iter().find_map(|s| {
         let id = font_of(&s.attrs);
         let bytes = font_bytes(id);
-        let font = skrifa::FontRef::new(&bytes).ok();
-        let map = font.as_ref().map(skrifa::MetadataProvider::charmap);
+        let map = skrifa::FontRef::new(&bytes).unwrap().charmap();
         let mut found = None;
         let mut n = 0;
         while n < s.len {
@@ -266,7 +267,7 @@ pub fn missing_glyph(text: &str, spans: &[Span]) -> Option<char> {
                 && c != PAGE_NUMBER
                 && c != DATE
                 && c != ANCHOR
-                && map.as_ref().is_some_and(|m| m.map(c).is_none())
+                && map.map(c).is_none()
             {
                 found = Some(c);
             }
@@ -908,9 +909,7 @@ fn shading(text: &str, spans: &[Span], placed: &Placed, s: &Scope, overprint: bo
 
 pub fn outline(id: u32, size: f32, glyphs: &[u16], positions: &[f32]) -> Vec<f32> {
     let bytes = font_bytes(id);
-    let Ok(font) = skrifa::FontRef::new(&bytes) else {
-        return Vec::new();
-    };
+    let font = skrifa::FontRef::new(&bytes).unwrap();
     let at = located(id).1;
     let location = font
         .axes()
@@ -980,7 +979,7 @@ impl skrifa::outline::OutlinePen for Pen {
 
 fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
     let bytes = font_bytes(id);
-    let f = FontRef::new(&bytes).ok()?;
+    let f = FontRef::new(&bytes).unwrap();
     let upem = f32::from(f.head().ok()?.units_per_em());
     let [at, thick] = match decoration {
         TextDecoration::None => return None,
