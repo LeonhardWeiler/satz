@@ -323,14 +323,8 @@ button {
   outline-offset: -2px;
 }
 
-[data-pointer] :focus-visible,
-.layer-name:focus-visible {
+[data-pointer] :focus-visible {
   outline: none;
-}
-
-:root:not([data-pointer]) .layer:has(> .layer-name:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -1.5px;
 }
 
 .primary {
@@ -357,63 +351,6 @@ button {
   outline-offset: 2px;
 }
 
-.tree,
-.tree ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tree {
-  padding: 8px 12px;
-  overflow: auto;
-  flex: 1;
-  overscroll-behavior: contain;
-}
-
-.layer {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
-  margin-bottom: 2px;
-  border-radius: 6px;
-  color: var(--text);
-  user-select: none;
-}
-
-.layer:hover {
-  background: var(--hover);
-}
-
-[aria-selected='true'] > .layer {
-  background: var(--selected);
-  color: var(--text);
-}
-
-.layer[data-drop='above']::before,
-.layer[data-drop='below']::before {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 0;
-  height: 2px;
-  background: var(--accent);
-}
-
-.layer[data-drop='above']::before {
-  top: -1px;
-}
-
-.layer[data-drop='below']::before {
-  bottom: -1px;
-}
-
-.layer[data-drop='into'] {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
 .chevron {
   display: grid;
   place-items: center;
@@ -431,52 +368,10 @@ button {
   transform: rotate(90deg);
 }
 
-.layer-page {
-  width: 100%;
-  padding-left: 4px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.layer-name {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  text-align: left;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  cursor: default;
-}
-
 input,
 textarea {
   font: inherit;
   color: var(--text);
-}
-
-.layer .acts {
-  display: flex;
-  flex: none;
-}
-
-.layer .acts button:not([data-on]) {
-  display: none;
-}
-
-.layer:hover .acts button {
-  display: grid;
-}
-
-.layer[data-hidden] > :not(.acts, .chevron) {
-  opacity: var(--dim);
 }
 
 .rename {
@@ -662,7 +557,6 @@ textarea {
 
 @supports (animation-timeline: scroll()) {
   .panel-header h2,
-  .layer-name,
   .bound-name,
   .select > span,
   .specimen > span:first-child,
@@ -956,10 +850,6 @@ span.swatch.static:hover {
 .empty {
   margin: 0;
   color: var(--muted);
-}
-
-.layers-empty {
-  padding: 4px 12px;
 }
 
 .popover {
@@ -1362,14 +1252,6 @@ input[type='range']:focus-visible::-moz-range-thumb {
 .kind {
   display: grid;
   flex: none;
-}
-
-.masked {
-  color: var(--muted);
-}
-
-.kind.override {
-  color: var(--accent);
 }
 
 .icon-button {
@@ -1964,7 +1846,6 @@ kbd {
 .icon-button,
 .button,
 .select,
-.layer,
 .menu-item,
 input[type='checkbox'] {
   transition-property: background-color, border-color, box-shadow, color, opacity, transform;
@@ -2812,7 +2693,6 @@ input[type='checkbox']:active {
   z-index: 1;
 }
 
-.layer[data-dragging],
 .ov-page[data-dragging],
 .ov-master[data-dragging] {
   opacity: var(--dim);

@@ -1,4 +1,5 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import './Layers.css'
 import { Button, LINE, rove } from './controls'
 import { useEditor, type Editor } from './editor'
 import { enter } from './keys'
