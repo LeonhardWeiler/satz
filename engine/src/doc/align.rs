@@ -168,7 +168,7 @@ impl Doc {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{create, empty, frame, page, set};
+    use super::super::tests::{children, create, empty, frame, page, set};
     use super::super::{Command, NewKind, Props};
     use super::*;
 
@@ -272,5 +272,18 @@ mod tests {
         assert!(f.iter().enumerate().all(|(i, f)| i == 1 || f[0] == 10.0));
         d.apply(Command::Undo).unwrap();
         assert_eq!(frames(&d, &ids), before);
+    }
+
+    #[test]
+    fn one_layer_in_a_frame_aligns_to_the_frame() {
+        let (mut d, p) = empty();
+        let f = create(&mut d, &p, NewKind::Frame, [100.0, 100.0, 200.0, 100.0]);
+        let r = create(&mut d, &f, NewKind::Rect, [120.0, 110.0, 20.0, 20.0]);
+        align(&mut d, std::slice::from_ref(&r), Alignment::Right);
+        align(&mut d, std::slice::from_ref(&r), Alignment::Bottom);
+        let pg = page(&d);
+        let frame = pg.children.iter().find(|n| n.id == f).unwrap();
+        let n = children(frame).iter().find(|n| n.id == r).unwrap();
+        assert_eq!([n.x, n.y], [280.0, 180.0]);
     }
 }
