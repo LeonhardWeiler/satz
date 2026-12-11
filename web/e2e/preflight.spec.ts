@@ -27,7 +27,7 @@ test('preflight of an rgb document leaves out the inks and lists a layer short o
 
   await page.keyboard.press('Control+Alt+Y')
   await expect(pf).toHaveCount(0)
-  await page.getByRole('button', { name: /^Preflight, \d+ issues?$/ }).click()
+  await page.getByRole('button', { name: /^Preflight, (\d+ errors?, )?\d+ issues?$/ }).click()
   await expect(pf).toBeVisible()
 })
 
