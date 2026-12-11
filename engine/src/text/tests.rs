@@ -1014,3 +1014,71 @@ fn a_frame_that_starts_at_a_later_paragraph_skips_the_ones_before() {
     assert_eq!(rest.len(), 1);
     assert_eq!(rest[0].len(), 4);
 }
+
+#[test]
+fn a_removed_font_hands_out_the_bundled_serif_for_its_old_id() {
+    let mut bytes = font_bytes(0).to_vec();
+    bytes.extend([0; 4]);
+    let t = add_font(&bytes).unwrap();
+    let id = font_id(Some(&t));
+    assert_ne!(id & MISSING, MISSING);
+    remove_font(&t.hash);
+    assert_eq!(font_id(Some(&t)), MISSING);
+    assert_eq!(*font_bytes(id), *font_bytes(0));
+    let glyphs: Vec<u16> = (0..40).collect();
+    let at = vec![0.0; 80];
+    let serif = outline(0, 10.0, &glyphs, &at);
+    assert_ne!(serif, [] as [f32; 0]);
+    assert_eq!(outline(id, 10.0, &glyphs, &at), serif);
+}
+
+#[test]
+fn a_paragraph_breaks_into_as_many_rows_as_its_width_needs() {
+    let text = "aa bb cc";
+    let spans = [Span {
+        len: text.len(),
+        attrs: Attrs::default(),
+    }];
+    let para = |cw: f32| {
+        let mut items = Vec::new();
+        let mut clusters = Vec::new();
+        for (i, word) in [0, 3, 6].into_iter().enumerate() {
+            if i > 0 {
+                items.push(Item::Glue {
+                    width: 2.0,
+                    stretch: 1.0,
+                    shrink: 0.5,
+                });
+                clusters.push(word - 1);
+            }
+            items.push(Item::Box(10.0));
+            clusters.push(word);
+        }
+        items.extend([FILL, FORCE]);
+        clusters.extend([text.len(); 2]);
+        let glyphs = vec![None; items.len()];
+        shaping(text, &spans, &TextFrame::default(), &[], |sh| {
+            let mut rows = Vec::new();
+            sh.break_para(
+                Para {
+                    items,
+                    glyphs,
+                    clusters,
+                    first: Attrs::default(),
+                    start: 0,
+                    left: vec![0.0],
+                    marks: Vec::new(),
+                    stops: Vec::new(),
+                    least: 0,
+                    head: 0,
+                },
+                cw,
+                &mut rows,
+            );
+            rows.iter().map(|r| r.stops[0].0).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(para(100.0), [0]);
+    assert_eq!(para(25.0), [0, 6]);
+    assert_eq!(para(11.0), [0, 3, 6]);
+}
