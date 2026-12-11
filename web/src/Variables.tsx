@@ -253,8 +253,8 @@ export function Bindable({
   const bound = (snapshot.textStyles.find((s) => s.id === id)?.bindings ?? editor.nodes.get(id)?.node.bindings)?.[prop]
   const variable = snapshot.variables.find((v) => v.id === bound)
   const kind = prop === 'font' ? 'font' : 'number'
-  const numbers = snapshot.variables.filter((v) => kindOf(v) === kind)
-  const creates = !numbers.length && kind === 'number' && typeof field.value === 'number'
+  const matching = snapshot.variables.filter((v) => kindOf(v) === kind)
+  const creates = !matching.length && kind === 'number' && typeof field.value === 'number'
   const anchor = () => ref.current!.getBoundingClientRect()
   const bind = (variable: string | null) => {
     setOpen(false)
@@ -321,14 +321,14 @@ export function Bindable({
         ) : (
           <Listbox
             anchor={anchor}
-            className={numbers.length ? 'menu' : 'menu plain'}
+            className={matching.length ? 'menu' : 'menu plain'}
             label={`${KINDS[kind]} variables`}
-            items={numbers}
+            items={matching}
             selected={(v) => v.id === bound}
             empty={<p className="menu-empty">No {kind} variables yet. Add them under Variables.</p>}
           >
             {(option) =>
-              numbers.map((v) => (
+              matching.map((v) => (
                 <Button key={v.id} {...option(v)} className="menu-item" onClick={() => bind(v.id)}>
                   <span>{v.id === bound && <Icon name="check" />}</span>
                   <span>{v.name}</span>
