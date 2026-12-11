@@ -6,6 +6,7 @@ import { Icon } from './icons'
 import type { Editor } from './editor'
 import { Dialog } from './Popover'
 import type { Effect, Fill, Scope, Snapshot } from './model'
+import './Paints.css'
 
 const TYPES = [
   ['solid', 'Solid'],

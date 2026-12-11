@@ -7,6 +7,7 @@ import { length, setSettings, useSettings, type DocPreset } from './settings'
 import { Modal } from './Popover'
 import { MAX_PAGE, type Snapshot } from './types'
 import type { ColorMode, Grid } from './model'
+import './Start.css'
 
 export const ORIENTATIONS = [
   ['portrait', 'Portrait', 'portrait'],

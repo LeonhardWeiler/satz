@@ -1,3 +1,4 @@
+import './index.css'
 import { createContext, Fragment, use, useId, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { ACTIONS, type ActionId } from './commands'
@@ -9,6 +10,7 @@ import { Icon, type IconName } from './icons'
 import { Popover, type Anchor } from './Popover'
 import type { Typeface } from './model'
 import { MAX_LENGTH, UNITS, load, store, useSettings } from './settings'
+import './controls.css'
 
 export const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex]:not([tabindex="-1"])'
 

@@ -5,6 +5,7 @@ import { length, useSettings } from './settings'
 import { preview } from './file'
 import { Icon } from './icons'
 import { pageName, type Issue, type Preset } from './model'
+import './Preflight.css'
 
 const PPI = 48
 const PLATES = [

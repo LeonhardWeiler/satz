@@ -1,0 +1,67 @@
+.settings-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.help-grid {
+  columns: 2 260px;
+  column-gap: 16px;
+}
+
+.help-grid section {
+  break-inside: avoid;
+  padding-bottom: 16px;
+}
+
+.help-grid h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.help-r {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.help-r + .help-r {
+  border-top: 1px solid var(--border);
+}
+
+.help-r > span:first-child {
+  flex: 1;
+}
+
+.help-r[data-remapped] > span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 0 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.help-r:has([data-recording]) {
+  background: var(--selected);
+}
+
+.keys-hint {
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.help-keys {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.help-keys:hover kbd {
+  color: var(--accent);
+}

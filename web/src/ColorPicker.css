@@ -1,0 +1,163 @@
+.badge {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.picker-area {
+  position: relative;
+  height: 200px;
+  border-radius: 4px;
+  background-image: linear-gradient(to top, #000000, transparent), linear-gradient(to right, #ffffff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picker-area:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.picker-thumb {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.picker-wheel {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  justify-self: center;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffffff, transparent), conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picker-wheel::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / var(--dark));
+  content: '';
+}
+
+.picker-wheel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.picker-wheel .picker-thumb {
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+}
+
+.picker-wheel .picker-thumb[data-own] {
+  width: 12px;
+  height: 12px;
+}
+
+.picker-harmony {
+  display: flex;
+  gap: 4px;
+}
+
+.picker-harmony button {
+  flex: 1;
+  height: 24px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.picker-inks {
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.picker-inks .field-label {
+  min-width: 0;
+}
+
+.picker-sliders {
+  display: grid;
+  gap: 8px;
+}
+
+.picker-sliders input,
+.picker-inks input[type='range'] {
+  height: 12px;
+  border-radius: 6px;
+  --track: none;
+}
+
+.picker-inks input[type='range'] {
+  background: linear-gradient(to right, #ffffff, var(--ink));
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:is(.picker-sliders, .picker-inks) input::-webkit-slider-runnable-track {
+  height: 12px;
+}
+
+:is(.picker-sliders, .picker-inks) input::-moz-range-track {
+  height: 12px;
+}
+
+:is(.picker-sliders, .picker-inks) input::-webkit-slider-thumb {
+  translate: none;
+  border: 2px solid #ffffff;
+  background: none;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
+}
+
+:is(.picker-sliders, .picker-inks) input::-moz-range-thumb {
+  border: 2px solid #ffffff;
+  background: none;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
+}
+
+.picker-hue {
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.picker-alpha {
+  background: linear-gradient(to right, transparent, var(--color)), var(--checker);
+}
+
+.swatch-ink {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.swatch-ink::after {
+  content: attr(data-ink);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.swatch-option .swatch-warn svg {
+  color: var(--warn);
+}

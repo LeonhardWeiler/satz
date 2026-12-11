@@ -1,0 +1,74 @@
+.start-form {
+  display: contents;
+}
+
+.start-head {
+  display: flex;
+  grid-area: head;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.start-presets {
+  display: grid;
+  grid-area: presets;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 24px 24px;
+  overflow: auto;
+  background: var(--canvas);
+}
+
+.start-details {
+  display: grid;
+  grid-area: details;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 24px 24px;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+}
+
+.start-name {
+  display: flex;
+  gap: 4px;
+}
+
+.start-name .field {
+  flex: 1;
+}
+
+.formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 8px;
+}
+
+.format-box {
+  display: grid;
+  place-items: end center;
+  height: 70px;
+}
+
+.format-box span {
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--edge);
+  transition:
+    width var(--open) var(--ease),
+    height var(--open) var(--ease);
+}
+
+.saved {
+  position: relative;
+}
+
+.start-footer {
+  display: flex;
+  grid-area: foot;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}

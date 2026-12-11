@@ -6,6 +6,7 @@ import { Button, Keys, Menu, MenuItem } from './controls'
 import type { ActionId } from './commands'
 import { keysFor } from './keys'
 import { closedByLeaving } from './Popover'
+import './Toolbar.css'
 
 type Entry = { tool: Tool; label: string; action?: ActionId; icon: IconName }
 

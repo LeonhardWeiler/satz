@@ -1,0 +1,23 @@
+:is(.properties, .preflight) > .panel-header {
+  height: 40px;
+  border-bottom: 1px solid var(--border);
+}
+
+.properties {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.size-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.override-note {
+  color: var(--muted);
+  white-space: nowrap;
+}

@@ -194,7 +194,7 @@ export default defineConfig({
       { files: ['e2e/**', 'shots/**', 'src/**/*.test.ts', 'lint/**/*.test.ts', 'playwright.config.ts', 'shots/playwright.config.ts'], rules: { 'satz/no-test-timing': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/ColorPicker.tsx', 'src/Canvas.tsx'], rules: { 'satz/no-hex-color': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/controls.tsx'], rules: { 'satz/primitives': 'error' } },
-      { files: ['src/**'], rules: { 'satz/message-period': 'error', 'satz/no-engine-literal': 'error', 'satz/no-cached-rejection': 'error', 'satz/no-shortcut-in-title': 'error' } },
+      { files: ['src/**'], rules: { 'satz/own-css': 'error', 'satz/message-period': 'error', 'satz/no-engine-literal': 'error', 'satz/no-cached-rejection': 'error', 'satz/no-shortcut-in-title': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/file.ts'], rules: { 'satz/one-modal': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/App.tsx', 'src/Canvas.tsx', 'src/Popover.tsx', 'src/**/*.test.ts'], rules: { 'satz/one-dispatcher': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/Tooltip.tsx', 'src/main.tsx', 'src/**/*.test.ts'], rules: { 'satz/dismiss-in-popover': 'error' } },

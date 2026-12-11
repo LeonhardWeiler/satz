@@ -1,0 +1,131 @@
+.app {
+  display: grid;
+  grid-template-columns: var(--l, var(--left-size, 240px)) minmax(0, 1fr) var(--r, var(--right-size, 300px));
+  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template-areas: 'left bar right' 'left stage right';
+}
+
+.app.narrow {
+  grid-template-areas: 'bar bar bar' 'left stage right';
+}
+
+.app.no-left {
+  --l: 0px;
+}
+
+.app.no-right {
+  --r: 0px;
+}
+
+.app.no-ui {
+  --l: 0px;
+  --r: 0px;
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+
+.bar-side {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bar-side.end {
+  justify-content: end;
+}
+
+.sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.no-ui .stage,
+.no-rulers .stage {
+  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+
+.no-ui .stage > :not(.view),
+.no-rulers .stage > :not(.view) {
+  border: 0;
+}
+
+.bar-side > .primary {
+  margin-left: 8px;
+}
+
+.bar-name {
+  padding: 0 4px;
+  font-size: 12px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unkept {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--bad);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:is(.brand, .bar-name) .ext {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.bar-mid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  height: 28px;
+  overflow: clip;
+}
+
+.bar-mid::before {
+  content: '';
+  height: 28px;
+}
+
+.tool.pf-count {
+  grid-auto-flow: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.pf-count[data-sev='error'] {
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  color: var(--bad);
+}
+
+.pf-count[data-sev='warn'] {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
+}
+
+@media (max-width: 1100px) {
+  .app {
+    --l: 200px;
+    --r: 264px;
+  }
+
+  .bar-side {
+    gap: 0;
+  }
+}
+
+@container bar (max-width: 700px) {
+  .bar-side > .toggle,
+  .bar-side > .sep,
+  .palette-button {
+    display: none;
+  }
+}

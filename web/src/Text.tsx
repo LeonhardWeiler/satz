@@ -15,6 +15,7 @@ import { FALLBACK } from './types'
 import { STYLED, type Attrs, type Grep, type Modes, type Props, type Span, type Styled, type Tab, type TextNode, type TextProps, type TextStyle, type Typeface } from './model'
 import { Bindable, kindOf } from './Variables'
 import namesUrl from './unicode-names.txt?url'
+import './Text.css'
 
 const ALIGNS = [
   ['left', 'Align left', 'alignLeft'],

@@ -8,6 +8,7 @@ import { Modal } from './Popover'
 import type { Snapshot } from './types'
 import booklet from '../../examples/booklet.satz?url'
 import poster from '../../examples/poster.satz?url'
+import './Home.css'
 
 const EXAMPLES = [
   ['Satz booklet', 'A5, 8 pages, master pages', booklet, 'booklet.satz'],

@@ -5,10 +5,11 @@ import plugin from './index.ts'
 RuleTester.describe = describe
 RuleTester.it = it
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } })
-const run = (name: string, valid: string[], invalid: string[]) => {
+type Case = string | { code: string; filename: string }
+const run = (name: string, valid: Case[], invalid: Case[]) => {
   const rule = plugin.rules[name]
   if (!rule) throw new Error(`no rule ${name}`)
-  tester.run(name, rule, { valid, invalid: invalid.map((code) => ({ code, errors: 1 })) })
+  tester.run(name, rule, { valid, invalid: invalid.map((c) => ({ ...(typeof c === 'string' ? { code: c } : c), errors: 1 })) })
 }
 
 run(
@@ -142,5 +143,20 @@ run(
     "notice('Satz stopped', 'Reload the page', true)",
     "say(n ? `Found ${n}.` : 'Found none')",
     'say(`Found ${n}.${more ? " Add the others." : ""}`)',
+  ],
+)
+
+run(
+  'own-css',
+  [
+    { code: "import './Layers.css'", filename: 'src/Layers.tsx' },
+    { code: "import './index.css'", filename: 'src/controls.tsx' },
+    { code: "import './controls.css'", filename: 'src/controls.tsx' },
+    { code: "import { Button } from './controls'", filename: 'src/Layers.tsx' },
+  ],
+  [
+    { code: "import './index.css'", filename: 'src/App.tsx' },
+    { code: "import './Layers.css'", filename: 'src/Palette.tsx' },
+    { code: "import './index.css'", filename: 'src/main.tsx' },
   ],
 )

@@ -5,6 +5,7 @@ import type { Editor } from './editor'
 import { Icon, type IconName } from './icons'
 import { keysOf } from './keys'
 import { type Anchor } from './Popover'
+import './ContextMenu.css'
 
 export type Item = {
   label: string

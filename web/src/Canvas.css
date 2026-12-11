@@ -1,0 +1,47 @@
+.ruler-x {
+  border-bottom: 1px solid var(--border);
+  cursor: row-resize;
+}
+
+.ruler-y {
+  border-right: 1px solid var(--border);
+  cursor: col-resize;
+}
+
+.ruler-corner {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.text-input {
+  position: absolute;
+  width: 1px;
+  min-height: 1em;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  resize: none;
+  opacity: 0;
+  pointer-events: none;
+  white-space: pre;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.text-input[data-composing] {
+  width: auto;
+  min-width: 2em;
+  padding: 0 2px;
+  outline: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--text);
+  opacity: 1;
+  field-sizing: content;
+}
+
+.ghost-image {
+  position: absolute;
+  opacity: 0.6;
+  pointer-events: none;
+}

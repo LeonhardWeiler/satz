@@ -11,6 +11,7 @@ import { Renderer, type Sheet } from './renderer'
 import { edgeScroll } from './scroll'
 import { span } from './select'
 import { setSettings, settings, useSettings } from './settings'
+import './Overview.css'
 
 type Lists = { id: string; x: number }[]
 type Menu = { id: string; master: boolean; x: number; y: number }

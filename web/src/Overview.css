@@ -1,0 +1,212 @@
+.ov-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+
+.ov-col:first-child {
+  border-right: 1px solid var(--edge);
+}
+
+.ov-band {
+  position: fixed;
+  z-index: 10;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.ov-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 4px;
+}
+
+.ov-split {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+}
+
+.ov-split:is(:hover, :active, :focus-visible) {
+  box-shadow: inset -2px 0 var(--muted);
+}
+
+.ov-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ov-main > .ov-col {
+  flex: 1;
+  padding-top: 0;
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 24px 8px;
+}
+
+.ov-col > .ov-head {
+  padding: 0;
+}
+
+.ov-head h2 {
+  flex: 1;
+}
+
+.ov-head .field {
+  width: 140px;
+}
+
+.ov-spreads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.ov-item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.ov-pages {
+  display: flex;
+}
+
+.ov-spreads .ov-item {
+  justify-items: start;
+}
+
+.ov-spreads .ov-cap {
+  gap: 0;
+}
+
+.ov-cap > span {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-page,
+.ov-master {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: 0 0 0 1px var(--edge);
+  cursor: pointer;
+}
+
+.thumb {
+  display: block;
+  background: #fff;
+}
+
+.ov-page[aria-selected='true'],
+.ov-master[aria-selected='true'] {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ov-ghost {
+  position: fixed;
+  top: -1000px;
+  left: 0;
+  width: 400px;
+  height: 240px;
+}
+
+.ov-ghost canvas {
+  position: absolute;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--shadow-pop);
+}
+
+.ov-ghost b {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  text-align: center;
+}
+
+.ov-page[data-drop],
+.ov-master[data-drop] {
+  z-index: 1;
+}
+
+.ov-page[data-dragging],
+.ov-master[data-dragging] {
+  opacity: var(--dim);
+}
+
+.ov-page[data-drop='before'] {
+  box-shadow: -2px 0 0 var(--accent);
+}
+
+.ov-page[data-drop='after'] {
+  box-shadow: 2px 0 0 var(--accent);
+}
+
+.ov-master[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.ov-master[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.ov-item[data-current] .ov-pages,
+.ov-item[data-current] .ov-master:not([aria-selected='true']) {
+  outline: 1px solid var(--muted);
+  outline-offset: 3px;
+}
+
+.ov-cap {
+  display: flex;
+  gap: 16px;
+  user-select: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ov-cap b {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.ov-item .rename {
+  flex: none;
+  width: 100%;
+  text-align: center;
+}
+
+.ov-item[data-current] .ov-cap {
+  color: var(--text);
+}

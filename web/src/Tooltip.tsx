@@ -1,6 +1,7 @@
 import { Keys } from './controls'
 import { keysFor, keyWatchers } from './keys'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import './Tooltip.css'
 
 const DELAY = 500
 const MARGIN = 8

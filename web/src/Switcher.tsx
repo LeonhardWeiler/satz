@@ -5,6 +5,7 @@ import { useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { pageName } from './model'
 import { useSettings } from './settings'
+import './Switcher.css'
 
 export function Switcher({ editor }: { editor: Editor }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
