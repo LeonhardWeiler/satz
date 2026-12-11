@@ -1464,7 +1464,7 @@ impl Doc {
             match (image::info(h), v) {
                 (Some(i), _) => hashes.push(i.hash),
                 (None, LoroValue::Binary(bytes)) => {
-                    hashes.push(image::register(bytes.clone())?.hash)
+                    hashes.push(image::register(bytes.clone())?.hash);
                 }
                 _ => {}
             }
@@ -1520,7 +1520,7 @@ impl Doc {
                 Some(NodeKind::Page | NodeKind::Master) => {
                     serde_json::from_value::<pages::Sheet>(v)
                         .map_err(err)?
-                        .check()?
+                        .check()?;
                 }
                 Some(NodeKind::Group | NodeKind::Trash) => {}
                 _ => check_frame(self.bounds(n))?,

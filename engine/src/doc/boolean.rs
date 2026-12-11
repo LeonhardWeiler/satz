@@ -63,7 +63,7 @@ pub(crate) fn path(b: &BezPath) -> Vec<f32> {
                 out.extend([[CUBIC].as_slice(), &xy(a), &xy(b), &xy(p)].concat());
             }
             PathEl::CurveTo(a, b, p) => {
-                out.extend([[CUBIC].as_slice(), &xy(a), &xy(b), &xy(p)].concat())
+                out.extend([[CUBIC].as_slice(), &xy(a), &xy(b), &xy(p)].concat());
             }
             PathEl::ClosePath => out.push(CLOSE),
         }

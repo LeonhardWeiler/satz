@@ -370,7 +370,7 @@ impl Fig<'_> {
                 (2, [[x, y]]) => out.extend([LINE, *x, *y]),
                 (3, [p1, p2]) => quad(&mut out, *p1, *p2),
                 (4, [[x1, y1], [x2, y2], [x3, y3]]) => {
-                    out.extend([CUBIC, *x1, *y1, *x2, *y2, *x3, *y3])
+                    out.extend([CUBIC, *x1, *y1, *x2, *y2, *x3, *y3]);
                 }
                 _ => break,
             }
@@ -434,7 +434,7 @@ impl Fig<'_> {
                 cap: Cap::None,
                 opacity,
                 blend: blend(&n["blendMode"]),
-            }))
+            }));
         };
         for g in n["fillGeometry"].as_array().into_iter().flatten() {
             shape(self.path(&g["commandsBlob"], t), fills.clone());

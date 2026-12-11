@@ -302,7 +302,7 @@ pub fn forget(keep: &[String]) {
             e.small.take();
             e.pdf.take();
         }
-    })
+    });
 }
 
 pub fn retain(keep: &[String]) {
@@ -316,7 +316,7 @@ pub fn retain(keep: &[String]) {
                 IDS.with_borrow_mut(|ids| ids.remove(&e.info.hash));
             }
         }
-    })
+    });
 }
 
 fn space(format: Format, bytes: &[u8]) -> Space {

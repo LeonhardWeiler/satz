@@ -567,7 +567,7 @@ pub(super) fn renumber(nodes: &mut [Rc<Node>], number: &str, flows: &HashMap<Tre
                 *placed = Rc::new(set_from(&story.text, &story.spans, bounds, frame, from).0);
             }
             Kind::Group { children } | Kind::Frame { children, .. } => {
-                renumber(children, number, flows)
+                renumber(children, number, flows);
             }
             Kind::Shape(_) => {}
         }
@@ -645,7 +645,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
     match &n.kind {
         Kind::Shape(_) => {
             let fill = n.area.as_ref().unwrap_or(&n.outline);
-            item(ops, n.style.shape(fill, &n.outline, frame, s))
+            item(ops, n.style.shape(fill, &n.outline, frame, s));
         }
         Kind::Text {
             content,
@@ -663,7 +663,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
                 let [x, y, w, h] = frame;
                 body.extend(n.style.edges(&rect(x, y, w, h), frame, s));
             }
-            item(ops, body)
+            item(ops, body);
         }
         Kind::Group { children } => draw_all(children, ops, pal),
         Kind::Frame { clip, children, .. } => {

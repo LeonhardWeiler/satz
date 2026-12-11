@@ -629,7 +629,7 @@ fn texts(d: &Doc) -> Vec<(String, usize)> {
         for n in nodes {
             match &n.kind {
                 Kind::Text { content, .. } => {
-                    out.push((n.id.clone(), content.text.encode_utf16().count()))
+                    out.push((n.id.clone(), content.text.encode_utf16().count()));
                 }
                 Kind::Group { children } | Kind::Frame { children, .. } => walk(children, out),
                 Kind::Shape(_) => {}

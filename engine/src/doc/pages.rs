@@ -547,7 +547,7 @@ impl Doc {
         match section {
             Some(s) => {
                 s.check()?;
-                m.insert(SECTION, loro(s)?).map_err(err)?
+                m.insert(SECTION, loro(s)?).map_err(err)?;
             }
             None => m.delete(SECTION).map_err(err)?,
         }
