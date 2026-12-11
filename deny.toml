@@ -1,0 +1,26 @@
+[graph]
+targets = ["wasm32-unknown-unknown"]
+exclude-dev = true
+
+[bans]
+multiple-versions = "deny"
+deny = [{ crate = "miniz_oxide", wrappers = ["flate2", "png"] }]
+skip = [
+  { crate = "syn", reason = "proc-macros, build time only" },
+  { crate = "heck", reason = "proc-macros, build time only" },
+  { crate = "enum-as-inner@0.5.1", reason = "loro" },
+  { crate = "thiserror-impl@1.0.69", reason = "loro" },
+  { crate = "thiserror@1.0.69", reason = "loro" },
+  { crate = "hash32@0.2.1", reason = "loro" },
+  { crate = "heapless@0.7.17", reason = "loro" },
+  { crate = "heapless@0.8.0", reason = "loro" },
+  { crate = "itertools@0.11.0", reason = "loro" },
+  { crate = "hashbrown@0.16.1", reason = "loro" },
+  { crate = "rand_core@0.6.4", reason = "loro" },
+  { crate = "font-types@0.11.3", reason = "krilla 0.8.2" },
+  { crate = "read-fonts@0.39.2", reason = "krilla 0.8.2" },
+  { crate = "skrifa@0.42.1", reason = "krilla 0.8.2" },
+  { crate = "imagesize@0.14.0", reason = "krilla 0.8.2" },
+  { crate = "miniz_oxide@0.8.9", reason = "png 0.18.1" },
+  { crate = "read-fonts@0.43.3", reason = "harfrust 0.13.3; 0.15 adds 200 kB to engine_bg.wasm" },
+]
