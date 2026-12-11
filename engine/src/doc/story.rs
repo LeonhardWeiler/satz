@@ -2668,7 +2668,7 @@ mod tests {
         format(&mut d, &t, None, in_font(mono.clone())).unwrap();
         assert_eq!(runs(&d)[0].0, text::MISSING);
         assert_eq!(d.add_font(MONO).unwrap(), mono);
-        assert!(runs(&d)[0].0 & text::MISSING == 0);
+        assert_eq!(runs(&d)[0].0 & text::MISSING, 0);
         assert!(d.snapshot().missing_fonts.is_empty());
     }
 
@@ -2686,7 +2686,7 @@ mod tests {
         let fallback = page(&d).children[0].w;
         let version = d.version();
         d.add_font(MONO).unwrap();
-        assert!(page(&d).children[0].w != fallback);
+        assert_ne!(page(&d).children[0].w, fallback);
         assert_eq!(d.version(), version);
         d.apply(Command::Undo).unwrap();
         assert_eq!(spans(&d)[0].attrs.font, None);

@@ -799,7 +799,7 @@ pub(super) fn random_commands(seed: u64, n: usize, check: impl Fn(&Doc)) {
 
 #[test]
 fn the_kept_snapshot_is_the_one_built_afresh() {
-    random_commands(1, 200, |d| assert!(*d.snapshot() == d.build_snapshot()));
+    random_commands(1, 200, |d| assert_eq!(*d.snapshot(), d.build_snapshot()));
 }
 
 #[test]
