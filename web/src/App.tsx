@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
-import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type Panel } from './commands'
-import { ContextMenu } from './ContextMenu'
+import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type ActionId, type Panel } from './commands'
+import { actionItem, ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
 import { Settings } from './SettingsDialog'
 import { Find } from './Find'
 import { History } from './History'
 import { autosave, autosaving, download, drop, exportFile, flush, open, placeImages, save, show, type Handle } from './file'
 import { Icon } from './icons'
-import { ignored, isTyping, keysOf, onKey } from './keys'
+import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
 import { Overview } from './Overview'
 import { Palette } from './Palette'
@@ -41,10 +41,10 @@ function cycleFocus(back: boolean) {
   }
 }
 
-const SHOWS: Record<string, [label: string, panel: 'rulers' | 'left' | 'right']> = {
-  'Show or hide rulers': ['Rulers', 'rulers'],
-  'Show or hide left panel': ['Left panel', 'left'],
-  'Show or hide right panel': ['Right panel', 'right'],
+const SHOWS: Partial<Record<ActionId, [label: string, panel: 'rulers' | 'left' | 'right']>> = {
+  showOrHideRulers: ['Rulers', 'rulers'],
+  showOrHideLeftPanel: ['Left panel', 'left'],
+  showOrHideRightPanel: ['Right panel', 'right'],
 }
 
 export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
@@ -156,8 +156,12 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => onKey(editor, e)
+    window.addEventListener('keydown', watchKey, true)
     window.addEventListener('keydown', f)
-    return () => window.removeEventListener('keydown', f)
+    return () => {
+      window.removeEventListener('keydown', watchKey, true)
+      window.removeEventListener('keydown', f)
+    }
   }, [editor])
 
   useEffect(() => {
@@ -285,32 +289,32 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           >
             {zoom}%
           </Button>
-          <Button variant="tool" className="palette-button" tip="Search commands, layers and pages" action="Command palette" onClick={() => setDialog('palette')} icon="search" />
+          <Button variant="tool" className="palette-button" tip="Search commands, layers and pages" action="commandPalette" onClick={() => setDialog('palette')} icon="search" />
           <Button
             variant="tool"
             className="toggle"
-            action="Page overview"
+            action="pageOverview"
             aria-pressed={overview}
             onClick={() => editor.toggleOverview()}
             icon="pages"
           />
           <span className="sep" />
-          <Button variant="tool" action="Version history" onClick={() => showDialog('history')} icon="clock" />
-          <Button variant="tool" action="Settings" onClick={() => setDialog('settings')} icon="settings" />
+          <Button variant="tool" action="versionHistory" onClick={() => showDialog('history')} icon="clock" />
+          <Button variant="tool" action="settings" onClick={() => setDialog('settings')} icon="settings" />
           <Button
             variant="tool"
             className="pf-count"
             data-sev={errors ? 'error' : issues.length ? 'warn' : undefined}
             label={issues.length ? `Preflight, ${errors ? `${errors} error${errors === 1 ? '' : 's'}, ` : ''}${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
             tip="Preflight and export options"
-            action="Preflight"
+            action="preflight"
             aria-pressed={preflight}
             onClick={() => editor.togglePreflight()}
           >
             <Icon name={issues.length ? 'warn' : 'ok'} />
             {issues.length > 0 && (errors || issues.length)}
           </Button>
-          <Button variant="primary" tip={errors ? 'Export: shows the errors first' : 'Export every page'} action="Export" onClick={quickExport}>
+          <Button variant="primary" tip={errors ? 'Export: shows the errors first' : 'Export every page'} action="export" onClick={quickExport}>
             Export
           </Button>
         </div>
@@ -335,13 +339,13 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           label="Actions"
           onClose={() => setMenu(null)}
           items={MENU[menu.sub ?? (selected ? 'selected' : 'none')]
-            .filter((t) => !t || (t === 'Table' ? MENU.table : [t]).some((t) => !ONLY_WHEN_ABLE.has(t) || able(editor, ACTIONS.find((a) => a.title === t)!)))
+            .filter((t) => !t || t === 'Transform' || (t === 'Table' ? MENU.table : [t]).some((t) => t && t !== 'Transform' && t !== 'Table' && (!ONLY_WHEN_ABLE.has(t) || able(editor, ACTIONS[t]))))
             .map((title) => {
             if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
-            const a = title && ACTIONS.find((a) => a.title === title)!
+            const a = title && ACTIONS[title]
             const shows = title && SHOWS[title]
             if (a && shows) return { label: shows[0], run: () => hide(shows[1]), checked: !hidden[side(shows[1])], keys: keysOf(a) }
-            return a ? { label: a.title, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger } : null
+            return a ? actionItem(editor, a) : null
           })}
         />
       )}

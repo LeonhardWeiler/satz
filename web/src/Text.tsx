@@ -107,16 +107,12 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
             onClose={() => setMenu(null)}
             items={[
               { label: 'No style', run: () => format({ textStyle: '' }), checked: style === '' },
-              ...styles.map((s) => ({ label: <span style={specimen(s)}>{s.name}</span>, run: () => format({ textStyle: s.id }), checked: style === s.id })),
+              ...styles.map((s) => ({ label: s.name, look: specimen(s), run: () => format({ textStyle: s.id }), checked: style === s.id })),
               ...overrides,
               null,
               {
-                label: (
-                  <span className="menu-action">
-                    <Icon name="plus" />
-                    New text style
-                  </span>
-                ),
+                label: 'New text style',
+                icon: 'plus',
                 run: create,
                 disabled: !spans.length,
               },
@@ -351,10 +347,10 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
             label="Insert character"
             onClose={() => setAt(null)}
             items={[
-              { label: <span data-glyph="#">Page number</span>, run: () => put(PAGE_NUMBER), keys: keysFor('Insert page number') },
-              { label: <span data-glyph="#">Date</span>, run: () => put(DATE) },
+              { label: 'Page number', glyph: '#', run: () => put(PAGE_NUMBER), keys: keysFor('insertPageNumber') },
+              { label: 'Date', glyph: '#', run: () => put(DATE) },
               null,
-              ...CHARACTERS.map(([name, c]) => ({ label: <span data-glyph={c.trim() || '␣'}>{name}</span>, run: () => put(c) })),
+              ...CHARACTERS.map(([name, c]) => ({ label: name, glyph: c.trim() || '␣', run: () => put(c) })),
               null,
               { label: 'All characters…', run: () => setAll(at) },
             ]}

@@ -88,6 +88,28 @@ test('a fill is dragged below another to reorder them and keeps its selected sto
   }
 })
 
+test('alt arrows move the focused fill and keep it focused', async ({ page }) => {
+  await open(page)
+  const panel = page.getByRole('complementary', { name: 'Properties' })
+  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle', exact: true }).last().click()
+  const fills = panel.getByRole('region', { name: 'Fill' })
+  await fills.getByRole('button', { name: 'Add fill' }).click()
+  const row = (n: number) => fills.getByRole('listitem').nth(n)
+  const picker = page.getByRole('dialog', { name: 'Fill color' })
+  await row(1).getByRole('button', { name: 'Fill color' }).click()
+  await picker.getByRole('radio', { name: 'Radial' }).click()
+  await page.keyboard.press('Escape')
+  const swatch = row(1).getByRole('button', { name: 'Fill color' })
+  await swatch.focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect(row(0).getByText('Radial', { exact: true })).toBeVisible()
+  await expect(row(0).getByRole('button', { name: 'Fill color' })).toBeFocused()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect(row(0).getByText('Radial', { exact: true })).toBeVisible()
+  await page.keyboard.press('Alt+ArrowDown')
+  await expect(row(1).getByText('Radial', { exact: true })).toBeVisible()
+})
+
 test('properties the selected layers share are edited together', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })

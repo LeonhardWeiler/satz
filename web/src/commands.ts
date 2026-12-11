@@ -1,10 +1,10 @@
-import { align, ALIGNS, BOOLEANS, combinable, combine } from './align'
+import { align, alignId, ALIGNS, BOOLEANS, combinable, combine, type Align } from './align'
 import type { Editor } from './editor'
-import type { Node, Props } from './model'
-import { TABLE_ACTIONS } from './cells'
+import type { BooleanOp, Node, Props } from './model'
+import { TABLE_ACTIONS, type TableActionId } from './cells'
 import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
 
-export type Action = {
+export type ActionDef = {
   title: string
   keys: string
   group: string
@@ -73,36 +73,41 @@ function remove(editor: Editor) {
   editor.set({ guide: null })
 }
 
+const BOOLEAN_ACTIONS = Object.fromEntries(BOOLEANS.map(([op, title, , keys]) => [op, { title, keys, group: 'Arrange', run: (editor: Editor) => combine(editor, op), can: combinable }])) as Record<BooleanOp, ActionDef>
+const ALIGN_ACTIONS = Object.fromEntries(
+  ALIGNS.map(([how, title, , keys]) => [alignId(how), { title, keys, group: 'Align', run: (editor: Editor) => align(editor, how), can: (editor: Editor) => editor.selection.length >= (how === 'tidy' ? 2 : how.startsWith('distribute') ? 3 : 1) }]),
+) as Record<`align${Capitalize<Align>}`, ActionDef>
+
 const STYLE = ['fills', 'strokes', 'strokeWeight', 'strokeAlign', 'join', 'cap', 'lineStyle', 'opacity', 'blend', 'effects'] as const
 let copied: Props = {}
 
-export const ACTIONS: Action[] = [
-  { title: 'New document', keys: 'Ctrl Alt N', group: 'File', run: () => ui.start(), typing: 'any' },
-  { title: 'Open', keys: 'Ctrl O', group: 'File', run: () => ui.open(), typing: 'any' },
-  { title: 'Save', keys: 'Ctrl S', group: 'File', run: () => ui.save(false), typing: 'any' },
-  { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', run: () => ui.save(true), typing: 'any' },
-  { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: () => ui.place(), typing: 'any' },
-  { title: 'Export', keys: 'Ctrl Shift E', group: 'File', run: () => ui.export(), typing: 'any' },
-  { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', run: (editor) => editor.togglePreflight(), typing: 'any' },
-  { title: 'Page overview', keys: '.', group: 'View', run: (editor) => editor.toggleOverview() },
-  { title: 'Show or hide left panel', keys: 'Alt 1', group: 'View', run: () => ui.hide('left'), typing: 'any' },
-  { title: 'Show or hide right panel', keys: 'Alt 2', group: 'View', run: () => ui.hide('right'), typing: 'any' },
-  { title: 'Show or hide interface', keys: 'Shift W', group: 'View', run: () => ui.hide('ui') },
-  { title: 'Focus next area', keys: 'F6', group: 'View', run: () => ui.focus(false), typing: 'any' },
-  { title: 'Focus previous area', keys: 'Shift F6', group: 'View', run: () => ui.focus(true), typing: 'any' },
-  { title: 'Show or hide layout grids', keys: 'Shift G', group: 'View', run: (editor) => editor.set({ grids: !editor.grids }) },
-  { title: 'Show or hide rulers', keys: 'Shift R', group: 'View', run: () => ui.hide('rulers') },
-  { title: 'Zoom to fit', keys: 'Shift 1', group: 'View', run: () => ui.fit() },
-  { title: 'Zoom to selection', keys: 'Shift 2', group: 'View', can: (editor) => editor.selection.length > 0, run: () => ui.fitSelection() },
-  { title: 'Zoom to 100%', keys: 'Ctrl 0', group: 'View', run: () => ui.zoomTo(1) },
-  { title: 'Zoom in', keys: 'Ctrl +', group: 'View', run: () => ui.zoomBy(1.25) },
-  { title: 'Zoom out', keys: 'Ctrl -', group: 'View', run: () => ui.zoomBy(1 / 1.25) },
-  { title: 'Next spread', keys: 'PgDn', group: 'Pages', run: (editor) => jump(editor, (k) => k + 1) },
-  { title: 'Previous spread', keys: 'PgUp', group: 'Pages', run: (editor) => jump(editor, (k) => k - 1) },
-  { title: 'First spread', keys: 'Home', group: 'Pages', run: (editor) => jump(editor, () => 0) },
-  { title: 'Last spread', keys: 'End', group: 'Pages', run: (editor) => jump(editor, (_, n) => n - 1) },
-  { title: 'Add page', keys: 'Ctrl Alt P', group: 'Pages', run: addPage, typing: 'any' },
-  {
+const DEFINED = {
+  newDocument: { title: 'New document', keys: 'Ctrl Alt N', group: 'File', run: () => ui.start(), typing: 'any' },
+  open: { title: 'Open', keys: 'Ctrl O', group: 'File', run: () => ui.open(), typing: 'any' },
+  save: { title: 'Save', keys: 'Ctrl S', group: 'File', run: () => ui.save(false), typing: 'any' },
+  saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', run: () => ui.save(true), typing: 'any' },
+  placeImage: { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: () => ui.place(), typing: 'any' },
+  export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', run: () => ui.export(), typing: 'any' },
+  preflight: { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', run: (editor) => editor.togglePreflight(), typing: 'any' },
+  pageOverview: { title: 'Page overview', keys: '.', group: 'View', run: (editor) => editor.toggleOverview() },
+  showOrHideLeftPanel: { title: 'Show or hide left panel', keys: 'Alt 1', group: 'View', run: () => ui.hide('left'), typing: 'any' },
+  showOrHideRightPanel: { title: 'Show or hide right panel', keys: 'Alt 2', group: 'View', run: () => ui.hide('right'), typing: 'any' },
+  showOrHideInterface: { title: 'Show or hide interface', keys: 'Shift W', group: 'View', run: () => ui.hide('ui') },
+  focusNextArea: { title: 'Focus next area', keys: 'F6', group: 'View', run: () => ui.focus(false), typing: 'any' },
+  focusPreviousArea: { title: 'Focus previous area', keys: 'Shift F6', group: 'View', run: () => ui.focus(true), typing: 'any' },
+  showOrHideLayoutGrids: { title: 'Show or hide layout grids', keys: 'Shift G', group: 'View', run: (editor) => editor.set({ grids: !editor.grids }) },
+  showOrHideRulers: { title: 'Show or hide rulers', keys: 'Shift R', group: 'View', run: () => ui.hide('rulers') },
+  zoomToFit: { title: 'Zoom to fit', keys: 'Shift 1', group: 'View', run: () => ui.fit() },
+  zoomToSelection: { title: 'Zoom to selection', keys: 'Shift 2', group: 'View', can: (editor) => editor.selection.length > 0, run: () => ui.fitSelection() },
+  zoomTo100: { title: 'Zoom to 100%', keys: 'Ctrl 0', group: 'View', run: () => ui.zoomTo(1) },
+  zoomIn: { title: 'Zoom in', keys: 'Ctrl +', group: 'View', run: () => ui.zoomBy(1.25) },
+  zoomOut: { title: 'Zoom out', keys: 'Ctrl -', group: 'View', run: () => ui.zoomBy(1 / 1.25) },
+  nextSpread: { title: 'Next spread', keys: 'PgDn', group: 'Pages', run: (editor) => jump(editor, (k) => k + 1) },
+  previousSpread: { title: 'Previous spread', keys: 'PgUp', group: 'Pages', run: (editor) => jump(editor, (k) => k - 1) },
+  firstSpread: { title: 'First spread', keys: 'Home', group: 'Pages', run: (editor) => jump(editor, () => 0) },
+  lastSpread: { title: 'Last spread', keys: 'End', group: 'Pages', run: (editor) => jump(editor, (_, n) => n - 1) },
+  addPage: { title: 'Add page', keys: 'Ctrl Alt P', group: 'Pages', run: addPage, typing: 'any' },
+  deleteSelectedPages: {
     title: 'Delete selected pages',
     danger: true,
     keys: '',
@@ -112,7 +117,7 @@ export const ACTIONS: Action[] = [
       else editor.deletePages(editor.overview?.length ? editor.overview : [editor.pageId])
     },
   },
-  {
+  duplicatePage: {
     title: 'Duplicate page',
     keys: '',
     group: 'Pages',
@@ -121,13 +126,13 @@ export const ACTIONS: Action[] = [
       if (id) editor.showPage(id)
     },
   },
-  {
+  facingPagesOnOrOff: {
     title: 'Facing pages on or off',
     keys: '',
     group: 'Pages',
     run: (editor) => editor.apply({ type: 'setDocument', facingPages: !editor.snapshot.facingPages }),
   },
-  {
+  newMaster: {
     title: 'New master',
     keys: '',
     group: 'Pages',
@@ -137,36 +142,36 @@ export const ACTIONS: Action[] = [
       editor.set({ overview: null })
     },
   },
-  { title: 'Undo', keys: 'Ctrl Z', group: 'Edit', run: (editor) => history(editor, 'undo'), typing: 'text' },
-  { title: 'Redo', keys: 'Ctrl Shift Z', group: 'Edit', run: (editor) => history(editor, 'redo'), typing: 'text' },
-  { title: 'Version history', keys: 'Ctrl Alt Z', group: 'Edit', run: () => ui.dialog('history'), typing: 'any' },
-  { title: 'Find and replace', keys: 'Ctrl F', group: 'Edit', run: () => ui.find(), typing: 'any' },
-  { title: 'Copy', keys: 'Ctrl C', group: 'Edit', can: selected, native: true, run: copy },
-  { title: 'Cut', keys: 'Ctrl X', group: 'Edit', can: selected, native: true, run: (editor) => {
+  undo: { title: 'Undo', keys: 'Ctrl Z', group: 'Edit', run: (editor) => history(editor, 'undo'), typing: 'text' },
+  redo: { title: 'Redo', keys: 'Ctrl Shift Z', group: 'Edit', run: (editor) => history(editor, 'redo'), typing: 'text' },
+  versionHistory: { title: 'Version history', keys: 'Ctrl Alt Z', group: 'Edit', run: () => ui.dialog('history'), typing: 'any' },
+  findAndReplace: { title: 'Find and replace', keys: 'Ctrl F', group: 'Edit', run: () => ui.find(), typing: 'any' },
+  copy: { title: 'Copy', keys: 'Ctrl C', group: 'Edit', can: selected, native: true, run: copy },
+  cut: { title: 'Cut', keys: 'Ctrl X', group: 'Edit', can: selected, native: true, run: (editor) => {
       copy(editor)
       editor.apply({ type: 'delete', ids: editor.selection })
     } },
-  { title: 'Paste', keys: 'Ctrl V', group: 'Edit', native: true, run: (editor) => editor.paste() },
-  { title: 'Duplicate', keys: 'Ctrl D', group: 'Edit', can: selected, run: (editor) => editor.duplicate(editor.selection) },
-  { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => editor.selection.length > 0 || !!editor.guide, run: remove, danger: true },
-  { title: 'Select all', keys: 'Ctrl A', group: 'Edit', can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
-  { title: 'Select none', keys: '', group: 'Edit', run: (editor) => editor.set({ selection: [] }) },
-  { title: 'Group', keys: 'Ctrl G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },
-  { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: true }) }) },
-  { title: 'Ungroup', keys: 'Ctrl Shift G', group: 'Arrange', can: (editor) => editor.selected().some((n) => n.kind === 'group' || n.kind === 'frame'), run: (editor) => editor.set({ selection: editor.apply({ type: 'ungroup', ids: editor.selection }) }) },
-  { title: 'Use as mask', keys: 'Ctrl Alt M', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'mask', ids: editor.selection }) }) },
-  { title: 'Flatten', keys: 'Ctrl E', group: 'Arrange', can: (editor) => editor.selected().some((n) => n.kind === 'text' || n.kind === 'shape'), run: (editor) => each(editor, (n) => (n.kind === 'text' || n.kind === 'shape') && editor.apply({ type: 'flatten', id: n.id })) },
-  { title: 'Flip horizontal', keys: 'Shift H', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: false }), editor.changeable()) },
-  { title: 'Flip vertical', keys: 'Shift V', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: true }), editor.changeable()) },
-  { title: 'Add auto layout', keys: 'Shift A', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'autoLayout', ids: editor.selection }) }) },
-  { title: 'Remove auto layout', keys: 'Alt Shift A', group: 'Arrange', run: (editor) => each(editor, (n) => n.direction !== 'none' && editor.apply({ type: 'set', id: n.id, direction: 'none' })) },
-  { title: 'Bring forward', keys: 'Ctrl ]', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'forward' }) },
-  { title: 'Bring to front', keys: 'Ctrl Shift ]', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'front' }) },
-  { title: 'Send backward', keys: 'Ctrl [', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'backward' }) },
-  { title: 'Send to back', keys: 'Ctrl Shift [', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'back' }) },
-  { title: 'Hide', keys: 'Ctrl Shift H', group: 'Arrange', run: (editor) => toggle(editor, 'hidden') },
-  { title: 'Lock', keys: 'Ctrl Shift L', group: 'Arrange', run: (editor) => toggle(editor, 'locked') },
-  {
+  paste: { title: 'Paste', keys: 'Ctrl V', group: 'Edit', native: true, run: (editor) => editor.paste() },
+  duplicate: { title: 'Duplicate', keys: 'Ctrl D', group: 'Edit', can: selected, run: (editor) => editor.duplicate(editor.selection) },
+  delete: { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => editor.selection.length > 0 || !!editor.guide, run: remove, danger: true },
+  selectAll: { title: 'Select all', keys: 'Ctrl A', group: 'Edit', can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
+  selectNone: { title: 'Select none', keys: '', group: 'Edit', run: (editor) => editor.set({ selection: [] }) },
+  group: { title: 'Group', keys: 'Ctrl G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },
+  frameSelection: { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: true }) }) },
+  ungroup: { title: 'Ungroup', keys: 'Ctrl Shift G', group: 'Arrange', can: (editor) => editor.selected().some((n) => n.kind === 'group' || n.kind === 'frame'), run: (editor) => editor.set({ selection: editor.apply({ type: 'ungroup', ids: editor.selection }) }) },
+  useAsMask: { title: 'Use as mask', keys: 'Ctrl Alt M', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'mask', ids: editor.selection }) }) },
+  flatten: { title: 'Flatten', keys: 'Ctrl E', group: 'Arrange', can: (editor) => editor.selected().some((n) => n.kind === 'text' || n.kind === 'shape'), run: (editor) => each(editor, (n) => (n.kind === 'text' || n.kind === 'shape') && editor.apply({ type: 'flatten', id: n.id })) },
+  flipHorizontal: { title: 'Flip horizontal', keys: 'Shift H', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: false }), editor.changeable()) },
+  flipVertical: { title: 'Flip vertical', keys: 'Shift V', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: true }), editor.changeable()) },
+  addAutoLayout: { title: 'Add auto layout', keys: 'Shift A', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'autoLayout', ids: editor.selection }) }) },
+  removeAutoLayout: { title: 'Remove auto layout', keys: 'Alt Shift A', group: 'Arrange', run: (editor) => each(editor, (n) => n.direction !== 'none' && editor.apply({ type: 'set', id: n.id, direction: 'none' })) },
+  bringForward: { title: 'Bring forward', keys: 'Ctrl ]', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'forward' }) },
+  bringToFront: { title: 'Bring to front', keys: 'Ctrl Shift ]', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'front' }) },
+  sendBackward: { title: 'Send backward', keys: 'Ctrl [', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'backward' }) },
+  sendToBack: { title: 'Send to back', keys: 'Ctrl Shift [', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'back' }) },
+  hide: { title: 'Hide', keys: 'Ctrl Shift H', group: 'Arrange', run: (editor) => toggle(editor, 'hidden') },
+  lock: { title: 'Lock', keys: 'Ctrl Shift L', group: 'Arrange', run: (editor) => toggle(editor, 'locked') },
+  copyStyle: {
     title: 'Copy style',
     keys: '',
     group: 'Edit',
@@ -176,73 +181,103 @@ export const ACTIONS: Action[] = [
       copied = Object.fromEntries(STYLE.filter((k) => k in n).map((k) => [k, n[k]]))
     },
   },
-  {
+  pasteStyle: {
     title: 'Paste style',
     keys: '',
     group: 'Edit',
     can: (editor) => selected(editor) && Object.keys(copied).length > 0,
     run: (editor) => editor.batch(() => editor.selected().forEach((n) => editor.apply({ type: 'set', id: n.id, ...copied }))),
   },
-  { title: 'Rename', keys: 'F2', group: 'Edit', can: selected, run: (editor) => editor.set({ renaming: editor.selection[0] }) },
-  {
+  rename: { title: 'Rename', keys: 'F2', group: 'Edit', can: selected, run: (editor) => editor.set({ renaming: editor.selection[0] }) },
+  resetToMaster: {
     title: 'Reset to master',
     keys: '',
     group: 'Pages',
-    can: (editor) => editor.selected().some((n) => n.overrideOf),
-    run: (editor) => editor.apply({ type: 'resetToMaster', ids: editor.selected().flatMap((n) => (n.overrideOf ? [n.id] : [])) }),
+    can: (editor) => editor.selected().some((n) => n.overrideOf) || (!editor.selection.length && editor.page.detached.length > 0),
+    run: (editor) => {
+      const ids = editor.selected().flatMap((n) => (n.overrideOf ? [n.id] : []))
+      editor.apply({ type: 'resetToMaster', ids: ids.length || editor.selection.length ? ids : [editor.page.id] })
+    },
   },
-  ...BOOLEANS.map(([op, title, , keys]): Action => ({ title, keys, group: 'Arrange', run: (editor) => combine(editor, op), can: combinable })),
-  ...ALIGNS.map(([how, title, , keys]): Action => ({ title, keys, group: 'Align', run: (editor) => align(editor, how), can: (editor) => editor.selection.length >= (how === 'tidy' ? 2 : how.startsWith('distribute') ? 3 : 1) })),
-  {
+  applySizeToAllPages: {
+    title: 'Apply size to all pages',
+    keys: '',
+    group: 'Pages',
+    can: (editor) => !editor.master && editor.snapshot.pages.some((p) => p.width !== editor.page.width || p.height !== editor.page.height || p.bleed !== editor.page.bleed),
+    run: (editor) => {
+      const { width, height, bleed } = editor.page
+      editor.batch(() => editor.snapshot.pages.forEach((p) => editor.apply({ type: 'setPage', id: p.id, width, height, bleed })))
+    },
+  },
+  applyGridsToAllPages: {
+    title: 'Apply grids to all pages',
+    keys: '',
+    group: 'Pages',
+    can: (editor) => !editor.master && editor.snapshot.pages.some((p) => JSON.stringify(p.grids) !== JSON.stringify(editor.page.grids)),
+    run: (editor) => {
+      const { grids } = editor.page
+      editor.batch(() => editor.snapshot.pages.forEach((p) => editor.apply({ type: 'setGrids', id: p.id, grids })))
+    },
+  },
+  ...BOOLEAN_ACTIONS,
+  ...ALIGN_ACTIONS,
+  colorModeCmykOrRgb: {
     title: 'Color mode CMYK or RGB',
     keys: '',
     group: 'File',
     run: (editor) => editor.apply({ type: 'setDocument', colorMode: editor.snapshot.colorMode === 'cmyk' ? 'rgb' : 'cmyk' }),
   },
-  { title: 'Bold', keys: 'Ctrl B', group: 'Text', run: (editor) => format(editor, { face: 'b' }), typing: 'text' },
-  { title: 'Italic', keys: 'Ctrl I', group: 'Text', run: (editor) => format(editor, { face: 'i' }), typing: 'text' },
-  { title: 'Underline', keys: 'Ctrl U', group: 'Text', run: (editor) => format(editor, { textDecoration: 'underline' }), typing: 'text' },
-  { title: 'Strikethrough', keys: 'Ctrl Shift X', group: 'Text', run: (editor) => format(editor, { textDecoration: 'strikethrough' }), typing: 'text' },
-  { title: 'Align text left', keys: 'Ctrl Alt L', group: 'Text', run: (editor) => format(editor, { textAlign: 'left' }), typing: 'text' },
-  { title: 'Align text center', keys: 'Ctrl Alt T', group: 'Text', run: (editor) => format(editor, { textAlign: 'center' }), typing: 'text' },
-  { title: 'Align text right', keys: 'Ctrl Alt R', group: 'Text', run: (editor) => format(editor, { textAlign: 'right' }), typing: 'text' },
-  { title: 'Justify text', keys: 'Ctrl Alt J', group: 'Text', run: (editor) => format(editor, { textAlign: 'justify' }), typing: 'text' },
-  { title: 'Increase font size', keys: 'Ctrl Shift .', group: 'Text', run: (editor) => format(editor, { size: 1 }), typing: 'text' },
-  { title: 'Decrease font size', keys: 'Ctrl Shift ,', group: 'Text', run: (editor) => format(editor, { size: -1 }), typing: 'text' },
-  { title: 'Auto height', keys: 'Ctrl Alt H', group: 'Text', run: (editor) => editor.resize(editor.selected(), 'autoHeight'), typing: 'text' },
-  { title: 'Auto fit', keys: 'Ctrl Alt C', group: 'Text', run: (editor) => editor.resize(editor.selected(), 'autoFit'), typing: 'text' },
-  { title: 'Insert page number', keys: 'Ctrl Alt Shift N', group: 'Text', run: (editor) => insert(editor, PAGE_NUMBER), can: (editor) => !!editor.editing, typing: 'text' },
-  { title: 'Insert date', keys: '', group: 'Text', run: (editor) => insert(editor, DATE), can: (editor) => !!editor.editing },
+  bold: { title: 'Bold', keys: 'Ctrl B', group: 'Text', run: (editor) => format(editor, { face: 'b' }), typing: 'text' },
+  italic: { title: 'Italic', keys: 'Ctrl I', group: 'Text', run: (editor) => format(editor, { face: 'i' }), typing: 'text' },
+  underline: { title: 'Underline', keys: 'Ctrl U', group: 'Text', run: (editor) => format(editor, { textDecoration: 'underline' }), typing: 'text' },
+  strikethrough: { title: 'Strikethrough', keys: 'Ctrl Shift X', group: 'Text', run: (editor) => format(editor, { textDecoration: 'strikethrough' }), typing: 'text' },
+  alignTextLeft: { title: 'Align text left', keys: 'Ctrl Alt L', group: 'Text', run: (editor) => format(editor, { textAlign: 'left' }), typing: 'text' },
+  alignTextCenter: { title: 'Align text center', keys: 'Ctrl Alt T', group: 'Text', run: (editor) => format(editor, { textAlign: 'center' }), typing: 'text' },
+  alignTextRight: { title: 'Align text right', keys: 'Ctrl Alt R', group: 'Text', run: (editor) => format(editor, { textAlign: 'right' }), typing: 'text' },
+  justifyText: { title: 'Justify text', keys: 'Ctrl Alt J', group: 'Text', run: (editor) => format(editor, { textAlign: 'justify' }), typing: 'text' },
+  increaseFontSize: { title: 'Increase font size', keys: 'Ctrl Shift .', group: 'Text', run: (editor) => format(editor, { size: 1 }), typing: 'text' },
+  decreaseFontSize: { title: 'Decrease font size', keys: 'Ctrl Shift ,', group: 'Text', run: (editor) => format(editor, { size: -1 }), typing: 'text' },
+  autoHeight: { title: 'Auto height', keys: 'Ctrl Alt H', group: 'Text', run: (editor) => editor.resize(editor.selected(), 'autoHeight'), typing: 'text' },
+  autoFit: { title: 'Auto fit', keys: 'Ctrl Alt C', group: 'Text', run: (editor) => editor.resize(editor.selected(), 'autoFit'), typing: 'text' },
+  insertPageNumber: { title: 'Insert page number', keys: 'Ctrl Alt Shift N', group: 'Text', run: (editor) => insert(editor, PAGE_NUMBER), can: (editor) => !!editor.editing, typing: 'text' },
+  insertDate: { title: 'Insert date', keys: '', group: 'Text', run: (editor) => insert(editor, DATE), can: (editor) => !!editor.editing },
   ...TABLE_ACTIONS,
-  { title: 'Move tool', keys: 'V', group: 'Tools', run: (editor) => editor.setTool('move') },
-  { title: 'Frame tool', keys: 'F', group: 'Tools', run: (editor) => editor.setTool('frame') },
-  { title: 'Rectangle tool', keys: 'R', group: 'Tools', run: (editor) => editor.setTool('rect') },
-  { title: 'Ellipse tool', keys: 'O', group: 'Tools', run: (editor) => editor.setTool('ellipse') },
-  { title: 'Line tool', keys: 'L', group: 'Tools', run: (editor) => editor.setTool('line') },
-  { title: 'Polygon tool', keys: 'Y', group: 'Tools', run: (editor) => editor.setTool('polygon') },
-  { title: 'Star tool', keys: 'S', group: 'Tools', run: (editor) => editor.setTool('star') },
-  { title: 'Pen tool', keys: 'P', group: 'Tools', run: (editor) => editor.setTool('pen') },
-  { title: 'Text tool', keys: 'T', group: 'Tools', run: (editor) => editor.setTool('text') },
-  { title: 'Eyedropper', keys: 'I', group: 'Tools', run: (editor) => editor.setTool('eyedropper') },
-  { title: 'Command palette', keys: 'Ctrl K', group: 'View', run: () => ui.dialog('palette'), typing: 'any' },
-  { title: 'Keyboard shortcuts', keys: '?', group: 'View', run: () => ui.dialog('help') },
-  { title: 'Settings', keys: 'Ctrl ,', group: 'View', run: () => ui.dialog('settings'), typing: 'any' },
-]
+  moveTool: { title: 'Move tool', keys: 'V', group: 'Tools', run: (editor) => editor.setTool('move') },
+  frameTool: { title: 'Frame tool', keys: 'F', group: 'Tools', run: (editor) => editor.setTool('frame') },
+  rectangleTool: { title: 'Rectangle tool', keys: 'R', group: 'Tools', run: (editor) => editor.setTool('rect') },
+  ellipseTool: { title: 'Ellipse tool', keys: 'O', group: 'Tools', run: (editor) => editor.setTool('ellipse') },
+  lineTool: { title: 'Line tool', keys: 'L', group: 'Tools', run: (editor) => editor.setTool('line') },
+  polygonTool: { title: 'Polygon tool', keys: 'Y', group: 'Tools', run: (editor) => editor.setTool('polygon') },
+  starTool: { title: 'Star tool', keys: 'S', group: 'Tools', run: (editor) => editor.setTool('star') },
+  penTool: { title: 'Pen tool', keys: 'P', group: 'Tools', run: (editor) => editor.setTool('pen') },
+  textTool: { title: 'Text tool', keys: 'T', group: 'Tools', run: (editor) => editor.setTool('text') },
+  eyedropper: { title: 'Eyedropper', keys: 'I', group: 'Tools', run: (editor) => editor.setTool('eyedropper') },
+  commandPalette: { title: 'Command palette', keys: 'Ctrl K', group: 'View', run: () => ui.dialog('palette'), typing: 'any' },
+  keyboardShortcuts: { title: 'Keyboard shortcuts', keys: '?', group: 'View', run: () => ui.dialog('help') },
+  settings: { title: 'Settings', keys: 'Ctrl ,', group: 'View', run: () => ui.dialog('settings'), typing: 'any' },
+} satisfies Record<string, ActionDef>
 
-export const ONLY_WHEN_ABLE = new Set(['Reset to master', ...TABLE_ACTIONS.map((a) => a.title), ...BOOLEANS.map((b) => b[1])])
+export type ActionId = keyof typeof DEFINED
+export type Action = ActionDef & { id: ActionId }
+export const ACTIONS = Object.fromEntries(Object.entries(DEFINED).map(([id, a]) => [id, { ...a, id }])) as { [K in ActionId]: ActionDef & { id: K } }
+export const ACTION_LIST: Action[] = Object.values(ACTIONS)
+export const actionOf = (id: string): Action | undefined => (Object.hasOwn(ACTIONS, id) ? ACTIONS[id as ActionId] : undefined)
+
+export const ONLY_WHEN_ABLE = new Set<ActionId>(['resetToMaster', ...(Object.keys(TABLE_ACTIONS) as TableActionId[]), ...BOOLEANS.map((b) => b[0])])
 
 const GROUP_CAN: Record<string, (editor: Editor) => boolean> = {
   Arrange: (editor) => editor.selection.length > 0,
   Text: (editor) => !!editor.editing || editor.selected().some((n) => n.kind === 'text'),
 }
 
-export const able = (editor: Editor, a: Action) => (a.can ?? GROUP_CAN[a.group])?.(editor) ?? true
+export const able = (editor: Editor, a: ActionDef) => (a.can ?? GROUP_CAN[a.group])?.(editor) ?? true
 
-export const MENU = {
-  selected: ['Cut', 'Copy', 'Paste', 'Duplicate', null, 'Group', 'Ungroup', 'Add auto layout', 'Transform', 'Table', null, 'Bring to front', 'Send to back', 'Reset to master', null, 'Rename', 'Hide', 'Lock', null, 'Delete'],
-  transform: ['Use as mask', 'Flatten', 'Flip horizontal', 'Flip vertical', 'Tidy up', ...BOOLEANS.map((b) => b[1])],
-  table: TABLE_ACTIONS.map((a) => a.title),
-  zoom: ['Zoom to fit', 'Zoom to 100%', 'Zoom to selection', null, 'Zoom in', 'Zoom out'],
-  none: ['Paste', 'Select all', null, 'Undo', 'Redo', null, 'Zoom to fit', 'Show or hide rulers', 'Show or hide left panel', 'Show or hide right panel', 'Add page', 'Page overview', null, 'Command palette', 'Keyboard shortcuts', 'Settings'],
+export type MenuEntry = ActionId | 'Transform' | 'Table' | null
+
+export const MENU: Record<'selected' | 'transform' | 'table' | 'zoom' | 'none', MenuEntry[]> = {
+  selected: ['cut', 'copy', 'paste', 'duplicate', null, 'group', 'ungroup', 'addAutoLayout', 'Transform', 'Table', null, 'bringToFront', 'sendToBack', 'resetToMaster', null, 'rename', 'hide', 'lock', null, 'delete'],
+  transform: ['useAsMask', 'flatten', 'flipHorizontal', 'flipVertical', 'alignTidy', ...BOOLEANS.map((b) => b[0])],
+  table: Object.keys(TABLE_ACTIONS) as TableActionId[],
+  zoom: ['zoomToFit', 'zoomTo100', 'zoomToSelection', null, 'zoomIn', 'zoomOut'],
+  none: ['paste', 'selectAll', null, 'undo', 'redo', null, 'zoomToFit', 'showOrHideRulers', 'showOrHideLeftPanel', 'showOrHideRightPanel', 'addPage', 'pageOverview', null, 'commandPalette', 'keyboardShortcuts', 'settings'],
 }
-

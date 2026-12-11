@@ -1,4 +1,4 @@
-import type { Action } from './commands'
+import type { ActionDef } from './commands'
 import type { Editor } from './editor'
 import type { Container, Node, TextNode } from './model'
 
@@ -44,7 +44,7 @@ export function spanOf(editor: Editor, nodes: Node[]) {
 }
 type Span = NonNullable<ReturnType<typeof spanOf>>
 
-const act = (title: string, run: (editor: Editor, s: Span) => void, can: (s: Span) => boolean = () => true): Action => ({
+const act = (title: string, run: (editor: Editor, s: Span) => void, can: (s: Span) => boolean = () => true): ActionDef => ({
   title,
   keys: '',
   group: 'Table',
@@ -65,19 +65,20 @@ const remove = (column: boolean) => (editor: Editor, s: Span) =>
 export const picked = (s: Span) => s.cells.length > 0
 const some = (column: boolean) => (s: Span) => picked(s) && (column ? s.c1 - s.c0 < s.table.columns.length : s.r1 - s.r0 < s.table.rows.length)
 
-export const TABLE_ACTIONS = [
-  act('Insert row above', insert(false, (s) => s.r0)),
-  act('Insert row below', insert(false, (s) => s.r1)),
-  act('Insert column left', insert(true, (s) => s.c0)),
-  act('Insert column right', insert(true, (s) => s.c1)),
-  act('Merge cells', (editor, s) => editor.apply({ type: 'mergeCells', ids: s.cells.map((c) => c.id) }), (s) => s.cells.length > 1),
-  act(
+export const TABLE_ACTIONS = {
+  insertRowAbove: act('Insert row above', insert(false, (s) => s.r0)),
+  insertRowBelow: act('Insert row below', insert(false, (s) => s.r1)),
+  insertColumnLeft: act('Insert column left', insert(true, (s) => s.c0)),
+  insertColumnRight: act('Insert column right', insert(true, (s) => s.c1)),
+  mergeCells: act('Merge cells', (editor, s) => editor.apply({ type: 'mergeCells', ids: s.cells.map((c) => c.id) }), (s) => s.cells.length > 1),
+  splitCell: act(
     'Split cell',
     (editor, { cells: [c] }) => {
       if (c) editor.apply({ type: 'splitCell', id: c.id })
     },
     ({ cells: [c, ...rest] }) => !!c && !rest.length && (c.cell[2] > 1 || c.cell[3] > 1),
   ),
-  { ...act('Delete rows', remove(false), some(false)), danger: true },
-  { ...act('Delete columns', remove(true), some(true)), danger: true },
-]
+  deleteRows: { ...act('Delete rows', remove(false), some(false)), danger: true },
+  deleteColumns: { ...act('Delete columns', remove(true), some(true)), danger: true },
+}
+export type TableActionId = keyof typeof TABLE_ACTIONS

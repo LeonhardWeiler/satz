@@ -193,7 +193,7 @@ export function Layers({ editor }: { editor: Editor }) {
                 tabIndex={-1}
                 data-on={node.locked || undefined}
                 label={node.locked ? 'Unlock' : 'Lock'}
-                action="Lock"
+                action="lock"
                 onClick={() => editor.apply({ type: 'set', id: node.id, locked: !node.locked })}
                 icon={node.locked ? 'lock' : 'unlock'}
               />
@@ -202,7 +202,7 @@ export function Layers({ editor }: { editor: Editor }) {
                 tabIndex={-1}
                 data-on={node.hidden || undefined}
                 label={node.hidden ? 'Show' : 'Hide'}
-                action="Hide"
+                action="hide"
                 onClick={() => editor.apply({ type: 'set', id: node.id, hidden: !node.hidden })}
                 icon={node.hidden ? 'eyeOff' : 'eye'}
               />

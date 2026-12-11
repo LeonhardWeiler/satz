@@ -17,6 +17,7 @@ export function combine(editor: Editor, op: BooleanOp) {
 }
 
 export type Align = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'distributeX' | 'distributeY' | 'tidy'
+export const alignId = (how: Align) => `align${how[0]!.toUpperCase()}${how.slice(1)}` as `align${Capitalize<Align>}`
 
 export const ALIGNS: [Align, string, IconName, string][] = [
   ['left', 'Align left', 'alignLeftEdges', 'Alt A'],

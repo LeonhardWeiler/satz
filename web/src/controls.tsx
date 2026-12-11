@@ -1,5 +1,6 @@
-import { Fragment, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, useId, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { ACTIONS, type ActionId } from './commands'
 import { keyName } from './keys'
 import { MAC } from './textEdit'
 import { ContextMenu } from './ContextMenu'
@@ -142,8 +143,8 @@ export function Button({
   className,
   children,
   ...props
-}: { variant?: keyof typeof VARIANTS; label?: string; tip?: string; action?: string; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
-  const name = label ?? action
+}: { variant?: keyof typeof VARIANTS; label?: string; tip?: string; action?: ActionId; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
+  const name = label ?? (action && ACTIONS[action].title)
   return (
     <button
       type="button"
@@ -344,16 +345,18 @@ export function Select<T extends string>({
   prefix,
   search,
   wide,
+  figures,
   onChange,
 }: {
   label: string
   value: T | null
-  options: Record<T, ReactNode>
+  options: Record<T, string>
   disabled?: T[]
   breaks?: T[]
   prefix?: ReactNode
   search?: boolean
   wide?: boolean
+  figures?: Record<T, ReactNode> & { only?: boolean }
   onChange: (v: T) => void
 }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -378,7 +381,10 @@ export function Select<T extends string>({
         }}
       >
         {prefix && <span className="select-prefix">{prefix}</span>}
-        <span data-mixed={value === null || undefined}>{value === null ? 'Mixed' : options[value]}</span>
+        <span data-mixed={value === null || undefined}>
+          {value !== null && figures?.[value]}
+          {value === null ? 'Mixed' : !figures?.only && options[value]}
+        </span>
         <Icon name="chevron" />
       </button>
       {host &&
@@ -389,7 +395,7 @@ export function Select<T extends string>({
             label={label}
             search={search}
             onClose={() => setHost(null)}
-            items={(Object.keys(options) as T[]).flatMap((v) => [{ label: options[v], run: () => onChange(v), disabled: disabled.includes(v), checked: v === value }, ...(breaks.includes(v) ? [null] : [])])}
+            items={(Object.keys(options) as T[]).flatMap((v) => [{ label: options[v], figure: figures?.[v], run: () => onChange(v), disabled: disabled.includes(v), checked: v === value }, ...(breaks.includes(v) ? [null] : [])])}
           />,
           host,
         )}
@@ -559,34 +565,91 @@ export function Segmented<T extends string>({
 
 const SIZES = 'satz.panels'
 const sizes = load(SIZES, { left: 0, right: 0 })
-let grab = 0
 
 export function restorePanels() {
   for (const [side, v] of Object.entries(sizes)) if (v) document.documentElement.style.setProperty(`--${side}-size`, `${v}px`)
 }
 
-export function Edge({ side }: { side: 'left' | 'right' }) {
-  const at = (e: ReactPointerEvent<HTMLElement>) => (side === 'left' ? e.clientX : innerWidth - e.clientX)
+export function Splitter({
+  label,
+  value,
+  range: [lo, hi],
+  flip,
+  className,
+  style,
+  onChange,
+  onReset,
+  onDone,
+}: {
+  label: string
+  value: number
+  range: [number, number]
+  flip?: boolean
+  className: string
+  style?: CSSProperties
+  onChange: (v: number) => void
+  onReset: () => void
+  onDone?: () => void
+}) {
+  const grab = useRef(0)
+  const at = (e: ReactPointerEvent<HTMLElement>) => (flip ? innerWidth - e.clientX : e.clientX)
+  const set = (v: number) => onChange(Math.round(Math.min(hi, Math.max(lo, v))))
   return (
     <div
-      className="edge"
-      aria-hidden="true"
+      className={className}
+      style={style}
+      role="separator"
+      tabIndex={0}
+      aria-label={label}
+      aria-orientation="vertical"
+      aria-valuenow={value}
+      aria-valuemin={lo}
+      aria-valuemax={hi}
       onPointerDown={(e) => {
-        const panel = e.currentTarget.parentElement!
-        grab = at(e) - panel.offsetWidth
+        grab.current = at(e) - value
         e.currentTarget.setPointerCapture(e.pointerId)
         e.preventDefault()
       }}
       onPointerMove={(e) => {
-        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-        const v = Math.round(Math.min(560, Math.max(200, at(e) - grab)))
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) set(at(e) - grab.current)
+      }}
+      onLostPointerCapture={onDone}
+      onDoubleClick={onReset}
+      onKeyDown={(e) => {
+        const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+        if (d && !e.altKey && !e.ctrlKey && !e.metaKey) set(value + d * (flip ? -1 : 1) * (e.shiftKey ? 40 : 8))
+        else if (e.key === 'Home') set(lo)
+        else if (e.key === 'End') set(hi)
+        else if (e.key === 'Enter') onReset()
+        else return
+        e.preventDefault()
+        if (e.key !== 'Enter') onDone?.()
+      }}
+    />
+  )
+}
+
+const PANEL_WIDTHS = { left: 240, right: 300 }
+
+export function Edge({ side }: { side: 'left' | 'right' }) {
+  const [width, setWidth] = useState(sizes[side] || PANEL_WIDTHS[side])
+  return (
+    <Splitter
+      className="edge"
+      label={side === 'left' ? 'Left panel width' : 'Right panel width'}
+      value={width}
+      range={[200, 560]}
+      flip={side === 'right'}
+      onChange={(v) => {
         document.documentElement.style.setProperty(`--${side}-size`, `${v}px`)
         sizes[side] = v
+        setWidth(v)
       }}
-      onLostPointerCapture={() => store(SIZES, sizes)}
-      onDoubleClick={() => {
+      onDone={() => store(SIZES, sizes)}
+      onReset={() => {
         document.documentElement.style.removeProperty(`--${side}-size`)
         sizes[side] = 0
+        setWidth(PANEL_WIDTHS[side])
         store(SIZES, sizes)
       }}
     />

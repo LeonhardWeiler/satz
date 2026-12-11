@@ -89,4 +89,7 @@ export function followBrowser() {
 
 export const useSettings = () => useSyncExternalStore(subscribeSettings, () => settings)
 
+export const NUDGE: Record<Unit, number> = { mm: 0.1, cm: 0.01, in: 0.01, pt: 1 }
+export const nudgeStep = (big: boolean) => NUDGE[settings.unit] * (big ? 10 : 1) * UNITS[settings.unit]
+
 export const length = (pt: number, digits = 1) => `${Math.round((pt / UNITS[settings.unit]) * 10 ** digits) / 10 ** digits} ${settings.unit}`

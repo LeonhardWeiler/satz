@@ -7,11 +7,12 @@ import noHexColor from './no-hex-color.ts'
 import noShortcutInTitle from './no-shortcut-in-title.ts'
 import noTestTiming from './no-test-timing.ts'
 import noUnitText from './no-unit-text.ts'
+import oneDispatcher from './one-dispatcher.ts'
 import oneModal from './one-modal.ts'
 import primitives from './primitives.ts'
 import wayOut from './way-out.ts'
 
 export default definePlugin({
   meta: { name: 'satz' },
-  rules: { 'dismiss-in-popover': dismissInPopover, 'message-period': messagePeriod, 'no-cached-rejection': noCachedRejection, 'no-engine-literal': noEngineLiteral, 'no-hex-color': noHexColor, 'no-shortcut-in-title': noShortcutInTitle, 'no-test-timing': noTestTiming, 'no-unit-text': noUnitText, 'one-modal': oneModal, primitives, 'way-out': wayOut },
+  rules: { 'dismiss-in-popover': dismissInPopover, 'message-period': messagePeriod, 'no-cached-rejection': noCachedRejection, 'no-engine-literal': noEngineLiteral, 'no-hex-color': noHexColor, 'no-shortcut-in-title': noShortcutInTitle, 'no-test-timing': noTestTiming, 'no-unit-text': noUnitText, 'one-dispatcher': oneDispatcher, 'one-modal': oneModal, primitives, 'way-out': wayOut },
 })

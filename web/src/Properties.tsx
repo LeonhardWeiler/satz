@@ -11,7 +11,8 @@ import { length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
 import { MAX_PAGE } from './types'
-import { align, ALIGNS, frameOf, rowOf, setGap } from './align'
+import { ACTIONS } from './commands'
+import { align, alignId, ALIGNS, frameOf, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
 import { ContentsSection, sameOf, TextFrameSection, TextSection } from './Text'
@@ -33,28 +34,17 @@ const BLENDS: Record<Blend, string> = {
 }
 const BLEND_GROUPS: Blend[] = ['normal', 'colorBurn', 'colorDodge', 'hardLight', 'exclusion']
 const DASHES: Record<LineStyle, string> = { solid: 'M1 4h22', dashed: 'M1 4h5M10 4h5M19 4h4', dotted: 'M2 4h.01M7 4h.01M12 4h.01M17 4h.01M22 4h.01', wavy: 'M1 4q2.75-3 5.5 0t5.5 0 5.5 0 5.5 0', zigzag: 'M1 5.5l2.75-3 2.75 3 2.75-3 2.75 3 2.75-3 2.75 3 2.75-3 2.75 3' }
-const LINE_STYLES = Object.fromEntries(
-  Object.entries(DASHES).map(([k, d]) => [
-    k,
-    <>
-      <svg className="dash" viewBox="0 0 24 8" aria-hidden="true">
-        <path d={d} />
-      </svg>
-      <span className="dash-name">{k.charAt(0).toUpperCase() + k.slice(1)}</span>
-    </>,
-  ]),
-) as Record<LineStyle, ReactNode>
-const end = (d: string, name: string) => (
-  <>
-    <svg className="dash" viewBox="0 0 24 8" aria-hidden="true">
-      <path d={d} />
-    </svg>
-    {name}
-  </>
+const dash = (d: string) => (
+  <svg className="dash" viewBox="0 0 24 8" aria-hidden="true">
+    <path d={d} />
+  </svg>
 )
+const LINE_STYLES = Object.fromEntries(Object.keys(DASHES).map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])) as Record<LineStyle, string>
+const LINE_FIGURES = { ...(Object.fromEntries(Object.entries(DASHES).map(([k, d]) => [k, dash(d)])) as Record<LineStyle, ReactNode>), only: true }
+const ENDS = { none: 'None', arrow: 'Arrow' }
 export const ARROWS = {
-  start: { none: end('M1 4h22', 'None'), arrow: end('M23 4H2M5 1 2 4l3 3', 'Arrow') },
-  end: { none: end('M1 4h22', 'None'), arrow: end('M1 4h22M19 1l3 3-3 3', 'Arrow') },
+  start: { none: dash('M1 4h22'), arrow: dash('M23 4H2M5 1 2 4l3 3') },
+  end: { none: dash('M1 4h22'), arrow: dash('M1 4h22M19 1l3 3-3 3') },
 }
 
 const STROKE_ALIGNS = [
@@ -206,22 +196,12 @@ export function Properties({ editor }: { editor: Editor }) {
           actions={
             <>
               {isPage && page.detached.length > 0 && (
-                <Button
-                  variant="icon"
-                  label="Reset overrides"
-                  onClick={() => editor.apply({ type: 'resetToMaster', ids: [page.id] })}
-                  icon="reset"
-                />
+                <Button variant="icon" action="resetToMaster" onClick={() => ACTIONS.resetToMaster.run(editor)} icon="reset" />
               )}
               {isPage &&
                 targets.length === 1 &&
                 snapshot.pages.some((p) => p.width !== page.width || p.height !== page.height || p.bleed !== page.bleed) && (
-                  <Button
-                    variant="icon"
-                    label="Apply size to all pages"
-                    onClick={() => editor.batch(() => snapshot.pages.forEach((p) => editor.apply({ type: 'setPage', id: p.id, width: page.width, height: page.height, bleed: page.bleed })))}
-                    icon="pages"
-                  />
+                  <Button variant="icon" action="applySizeToAllPages" onClick={() => ACTIONS.applySizeToAllPages.run(editor)} icon="pages" />
                 )}
               {isPage && targets.length === 1 && sectionButton}
             </>
@@ -270,7 +250,7 @@ export function Properties({ editor }: { editor: Editor }) {
           )}
         </Section>
       )}
-      {!box && <GridSection editor={editor} sheets={sheets} all={isPage && targets.length === 1 ? snapshot.pages : []} />}
+      {!box && <GridSection editor={editor} sheets={sheets} all={isPage && targets.length === 1 && targets[0] === page.id ? snapshot.pages : []} />}
       {box && !cells && (
         <Section
           title="Layout"
@@ -460,14 +440,14 @@ export function Properties({ editor }: { editor: Editor }) {
                 <Field label={<Icon name="strokeWeight" />} title="Stroke weight" unit="pt" value={same((n) => n.strokeWeight)} onCommit={(v) => set({ strokeWeight: v })} />,
               )}
               {nodes.every((n) => n.kind !== 'text') ? (
-                <Select label="Line style" value={same((n) => n.lineStyle)} options={LINE_STYLES} onChange={(lineStyle) => set({ lineStyle })} />
+                <Select label="Line style" value={same((n) => n.lineStyle)} options={LINE_STYLES} figures={LINE_FIGURES} onChange={(lineStyle) => set({ lineStyle })} />
               ) : (
                 <span />
               )}
               {open && (
                 <>
-                  <Select label="Start point" prefix="Start" value={same((n) => (n.arrowStart ? 'arrow' : 'none'))} options={ARROWS.start} onChange={(v) => set({ arrowStart: v === 'arrow' })} />
-                  <Select label="End point" prefix="End" value={same((n) => (n.arrowEnd ? 'arrow' : 'none'))} options={ARROWS.end} onChange={(v) => set({ arrowEnd: v === 'arrow' })} />
+                  <Select label="Start point" prefix="Start" value={same((n) => (n.arrowStart ? 'arrow' : 'none'))} options={ENDS} figures={ARROWS.start} onChange={(v) => set({ arrowStart: v === 'arrow' })} />
+                  <Select label="End point" prefix="End" value={same((n) => (n.arrowEnd ? 'arrow' : 'none'))} options={ENDS} figures={ARROWS.end} onChange={(v) => set({ arrowEnd: v === 'arrow' })} />
                 </>
               )}
               {sided && one?.strokeSides.length === 4 &&
@@ -575,7 +555,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
       actions={
         <>
           {grids && all.some((p) => key(p) !== shared) && (
-            <Button variant="icon" label="Apply grids to all pages" onClick={() => setGrids(grids, all)} icon="pages" />
+            <Button variant="icon" action="applyGridsToAllPages" onClick={() => ACTIONS.applyGridsToAllPages.run(editor)} icon="pages" />
           )}
           {presets &&
             createPortal(
@@ -675,7 +655,7 @@ function AlignBar({ editor, inside, children }: { editor: Editor; inside?: Node[
       variant="icon"
       label={title}
       tip={inside ? `${title} inside the group` : n > 1 ? title : `${title} to the ${frameOf(editor, editor.selection[0]) ? 'frame' : 'page'}`}
-      action={inside ? undefined : title}
+      action={inside ? undefined : alignId(how)}
       onClick={() => align(editor, how, inside)}
       icon={icon}
     />

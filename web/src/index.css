@@ -711,10 +711,6 @@ textarea {
   vertical-align: middle;
 }
 
-.select .dash-name {
-  display: none;
-}
-
 .check {
   display: flex;
   align-items: center;
@@ -1721,11 +1717,11 @@ input[type='range']:focus-visible::-moz-range-thumb {
   left: 0;
 }
 
-.left > .edge:is(:hover, :active) {
+.left > .edge:is(:hover, :active, :focus-visible) {
   box-shadow: inset -1px 0 var(--muted);
 }
 
-.right > .edge:is(:hover, :active) {
+.right > .edge:is(:hover, :active, :focus-visible) {
   box-shadow: inset 1px 0 var(--muted);
 }
 
@@ -2691,7 +2687,7 @@ input[type='checkbox']:active {
   cursor: col-resize;
 }
 
-.ov-split:is(:hover, :active) {
+.ov-split:is(:hover, :active, :focus-visible) {
   box-shadow: inset -2px 0 var(--muted);
 }
 

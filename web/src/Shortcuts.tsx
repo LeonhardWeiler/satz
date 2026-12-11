@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ACTIONS, type Action } from './commands'
+import { ACTION_LIST, type Action } from './commands'
 import { comboOf, keysOf } from './keys'
 import { Button, Keys } from './controls'
-import { setSettings, settings, useSettings } from './settings'
+import { length, nudgeStep, setSettings, settings, useSettings } from './settings'
 
-const GESTURES: Record<string, [string, string][]> = {
+const gestures = (): Record<string, [string, string][]> => ({
   Canvas: [
     ['Ctrl click', 'Select a layer inside a group'],
     ['Ctrl Shift click', 'Override a master layer on this page'],
@@ -18,7 +18,7 @@ const GESTURES: Record<string, [string, string][]> = {
     ['Enter', 'Edit the points of the selected shape'],
     ['Ctrl V', 'Paste text from outside as a new text layer'],
     ['Alt', 'Show the distances to the layer under the pointer'],
-    ['← → ↑ ↓', 'Nudge by 0.1 mm, with Shift by 1 mm'],
+    ['← → ↑ ↓', `Nudge by ${length(nudgeStep(false), 2)}, with Shift by ${length(nudgeStep(true), 2)}`],
     ['Drag from a ruler', 'Add a guide; Del or dragging it back removes it'],
   ],
   Text: [
@@ -45,12 +45,13 @@ const GESTURES: Record<string, [string, string][]> = {
     ['Drag the label', 'Change the value'],
     ['Double-click the label', 'Reset to the default'],
     ['↑ ↓', 'Step by 1, with Shift by 10, with Alt by 0.1'],
+    ['Alt ↑ ↓ in a fill or stroke', 'Move it above or below the next one'],
     ['118/2', 'Type a sum; Enter calculates it'],
     ['12pt', 'Type a unit; Enter converts it'],
   ],
-}
-const GROUPS = ['Canvas', 'Tools', 'Edit', 'Arrange', 'Align', 'Text', 'Layers', 'Pages', 'View', 'Fields', 'File'].map(
-  (g) => [g, [...ACTIONS.filter((a) => a.group === g && a.keys), ...(GESTURES[g] ?? []).map(([keys, title]) => ({ keys, title }))]] as const,
+})
+const groupsOf = (all = gestures()) => ['Canvas', 'Tools', 'Edit', 'Arrange', 'Align', 'Text', 'Layers', 'Pages', 'View', 'Fields', 'File'].map(
+  (g) => [g, [...ACTION_LIST.filter((a) => a.group === g && a.keys), ...(all[g] ?? []).map(([keys, title]) => ({ keys, title }))]] as const,
 )
 
 const mark = (text: string, q: string) => {
@@ -60,9 +61,9 @@ const mark = (text: string, q: string) => {
 
 const assign = (a: Action, keys: string | null) => {
   const old = keysOf(a)
-  const other = ACTIONS.find((b) => b !== a && b.group && keysOf(b) === (keys ?? a.keys))
+  const other = ACTION_LIST.find((b) => b !== a && b.group && keysOf(b) === (keys ?? a.keys))
   const next = new Map(Object.entries(settings.keys))
-  const put = (x: Action, k: string) => (k === x.keys ? next.delete(x.title) : next.set(x.title, k))
+  const put = (x: Action, k: string) => (k === x.keys ? next.delete(x.id) : next.set(x.id, k))
   put(a, keys ?? a.keys)
   if (other) put(other, old)
   setSettings({ keys: Object.fromEntries(next) })
@@ -76,7 +77,7 @@ export function Shortcuts() {
   const remapped = useSettings().keys
   const q = query.trim().toLowerCase()
   const keys = (r: Action | { keys: string }) => ('group' in r ? keysOf(r) : r.keys)
-  const groups = GROUPS.map(([g, rows]) => [g, rows.filter((r) => `${g} ${r.title} ${keys(r)}`.toLowerCase().includes(q))] as const).filter(([, rows]) => rows.length)
+  const groups = groupsOf().map(([g, rows]) => [g, rows.filter((r) => `${g} ${r.title} ${keys(r)}`.toLowerCase().includes(q))] as const).filter(([, rows]) => rows.length)
   return (
     <>
       <div className="settings-tools">
@@ -98,10 +99,10 @@ export function Shortcuts() {
             <h3>{group}</h3>
             <div className="settings-card">
               {rows.map((r) => (
-                <div key={r.title} className="help-r" data-remapped={r.title in remapped || undefined}>
+                <div key={r.title} className="help-r" data-remapped={('id' in r && r.id in remapped) || undefined}>
                   <span>{mark(r.title, q)}</span>
-                  {r.title in remapped && (
-                    <Button variant="icon" label={`Reset ${r.title}`} tip="Reset to the default" onClick={() => setNote(assign(r as Action, null))} icon="reset" />
+                  {'id' in r && r.id in remapped && (
+                    <Button variant="icon" label={`Reset ${r.title}`} tip="Reset to the default" onClick={() => setNote(assign(r, null))} icon="reset" />
                   )}
                   {'group' in r ? (
                     <Button

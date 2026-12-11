@@ -3,7 +3,7 @@ import type { CanvasKit, GrDirectContext, Surface } from 'canvaskit-wasm'
 import { createPortal } from 'react-dom'
 import { addPage } from './commands'
 import { ContextMenu } from './ContextMenu'
-import { Button, Field, Listbox, type Option } from './controls'
+import { Button, Field, Listbox, Splitter, type Option } from './controls'
 import { prefix } from './engine/engine'
 import { firstPage, useEditor, type Editor } from './editor'
 import { pageName, type Page, type Snapshot } from './model'
@@ -160,7 +160,6 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const listOf = (id: string) => (masterIds.includes(id) ? masterIds : ids)
   const { masters: wide, pages: PAGE, columns } = useSettings().overview
   const width = (p: Page) => Math.round((PAGE * p.width) / p.height)
-  const grab = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => list.current?.focus(), [])
@@ -402,7 +401,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         <header className="ov-head">
           <h2>Pages</h2>
           <Field label="Columns" unit="" int min={0} max={12} zero="Auto" value={columns} onCommit={(v) => resize({ columns: v })} />
-          <Button variant="icon" action="Add page" onClick={() => addPage(editor)} icon="plus" />
+          <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />
         </header>
         <div className="ov-col">
           <Listbox
@@ -449,22 +448,14 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           </Listbox>
         </div>
       </div>
-      <div
+      <Splitter
         className="ov-split"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Masters width"
-        aria-valuenow={wide}
+        label="Masters width"
+        value={wide}
+        range={[120, 600]}
         style={{ left: wide - 3 }}
-        onPointerDown={(e) => {
-          grab.current = e.clientX - wide
-          e.currentTarget.setPointerCapture(e.pointerId)
-          e.preventDefault()
-        }}
-        onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) resize({ masters: clamp(e.clientX - grab.current, [120, 600]) })
-        }}
-        onDoubleClick={() => resize({ masters: 170 })}
+        onChange={(masters) => resize({ masters })}
+        onReset={() => resize({ masters: 170 })}
       />
       {band && <div className="ov-band" style={{ left: band.x, top: band.y, width: band.width, height: band.height }} />}
       {menu &&

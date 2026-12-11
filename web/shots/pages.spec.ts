@@ -223,7 +223,7 @@ test('page properties', async ({ page }) => {
   await w.fill('160')
   await page.keyboard.press('Enter')
   await rest(page)
-  await shot(page, G, '25 page with its own size', 'A page with its own size: Apply size to all pages, Reset overrides', ['right'])
+  await shot(page, G, '25 page with its own size', 'A page with its own size: Apply size to all pages, Reset to master', ['right'])
   await shot(page, '04 Canvas', '47 spread of different sizes', 'Spread whose pages differ in size')
   await page.keyboard.press('.')
   const pages = ov(page).getByRole('listbox', { name: 'Pages' })

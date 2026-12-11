@@ -1,8 +1,11 @@
-import { spanOf, picked, TABLE_ACTIONS } from './cells'
-import type { Action } from './commands'
+import { spanOf, picked, TABLE_ACTIONS, type TableActionId } from './cells'
+import { ACTIONS } from './commands'
+import { actionItem } from './ContextMenu'
 import { Field, MenuButton, Section } from './controls'
 import type { Editor } from './editor'
 import type { Node } from './model'
+
+const TABLE_IDS = Object.keys(TABLE_ACTIONS) as TableActionId[]
 
 export function TableSection({ editor, nodes }: { editor: Editor; nodes: Node[] }) {
   const s = spanOf(editor, nodes)
@@ -16,14 +19,14 @@ export function TableSection({ editor, nodes }: { editor: Editor; nodes: Node[] 
     const sizes = (column ? table.columns : table.rows).map((x, i) => (i >= from && i < to ? v : x))
     editor.apply({ type: 'sizeTable', id: t.id, columns: column ? sizes : table.columns, rows: column ? table.rows : sizes })
   }
-  const items = (list: Action[]) => list.map((a) => ({ label: a.title, run: () => a.run(editor), disabled: a.can?.(editor) === false, danger: a.danger }))
+  const items = (list: TableActionId[]) => list.map((id) => actionItem(editor, ACTIONS[id]))
   return (
     <Section
       title={`Table ${table.columns.length} × ${table.rows.length}`}
       actions={
         <>
-          <MenuButton icon="plus" title="Insert rows or columns" items={items(TABLE_ACTIONS.slice(0, 4))} />
-          {picked(s) && <MenuButton icon="more" title="Cell options" items={items(TABLE_ACTIONS.slice(4))} />}
+          <MenuButton icon="plus" title="Insert rows or columns" items={items(TABLE_IDS.slice(0, 4))} />
+          {picked(s) && <MenuButton icon="more" title="Cell options" items={items(TABLE_IDS.slice(4))} />}
         </>
       }
     >
