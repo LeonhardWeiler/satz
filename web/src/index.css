@@ -164,10 +164,6 @@ body,
   background: var(--border);
 }
 
-.grow {
-  flex: 1;
-}
-
 .stage {
   position: relative;
   grid-area: stage;
