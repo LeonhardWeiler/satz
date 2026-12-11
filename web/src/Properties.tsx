@@ -497,29 +497,26 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
   const setGrids = (grids: Grid[], to = sheets) => editor.batch(() => to.forEach((p) => editor.apply({ type: 'setGrids', id: p.id, grids })))
   const [keys, without] = useRowKeys(grids ?? [])
   const fresh: Grid = { kind: 'columns', count: 2, gutter: 5 * MM, margin: 15 * MM, size: 5 * MM }
-  const [presets, setPresets] = useState<{ at: DOMRect; remove?: boolean } | null>(null)
+  const [presets, setPresets] = useState<{ at: DOMRect } | null>(null)
   const saved = useSettings().gridPresets
   const add = (more: Grid[]) => setGrids([...(grids ?? []), ...more])
-  const items: (Item | null)[] = presets?.remove
-    ? saved.map((p) => ({ label: p.name, run: () => setSettings({ gridPresets: saved.filter((q) => q !== p) }), danger: true }))
-    : [
-        ...GRID_PRESETS.map(([name, kinds]) => {
-          const more = kinds.map(([kind, count]): Grid => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))
-          return { label: name ?? describe(more), run: () => add(more) }
-        }),
-        null,
-        ...saved.map((p) => ({ label: p.name, run: () => add(p.grids) })),
-        ...(saved.length ? [null] : []),
-        {
-          label: 'Save grids as preset',
-          run: () => {
-            const name = describe(grids!)
-            setSettings({ gridPresets: [...saved.filter((p) => p.name !== name), { name, grids: grids! }] })
-          },
-          disabled: !grids?.length,
-        },
-        ...(saved.length ? [{ label: 'Delete preset', run: () => setTimeout(() => setPresets({ ...presets!, remove: true })), keys: '›' }] : []),
-      ]
+  const items: (Item | null)[] = [
+    ...GRID_PRESETS.map(([name, kinds]) => {
+      const more = kinds.map(([kind, count]): Grid => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))
+      return { label: name ?? describe(more), run: () => add(more) }
+    }),
+    null,
+    ...saved.map((p) => ({ label: p.name, run: () => add(p.grids), remove: { label: `Delete preset ${p.name}`, run: () => setSettings({ gridPresets: saved.filter((q) => q !== p) }) } })),
+    ...(saved.length ? [null] : []),
+    {
+      label: 'Save grids as preset',
+      run: () => {
+        const name = describe(grids!)
+        setSettings({ gridPresets: [...saved.filter((p) => p.name !== name), { name, grids: grids! }] })
+      },
+      disabled: !grids?.length,
+    },
+  ]
   return (
     <Section
       title="Layout grids"
@@ -527,7 +524,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
       actions={
         <>
           {grids && all.some((p) => key(p) !== shared) && <Button variant="icon" action="applyGridsToAllPages" onClick={() => ACTIONS.applyGridsToAllPages.run(editor)} icon="pages" />}
-          {presets && createPortal(<ContextMenu anchor={() => presets.at} side="bottom" label={presets.remove ? 'Delete preset' : 'Add layout grid'} onClose={() => setPresets(null)} items={items} />, document.body)}
+          {presets && createPortal(<ContextMenu anchor={() => presets.at} side="bottom" label="Add layout grid" onClose={() => setPresets(null)} items={items} />, document.body)}
         </>
       }
     >
