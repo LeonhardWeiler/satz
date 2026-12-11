@@ -1325,47 +1325,27 @@ struct Para {
     head: usize,
 }
 
-fn rows(
-    text: &str,
-    spans: &[Span],
-    cw: Option<f32>,
-    from: usize,
-    tf: &TextFrame,
-    room: f32,
-    insets: &[[f32; 2]],
-) -> (Vec<Row>, f32) {
-    let ids: Vec<u32> = spans.iter().map(|s| font_of(&s.attrs)).collect();
-    let mut used = ids.clone();
-    used.sort_unstable();
-    used.dedup();
-    let slot: Vec<usize> = ids.iter().map(|i| used.binary_search(i).unwrap()).collect();
-    let faces: Vec<Rc<Face>> = used.iter().map(|&i| face(i)).collect();
-    let fonts: Vec<_> = faces
-        .iter()
-        .map(|f| FontRef::new(&f.bytes).unwrap())
-        .collect();
-    let shapers: Vec<_> = fonts
-        .iter()
-        .zip(&faces)
-        .map(|(f, c)| c.data.shaper(f).instance(Some(&c.instance)).build())
-        .collect();
-    let metrics: Vec<&Metrics> = faces.iter().map(|f| &f.metrics).collect();
+struct Shaper<'a> {
+    text: &'a str,
+    spans: &'a [Span],
+    tf: &'a TextFrame,
+    insets: &'a [[f32; 2]],
+    ids: Vec<u32>,
+    slot: Vec<usize>,
+    shapers: Vec<harfrust::Shaper<'a>>,
+    metrics: Vec<&'a Metrics>,
+    ends: Vec<usize>,
+}
 
-    let mut ends = Vec::with_capacity(spans.len());
-    let mut chars = text.chars();
-    let mut at = 0;
-    for s in spans {
-        let mut n = 0;
-        while n < s.len {
-            let Some(c) = chars.next() else { break };
-            n += c.len_utf16();
-            at += c.len_utf8();
-        }
-        ends.push(at);
+impl Shaper<'_> {
+    fn span_at(&self, byte: usize) -> usize {
+        self.ends
+            .partition_point(|&e| e <= byte)
+            .min(self.spans.len() - 1)
     }
-    let span_at = |byte: usize| ends.partition_point(|&e| e <= byte).min(spans.len() - 1);
-    let vertical = |span: usize| {
-        let (a, m) = (&spans[span].attrs, &metrics[slot[span]]);
+
+    fn vertical(&self, span: usize) -> (f32, f32) {
+        let (a, m) = (&self.spans[span].attrs, &self.metrics[self.slot[span]]);
         let (ascent, descent, gap) = (m.ascent, m.descent, m.gap);
         let s = a.drawn();
         let l = match a.line_height as f32 {
@@ -1375,15 +1355,15 @@ fn rows(
         let above = ascent * s + (l - (ascent + descent) * s) / 2.0;
         let (below, above) = (l - above, above.max(a.object_size[1] as f32));
         (above + a.rise(), below - a.rise())
-    };
+    }
 
-    let shape = |text: &str, span: usize, cluster: usize| {
-        let (a, k) = (&spans[span].attrs, slot[span]);
+    fn shape(&self, text: &str, span: usize, cluster: usize) -> (Vec<Glyph>, f32) {
+        let (a, k) = (&self.spans[span].attrs, self.slot[span]);
         let mut buf = UnicodeBuffer::new();
         buf.push_str(text);
         buf.guess_segment_properties();
-        let out = shapers[k].shape(buf, ShapeOptions::new());
-        let scale = a.drawn() / metrics[k].upem;
+        let out = self.shapers[k].shape(buf, ShapeOptions::new());
+        let scale = a.drawn() / self.metrics[k].upem;
         let mut x = 0.0;
         let mut glyphs = Vec::new();
         for (info, pos) in out.glyph_infos().iter().zip(out.glyph_positions()) {
@@ -1399,9 +1379,10 @@ fn rows(
             x += pos.x_advance as f32 * scale;
         }
         (glyphs, x)
-    };
-    let leader = |text: &str, span: usize, cluster: usize, x: f32, w: f32| {
-        let (copy, lw) = shape(text, span, cluster);
+    }
+
+    fn leader(&self, text: &str, span: usize, cluster: usize, x: f32, w: f32) -> Vec<Glyph> {
+        let (copy, lw) = self.shape(text, span, cluster);
         let mut glyphs = Vec::new();
         let mut at = if lw > 0.0 {
             (x / lw).ceil() * lw
@@ -1416,31 +1397,39 @@ fn rows(
             at += lw;
         }
         glyphs
-    };
-    let tab_at =
-        |it: &Item, c: usize| matches!(it, Item::Glue { .. }) && text[c..].starts_with('\t');
-    let point_at =
-        |it: &Item, c: usize| matches!(it, Item::Box(_)) && text[c..].starts_with(['.', ',']);
-    let break_para = |Para {
-                          items,
-                          glyphs,
-                          clusters,
-                          first,
-                          start,
-                          left,
-                          marks,
-                          stops: lead,
-                          least,
-                          head,
-                      }: Para,
-                      cw: f32,
-                      rows: &mut Vec<Row>| {
+    }
+
+    fn tab_at(&self, it: &Item, c: usize) -> bool {
+        matches!(it, Item::Glue { .. }) && self.text[c..].starts_with('\t')
+    }
+
+    fn point_at(&self, it: &Item, c: usize) -> bool {
+        matches!(it, Item::Box(_)) && self.text[c..].starts_with(['.', ','])
+    }
+
+    fn break_para(
+        &self,
+        Para {
+            items,
+            glyphs,
+            clusters,
+            first,
+            start,
+            left,
+            marks,
+            stops: lead,
+            least,
+            head,
+        }: Para,
+        cw: f32,
+        rows: &mut Vec<Row>,
+    ) {
         let set = rows.len();
         if let Some(r) = rows.last_mut() {
             r.after += first.space_before as f32;
         }
-        let inset = |i: usize| insets.get(set + i).copied().unwrap_or_default();
-        let n = left.len().max(insets.len().saturating_sub(set));
+        let inset = |i: usize| self.insets.get(set + i).copied().unwrap_or_default();
+        let n = left.len().max(self.insets.len().saturating_sub(set));
         let widths: Vec<f32> = (0..=n)
             .map(|i| {
                 let [l, r] = if i < n { inset(i) } else { [0.0; 2] };
@@ -1490,8 +1479,8 @@ fn rows(
             let leaders = tabs(
                 &first.tabs,
                 &mut ws,
-                |j| tab_at(&items[from + j], clusters[from + j]),
-                |j| point_at(&items[from + j], clusters[from + j]),
+                |j| self.tab_at(&items[from + j], clusters[from + j]),
+                |j| self.point_at(&items[from + j], clusters[from + j]),
                 left,
             );
             let used: f32 = ws.iter().sum::<f32>()
@@ -1505,17 +1494,20 @@ fn rows(
                 .filter_map(|k| glyphs[k].as_ref().map(|g| g.span))
                 .collect();
             let spans_here = if spans_here.is_empty() {
-                vec![span_at(start)]
+                vec![self.span_at(start)]
             } else {
                 spans_here
             };
             let (above, below) = spans_here
                 .iter()
-                .map(|&s| vertical(s))
+                .map(|&s| self.vertical(s))
                 .fold((0.0f32, 0.0f32), |(a, b), (c, d)| (a.max(c), b.max(d)));
             let cap = spans_here
                 .iter()
-                .map(|&s| metrics[slot[s]].cap * spans[s].attrs.drawn() + spans[s].attrs.rise())
+                .map(|&s| {
+                    self.metrics[self.slot[s]].cap * self.spans[s].attrs.drawn()
+                        + self.spans[s].attrs.rise()
+                })
                 .fold(0.0, f32::max);
             let mut cx = left
                 + match first.text_align {
@@ -1547,9 +1539,9 @@ fn rows(
                     });
                 }
                 if let Some(&(_, Some(stop))) = leaders.iter().find(|l| from + l.0 == k) {
-                    line.extend(leader(
+                    line.extend(self.leader(
                         &stop.leader,
-                        span_at(clusters[k]),
+                        self.span_at(clusters[k]),
                         clusters[k],
                         cx,
                         ws[k - from],
@@ -1589,25 +1581,25 @@ fn rows(
         if let Some(r) = rows.last_mut() {
             r.after = first.paragraph_spacing as f32 + short;
         }
-    };
+    }
 
-    let shape_para = |para: &str, start: usize| -> Shaped {
+    fn shape_para(&self, para: &str, start: usize) -> Shaped {
         let mut shaped = Vec::new();
         let mut chars = para.char_indices().peekable();
         let mut prev = None;
         while let Some(&(i, _)) = chars.peek() {
-            let first = span_at(start + i);
-            let (k, a) = (slot[first], &spans[first].attrs);
+            let first = self.span_at(start + i);
+            let (k, a) = (self.slot[first], &self.spans[first].attrs);
             let same = |i: usize| {
-                let s = span_at(start + i);
-                slot[s] == k && spans[s].attrs.features == a.features
+                let s = self.span_at(start + i);
+                self.slot[s] == k && self.spans[s].attrs.features == a.features
             };
             let mut buf = UnicodeBuffer::new();
             while let Some((i, c)) = chars.next_if(|&(i, _)| same(i)) {
                 let mut add = |c| buf.add(c, i as u32);
                 let word = prev.is_some_and(char::is_alphanumeric);
-                match (c, spans[span_at(start + i)].attrs.text_case) {
-                    (PAGE_NUMBER | DATE, _) => tf.marker(c).chars().for_each(add),
+                match (c, self.spans[self.span_at(start + i)].attrs.text_case) {
+                    (PAGE_NUMBER | DATE, _) => self.tf.marker(c).chars().for_each(add),
                     (c, TextCase::Upper) => c.to_uppercase().for_each(add),
                     (c, TextCase::Title) if !word => c.to_uppercase().for_each(add),
                     (c, TextCase::Lower) => c.to_lowercase().for_each(add),
@@ -1617,10 +1609,10 @@ fn rows(
             }
             buf.guess_segment_properties();
             let features: Vec<Feature> = a.features.iter().filter_map(|f| f.parse().ok()).collect();
-            let out = shapers[k].shape(buf, ShapeOptions::new().features(&features));
+            let out = self.shapers[k].shape(buf, ShapeOptions::new().features(&features));
             shaped.extend(out.glyph_infos().iter().zip(out.glyph_positions()).map(
                 |(info, pos)| {
-                    let scale = 1.0 / metrics[k].upem;
+                    let scale = 1.0 / self.metrics[k].upem;
                     let cluster = info.cluster as usize;
                     let [adv, dx, dy] =
                         [pos.x_advance, pos.x_offset, pos.y_offset].map(|v| v as f32 * scale);
@@ -1629,261 +1621,322 @@ fn rows(
             ));
         }
         shaped.into()
-    };
+    }
+}
 
-    let mut rows: Vec<Row> = Vec::new();
-    let (mut widest, mut used) = (0.0f32, 0.0f32);
-    let mut paras = Vec::new();
-    let mut start = 0;
-    let mut count = 0;
-    for para in text.split('\n') {
-        let list = spans[span_at(start)].attrs.list;
-        count = if list == List::Number { count + 1 } else { 0 };
-        if start + para.len() < from {
-            start += para.len() + 1;
-            continue;
+fn shaping<R>(
+    text: &str,
+    spans: &[Span],
+    tf: &TextFrame,
+    insets: &[[f32; 2]],
+    then: impl FnOnce(&Shaper<'_>) -> R,
+) -> R {
+    let ids: Vec<u32> = spans.iter().map(|s| font_of(&s.attrs)).collect();
+    let mut used = ids.clone();
+    used.sort_unstable();
+    used.dedup();
+    let slot: Vec<usize> = ids.iter().map(|i| used.binary_search(i).unwrap()).collect();
+    let faces: Vec<Rc<Face>> = used.iter().map(|&i| face(i)).collect();
+    let fonts: Vec<_> = faces
+        .iter()
+        .map(|f| FontRef::new(&f.bytes).unwrap())
+        .collect();
+    let shapers = fonts
+        .iter()
+        .zip(&faces)
+        .map(|(f, c)| c.data.shaper(f).instance(Some(&c.instance)).build())
+        .collect();
+
+    let mut ends = Vec::with_capacity(spans.len());
+    let mut chars = text.chars();
+    let mut at = 0;
+    for s in spans {
+        let mut n = 0;
+        while n < s.len {
+            let Some(c) = chars.next() else { break };
+            n += c.len_utf16();
+            at += c.len_utf8();
         }
-        let first = &spans[span_at(start)].attrs;
-        let mut runs = Vec::new();
-        let mut s = span_at(start);
-        loop {
-            let a = &spans[s].attrs;
-            let at = if s == 0 { 0 } else { ends[s - 1] }.max(start) - start;
-            runs.push((at, ids[s], a.features.clone(), a.text_case));
-            if s + 1 == spans.len() || ends[s] >= start + para.len() {
-                break;
-            }
-            s += 1;
-        }
-        let shown: String = [PAGE_NUMBER, DATE]
-            .into_iter()
-            .filter(|&m| para.contains(m))
-            .fold(String::new(), |mut s, m| {
-                let _ = write!(s, "{m}{}", tf.marker(m));
-                s
-            });
-        let shaped = kept(&SHAPED, (para.to_string(), shown, runs), || {
-            shape_para(para, start)
-        });
-        let breaks = if first.hyphenate {
-            kept(&SYLLABLES, (para.to_string(), first.lang), || {
-                syllables(para, first.lang).into()
-            })
-        } else {
-            Rc::default()
-        };
-        let lines = first.drop_lines as usize;
-        let dropped = match para.char_indices().nth(first.drop_chars as usize) {
-            _ if lines < 2 || from > start => 0,
-            Some((i, _)) => i,
-            None => para.len(),
-        };
-        let first_span = span_at(start);
-        let (above, below) = vertical(first_span);
-        let cap = metrics[slot[first_span]].cap;
-        let drop = first.drawn() + (lines.max(1) - 1) as f32 * (above + below) / cap;
-        let (mut marks, mut lead, mut dw) = (Vec::new(), Vec::new(), 0.0);
-        let mut items = Vec::new();
-        let mut glyphs = Vec::new();
-        let mut clusters = Vec::new();
-        for &(at, id, adv, dx, dy) in shaped.iter() {
-            let cluster = start + at;
-            let span = span_at(cluster);
-            let (a, m) = (&spans[span].attrs, &metrics[slot[span]]);
-            if at < dropped {
-                if lead.last().is_none_or(|s: &(usize, f32)| s.0 < cluster) {
-                    lead.push((cluster, dw));
-                }
-                marks.push(Glyph {
-                    id,
-                    x: dw + dx * drop,
-                    y: (above + below) * (lines - 1) as f32 - dy * drop,
-                    size: drop,
-                    span,
-                    cluster,
-                    hyphen: false,
-                });
-                dw += adv * drop + drop * (a.letter_spacing / 100.0) as f32;
+        ends.push(at);
+    }
+    let sh = Shaper {
+        text,
+        spans,
+        tf,
+        insets,
+        ids,
+        slot,
+        shapers,
+        metrics: faces.iter().map(|f| &f.metrics).collect(),
+        ends,
+    };
+    then(&sh)
+}
+
+fn rows(
+    text: &str,
+    spans: &[Span],
+    cw: Option<f32>,
+    from: usize,
+    tf: &TextFrame,
+    room: f32,
+    insets: &[[f32; 2]],
+) -> (Vec<Row>, f32) {
+    shaping(text, spans, tf, insets, |sh| {
+        let mut rows: Vec<Row> = Vec::new();
+        let (mut widest, mut used) = (0.0f32, 0.0f32);
+        let mut paras = Vec::new();
+        let mut start = 0;
+        let mut count = 0;
+        for para in text.split('\n') {
+            let list = spans[sh.span_at(start)].attrs.list;
+            count = if list == List::Number { count + 1 } else { 0 };
+            if start + para.len() < from {
+                start += para.len() + 1;
                 continue;
             }
-            let (size, rise) = (a.drawn(), a.rise());
-            let adv = if a.object.is_empty() {
-                adv * size + size * (a.letter_spacing / 100.0) as f32
-            } else {
-                a.object_size[0] as f32
-            };
-            if breaks.binary_search(&at).is_ok() {
-                items.push(Item::Penalty {
-                    width: m.hyphen_adv * size,
-                    cost: HYPHEN_COST,
-                });
-                glyphs.push(Some(Glyph {
-                    id: m.hyphen,
-                    x: 0.0,
-                    y: -rise,
-                    size,
-                    span,
-                    cluster,
-                    hyphen: true,
-                }));
-                clusters.push(cluster);
+            let first = &spans[sh.span_at(start)].attrs;
+            let mut runs = Vec::new();
+            let mut s = sh.span_at(start);
+            loop {
+                let a = &spans[s].attrs;
+                let at = if s == 0 { 0 } else { sh.ends[s - 1] }.max(start) - start;
+                runs.push((at, sh.ids[s], a.features.clone(), a.text_case));
+                if s + 1 == spans.len() || sh.ends[s] >= start + para.len() {
+                    break;
+                }
+                s += 1;
             }
-            clusters.push(cluster);
-            if para[at..].starts_with('\t') {
-                items.push(Item::Glue {
-                    width: 0.0,
+            let shown: String = [PAGE_NUMBER, DATE]
+                .into_iter()
+                .filter(|&m| para.contains(m))
+                .fold(String::new(), |mut s, m| {
+                    let _ = write!(s, "{m}{}", tf.marker(m));
+                    s
+                });
+            let shaped = kept(&SHAPED, (para.to_string(), shown, runs), || {
+                sh.shape_para(para, start)
+            });
+            let breaks = if first.hyphenate {
+                kept(&SYLLABLES, (para.to_string(), first.lang), || {
+                    syllables(para, first.lang).into()
+                })
+            } else {
+                Rc::default()
+            };
+            let lines = first.drop_lines as usize;
+            let dropped = match para.char_indices().nth(first.drop_chars as usize) {
+                _ if lines < 2 || from > start => 0,
+                Some((i, _)) => i,
+                None => para.len(),
+            };
+            let first_span = sh.span_at(start);
+            let (above, below) = sh.vertical(first_span);
+            let cap = sh.metrics[sh.slot[first_span]].cap;
+            let drop = first.drawn() + (lines.max(1) - 1) as f32 * (above + below) / cap;
+            let (mut marks, mut lead, mut dw) = (Vec::new(), Vec::new(), 0.0);
+            let mut items = Vec::new();
+            let mut glyphs = Vec::new();
+            let mut clusters = Vec::new();
+            for &(at, id, adv, dx, dy) in shaped.iter() {
+                let cluster = start + at;
+                let span = sh.span_at(cluster);
+                let (a, m) = (&spans[span].attrs, &sh.metrics[sh.slot[span]]);
+                if at < dropped {
+                    if lead.last().is_none_or(|s: &(usize, f32)| s.0 < cluster) {
+                        lead.push((cluster, dw));
+                    }
+                    marks.push(Glyph {
+                        id,
+                        x: dw + dx * drop,
+                        y: (above + below) * (lines - 1) as f32 - dy * drop,
+                        size: drop,
+                        span,
+                        cluster,
+                        hyphen: false,
+                    });
+                    dw += adv * drop + drop * (a.letter_spacing / 100.0) as f32;
+                    continue;
+                }
+                let (size, rise) = (a.drawn(), a.rise());
+                let adv = if a.object.is_empty() {
+                    adv * size + size * (a.letter_spacing / 100.0) as f32
+                } else {
+                    a.object_size[0] as f32
+                };
+                if breaks.binary_search(&at).is_ok() {
+                    items.push(Item::Penalty {
+                        width: m.hyphen_adv * size,
+                        cost: HYPHEN_COST,
+                    });
+                    glyphs.push(Some(Glyph {
+                        id: m.hyphen,
+                        x: 0.0,
+                        y: -rise,
+                        size,
+                        span,
+                        cluster,
+                        hyphen: true,
+                    }));
+                    clusters.push(cluster);
+                }
+                clusters.push(cluster);
+                if para[at..].starts_with('\t') {
+                    items.push(Item::Glue {
+                        width: 0.0,
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
+                    glyphs.push(None);
+                } else if para[at..].starts_with(' ') {
+                    items.push(Item::Glue {
+                        width: adv,
+                        stretch: adv / 2.0,
+                        shrink: adv / 3.0,
+                    });
+                    glyphs.push(None);
+                } else {
+                    items.push(Item::Box(adv));
+                    glyphs.push(Some(Glyph {
+                        id,
+                        x: dx * size,
+                        y: -(dy * size + rise),
+                        size,
+                        span,
+                        cluster,
+                        hyphen: false,
+                    }));
+                }
+            }
+            if dw > 0.0 {
+                dw += first.drawn() / 4.0;
+            } else if first.paragraph_indent > 0.0 {
+                items.insert(0, Item::Box(first.paragraph_indent as f32));
+                glyphs.insert(0, None);
+                clusters.insert(0, start);
+            }
+            let hang = match list {
+                List::None => 0.0,
+                List::Bullet | List::Number => {
+                    let marker = match list {
+                        List::Number => format!("{count}."),
+                        _ => "\u{2022}".into(),
+                    };
+                    let (mut mark, w) = sh.shape(&marker, first_span, start);
+                    let hang = (first.drawn() * 1.5).max(w + first.drawn() / 4.0);
+                    for g in &mut marks {
+                        g.x += hang;
+                    }
+                    for s in &mut lead {
+                        s.1 += hang;
+                    }
+                    if from <= start {
+                        mark.append(&mut marks);
+                        marks = mark;
+                    }
+                    hang
+                }
+            };
+            let mut ws: Vec<f32> = items
+                .iter()
+                .map(|it| match *it {
+                    Item::Box(w) | Item::Glue { width: w, .. } => w,
+                    Item::Penalty { .. } => 0.0,
+                })
+                .collect();
+            let indent = first.indent_left as f32;
+            let set = |j: usize| sh.tab_at(&items[j], clusters[j]);
+            let point = |j: usize| sh.point_at(&items[j], clusters[j]);
+            for (k, _) in tabs(&first.tabs, &mut ws, set, point, indent + dw + hang) {
+                items[k] = Item::Glue {
+                    width: ws[k],
                     stretch: 0.0,
                     shrink: 0.0,
-                });
-                glyphs.push(None);
-            } else if para[at..].starts_with(' ') {
-                items.push(Item::Glue {
-                    width: adv,
-                    stretch: adv / 2.0,
-                    shrink: adv / 3.0,
-                });
-                glyphs.push(None);
-            } else {
-                items.push(Item::Box(adv));
-                glyphs.push(Some(Glyph {
-                    id,
-                    x: dx * size,
-                    y: -(dy * size + rise),
-                    size,
-                    span,
-                    cluster,
-                    hyphen: false,
-                }));
-            }
-        }
-        if dw > 0.0 {
-            dw += first.drawn() / 4.0;
-        } else if first.paragraph_indent > 0.0 {
-            items.insert(0, Item::Box(first.paragraph_indent as f32));
-            glyphs.insert(0, None);
-            clusters.insert(0, start);
-        }
-        let hang = match list {
-            List::None => 0.0,
-            List::Bullet | List::Number => {
-                let marker = match list {
-                    List::Number => format!("{count}."),
-                    _ => "\u{2022}".into(),
                 };
-                let (mut mark, w) = shape(&marker, first_span, start);
-                let hang = (first.drawn() * 1.5).max(w + first.drawn() / 4.0);
-                for g in &mut marks {
-                    g.x += hang;
-                }
-                for s in &mut lead {
-                    s.1 += hang;
-                }
-                if from <= start {
-                    mark.append(&mut marks);
-                    marks = mark;
-                }
-                hang
             }
-        };
-        let mut ws: Vec<f32> = items
-            .iter()
-            .map(|it| match *it {
-                Item::Box(w) | Item::Glue { width: w, .. } => w,
-                Item::Penalty { .. } => 0.0,
-            })
-            .collect();
-        let indent = first.indent_left as f32;
-        let set = |j: usize| tab_at(&items[j], clusters[j]);
-        let point = |j: usize| point_at(&items[j], clusters[j]);
-        for (k, _) in tabs(&first.tabs, &mut ws, set, point, indent + dw + hang) {
-            items[k] = Item::Glue {
-                width: ws[k],
-                stretch: 0.0,
-                shrink: 0.0,
+            let natural: f32 = ws.iter().sum();
+            items.extend([FILL, FORCE]);
+            glyphs.extend([None, None]);
+            clusters.extend([start + para.len(); 2]);
+            let mut line0 = start;
+            if from > start {
+                let mut k = clusters.partition_point(|&c| c < from);
+                while k < items.len() - 2 && !matches!(items[k], Item::Box(_)) {
+                    k += 1;
+                }
+                items.drain(..k);
+                glyphs.drain(..k);
+                clusters.drain(..k);
+                line0 = from;
+            }
+            start += para.len() + 1;
+            let natural = natural + dw + hang + indent + first.indent_right as f32;
+            widest = widest.max(natural);
+            let mut left = vec![indent + dw + hang; if dw > 0.0 { lines } else { 1 }];
+            left.push(indent + hang);
+            for g in &mut marks {
+                g.x += indent;
+            }
+            for s in &mut lead {
+                s.1 += indent;
+            }
+            let para = Para {
+                items,
+                glyphs,
+                clusters,
+                first: first.clone(),
+                start: line0,
+                left,
+                marks,
+                stops: lead,
+                least: if dw > 0.0 { lines } else { 0 },
+                head: if from > start {
+                    0
+                } else {
+                    first.keep_lines as usize
+                },
             };
-        }
-        let natural: f32 = ws.iter().sum();
-        items.extend([FILL, FORCE]);
-        glyphs.extend([None, None]);
-        clusters.extend([start + para.len(); 2]);
-        let mut line0 = start;
-        if from > start {
-            let mut k = clusters.partition_point(|&c| c < from);
-            while k < items.len() - 2 && !matches!(items[k], Item::Box(_)) {
-                k += 1;
+            let Some(cw) = cw else {
+                paras.push(para);
+                continue;
+            };
+            let set = rows.len();
+            sh.break_para(para, cw, &mut rows);
+            used += rows[set..]
+                .iter()
+                .map(|r| r.above + r.below + r.after)
+                .sum::<f32>();
+            if used > room {
+                break;
             }
-            items.drain(..k);
-            glyphs.drain(..k);
-            clusters.drain(..k);
-            line0 = from;
         }
-        start += para.len() + 1;
-        let natural = natural + dw + hang + indent + first.indent_right as f32;
-        widest = widest.max(natural);
-        let mut left = vec![indent + dw + hang; if dw > 0.0 { lines } else { 1 }];
-        left.push(indent + hang);
-        for g in &mut marks {
-            g.x += indent;
+        if cw.is_none() {
+            for para in paras {
+                sh.break_para(para, ceil(widest), &mut rows);
+            }
         }
-        for s in &mut lead {
-            s.1 += indent;
+        let max = tf.max_lines as usize;
+        if max > 0 && rows.len() > max {
+            rows.truncate(max);
+            let row = &mut rows[max - 1];
+            let span = row
+                .glyphs
+                .last()
+                .map_or(sh.span_at(row.stops[0].0), |g| g.span);
+            let (dots, w) = sh.shape("\u{2026}", span, text.len());
+            let right = cw.unwrap_or(widest);
+            let mut x = row.stops.last().unwrap().1;
+            while x + w > right + 0.01
+                && let Some(g) = row.glyphs.pop()
+            {
+                x = g.x;
+            }
+            row.glyphs
+                .extend(dots.into_iter().map(|g| Glyph { x: x + g.x, ..g }));
+            row.after = 0.0;
         }
-        let para = Para {
-            items,
-            glyphs,
-            clusters,
-            first: first.clone(),
-            start: line0,
-            left,
-            marks,
-            stops: lead,
-            least: if dw > 0.0 { lines } else { 0 },
-            head: if from > start {
-                0
-            } else {
-                first.keep_lines as usize
-            },
-        };
-        let Some(cw) = cw else {
-            paras.push(para);
-            continue;
-        };
-        let set = rows.len();
-        break_para(para, cw, &mut rows);
-        used += rows[set..]
-            .iter()
-            .map(|r| r.above + r.below + r.after)
-            .sum::<f32>();
-        if used > room {
-            break;
-        }
-    }
-    if cw.is_none() {
-        for para in paras {
-            break_para(para, ceil(widest), &mut rows);
-        }
-    }
-    let max = tf.max_lines as usize;
-    if max > 0 && rows.len() > max {
-        rows.truncate(max);
-        let row = &mut rows[max - 1];
-        let span = row
-            .glyphs
-            .last()
-            .map_or(span_at(row.stops[0].0), |g| g.span);
-        let (dots, w) = shape("\u{2026}", span, text.len());
-        let right = cw.unwrap_or(widest);
-        let mut x = row.stops.last().unwrap().1;
-        while x + w > right + 0.01
-            && let Some(g) = row.glyphs.pop()
-        {
-            x = g.x;
-        }
-        row.glyphs
-            .extend(dots.into_iter().map(|g| Glyph { x: x + g.x, ..g }));
-        row.after = 0.0;
-    }
-    (rows, widest)
+        (rows, widest)
+    })
 }
 
 fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Placed {
