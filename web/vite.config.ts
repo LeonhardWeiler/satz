@@ -67,7 +67,7 @@ export default defineConfig({
   },
   server: { fs: { allow: ['..'] } },
   fmt: { printWidth: 250, semi: false, singleQuote: true, ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'src/testdata', 'test-results', 'playwright-report', 'pnpm-lock.yaml'] },
-  test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'], execArgv: ['--js-base-64'] },
   lint: {
     ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'test-results', 'playwright-report'],
     plugins: ['eslint', 'oxc', 'react', 'unicorn', 'typescript', 'jsx-a11y'],
@@ -171,7 +171,18 @@ export default defineConfig({
         },
       },
       { files: ['src/editor.ts', 'src/editor.test.ts'], rules: { 'eslint/no-restricted-properties': ['error', { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
-      { files: ['src/**'], excludeFiles: ['src/settings.ts'], rules: { 'eslint/no-restricted-globals': ['error', { name: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
+      {
+        files: ['src/**'],
+        excludeFiles: ['src/settings.ts'],
+        rules: {
+          'eslint/no-restricted-globals': [
+            'error',
+            { name: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' },
+            { name: 'btoa', message: 'Bytes become base64 through Uint8Array.prototype.toBase64.' },
+            { name: 'atob', message: 'Base64 becomes bytes through Uint8Array.fromBase64.' },
+          ],
+        },
+      },
       { files: ['src/ContextMenu.tsx'], rules: { 'react/no-array-index-key': 'off' } },
       {
         files: ['src/controls.tsx', 'src/Popover.tsx', 'src/Find.tsx', 'src/Paints.tsx', 'src/Overview.tsx'],

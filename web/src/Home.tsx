@@ -25,7 +25,7 @@ export const ago = (at: number) => {
 
 const load = (set: (list: Project[]) => void) => projects().then(set, () => set([]))
 
-const Thumb = ({ bytes }: { bytes?: Uint8Array | undefined }) => <span className="home-thumb">{bytes ? <img src={`data:image/png;base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`} alt="" /> : <Icon name="doc" />}</span>
+const Thumb = ({ bytes }: { bytes?: Uint8Array | undefined }) => <span className="home-thumb">{bytes ? <img src={`data:image/png;base64,${bytes.toBase64()}`} alt="" /> : <Icon name="doc" />}</span>
 
 export function Home({ editor, onNew, children }: { editor: Editor; onNew: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)

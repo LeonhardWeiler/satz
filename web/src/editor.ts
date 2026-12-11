@@ -516,7 +516,7 @@ export class Editor {
     const nodes = ids.map((id) => this.nodes.get(id)!.node)
     const copied = [...new Set(nodes.map((n) => (n.kind === 'text' ? plain(this.storyOf(n).text) : n.name)))].join('\n')
     this.w.copied = copied
-    this.w.clip = btoa(Array.from(this.engine.clip(), (b) => String.fromCharCode(b)).join(''))
+    this.w.clip = this.engine.clip().toBase64()
     return copied
   }
 
@@ -549,7 +549,7 @@ export class Editor {
   paste(clip = this.clip) {
     if (clip && clip !== this.clip) {
       try {
-        this.engine.takeClip(Uint8Array.from(atob(clip), (c) => c.charCodeAt(0)))
+        this.engine.takeClip(Uint8Array.fromBase64(clip))
       } catch (e) {
         return this.fail(`Could not paste the copied layers: ${(e as Error).message}.`)
       }

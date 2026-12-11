@@ -15,11 +15,67 @@ pub struct Version {
     pub page: Option<String>,
 }
 
-impl Doc {
+pub(super) struct Replay {
+    doc: LoroDoc,
+    nodes: Arc<Mutex<HashSet<TreeID>>>,
+    _sub: Subscription,
+    roots: HashMap<ID, (usize, HashSet<TreeID>)>,
+}
+
+impl Replay {
     #[expect(
         clippy::disallowed_methods,
         reason = "replays this document's own changes into a scratch doc"
     )]
+    fn new(from: &LoroDoc) -> Replay {
+        let doc = LoroDoc::new();
+        let start = from.shallow_since_frontiers();
+        if let Some(Ok(bytes)) =
+            (!start.is_empty()).then(|| from.export(ExportMode::state_only(Some(&start))))
+        {
+            _ = doc.import(&bytes);
+        }
+        let nodes = Arc::new(Mutex::new(HashSet::new()));
+        let n = nodes.clone();
+        let sub = doc.subscribe_root(Arc::new(move |e| {
+            let mut n = n.lock().unwrap();
+            for d in &e.events {
+                touched(d, &mut n);
+            }
+        }));
+        Replay {
+            doc,
+            nodes,
+            _sub: sub,
+            roots: HashMap::new(),
+        }
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "replays this document's own changes into a scratch doc"
+    )]
+    fn roots(&mut self, from: &LoroDoc, id: ID, len: usize) -> HashSet<TreeID> {
+        let (done, mut roots) = self.roots.remove(&id).unwrap_or_default();
+        if done < len {
+            let span = IdSpan::new(id.peer, id.counter + done as i32, id.counter + len as i32);
+            if let Ok(bytes) = from.export(ExportMode::updates_in_range(vec![span])) {
+                _ = self.doc.import(&bytes);
+            }
+            let tree = self.doc.get_tree("nodes");
+            roots.extend(self.nodes.lock().unwrap().drain().map(|mut r| {
+                while let Some(TreeParentId::Node(p)) = tree.parent(r) {
+                    r = p;
+                }
+                r
+            }));
+        }
+        self.roots.insert(id, (len, roots.clone()));
+        roots
+    }
+}
+
+impl Doc {
     pub fn versions(&self) -> Vec<Version> {
         let since = self.doc.shallow_since_vv();
         let mut changes = Vec::new();
@@ -37,43 +93,18 @@ impl Doc {
         let sheets: Vec<TreeID> = (self.tree.roots().into_iter())
             .filter(|&r| matches!(self.kind(r), Some(NodeKind::Page | NodeKind::Master)))
             .collect();
-        let replay = LoroDoc::new();
-        let start = self.doc.shallow_since_frontiers();
-        if let Some(Ok(bytes)) =
-            (!start.is_empty()).then(|| self.doc.export(ExportMode::state_only(Some(&start))))
-        {
-            _ = replay.import(&bytes);
-        }
-        let tree = replay.get_tree("nodes");
-        let nodes = Arc::new(Mutex::new(HashSet::new()));
-        let n = nodes.clone();
-        let _sub = replay.subscribe_root(Arc::new(move |e| {
-            let mut n = n.lock().unwrap();
-            for d in &e.events {
-                touched(d, &mut n);
-            }
-        }));
+        let mut replay = self.replay.borrow_mut();
+        let replay = replay.get_or_insert_with(|| Replay::new(&self.doc));
         let mut out: Vec<Version> = (changes.into_iter())
             .map(|m| {
-                let span = IdSpan::new(m.id.peer, m.id.counter, m.id.counter + m.len as i32);
-                if let Ok(bytes) = self.doc.export(ExportMode::updates_in_range(vec![span])) {
-                    _ = replay.import(&bytes);
-                }
-                let touched: HashSet<TreeID> = (nodes.lock().unwrap().drain())
-                    .map(|mut r| {
-                        while let Some(TreeParentId::Node(p)) = tree.parent(r) {
-                            r = p;
-                        }
-                        r
-                    })
-                    .collect();
+                let roots = replay.roots(&self.doc, m.id, m.len);
                 Version {
                     peer: m.id.peer.to_string(),
                     counter: m.id.counter + m.len as i32 - 1,
                     time: m.timestamp as f64,
                     restored: m.message.as_deref() == Some(RESTORED),
                     edits: m.len as u32,
-                    page: (sheets.iter().find(|s| touched.contains(s)))
+                    page: (sheets.iter().find(|s| roots.contains(s)))
                         .map(std::string::ToString::to_string),
                 }
             })
@@ -126,6 +157,21 @@ impl Doc {
 mod tests {
     use super::super::tests::*;
     use super::*;
+
+    #[test]
+    fn versions_replay_only_new_changes_and_match_a_fresh_replay() {
+        let (mut d, p) = empty();
+        create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+        let first = d.versions();
+        create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
+        d.doc.set_next_commit_message("apart");
+        create(&mut d, &p, NewKind::Rect, [20.0, 0.0, 10.0, 10.0]);
+        let cached = d.versions();
+        d.replay.take();
+        assert_eq!(cached, d.versions());
+        assert!(cached.len() >= first.len());
+        assert!(cached.iter().all(|v| v.page.as_deref() == Some(p.as_str())));
+    }
 
     #[test]
     fn a_version_is_restored_in_a_change_that_undo_takes_back_and_a_saved_document_drops_them() {

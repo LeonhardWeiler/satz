@@ -62,6 +62,7 @@
             librsvg
             typescript
             sccache
+            cargo-deny
           ]);
           RUSTC_WRAPPER = rustc-wrapper;
         });

@@ -131,13 +131,22 @@ export function autosave(editor: Editor) {
   let seen: Uint8Array | undefined
   let base = ''
   let appended = 0
-  const put = async () => {
+  let thumb: { id: string; state: string; png: Uint8Array | undefined } | undefined
+  const put = async (leaving = false) => {
     clearTimeout(timer)
     const now = state()
     const id = editor.project
-    if (!editor.autosaves || !id || now === last) return
+    if (!editor.autosaves || !id) return
+    const redraw = leaving && thumb?.id === id && thumb.state !== now
+    if (now === last && !redraw) return
     const { name, handle } = editor.file
     try {
+      if (thumb?.id !== id || redraw) thumb = { id, state: now, png: cover(editor.engine, editor.snapshot) }
+      const png = thumb.png
+      if (now === last) {
+        await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png } satisfies Project, id))
+        return
+      }
       const files = await store('files')
       const vv = editor.engine.versionVector()
       const whole = !seen || base !== file() || appended >= 100
@@ -147,7 +156,7 @@ export function autosave(editor: Editor) {
       } else files.put(editor.engine.updates(seen!), [id, appended + 1])
       files.transaction.commit()
       await finished(files.transaction)
-      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: cover(editor.engine, editor.snapshot) } satisfies Project, id))
+      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png } satisfies Project, id))
       appended = whole ? 0 : appended + 1
       base = file()
       seen = vv
@@ -163,23 +172,24 @@ export function autosave(editor: Editor) {
     }
   }
   const write = () => void put()
+  const leaveProject = () => void put(true)
   const later = () => {
     if (state() === last) return
     clearTimeout(timer)
     timer = window.setTimeout(write, 1000)
   }
-  const hidden = () => document.visibilityState === 'hidden' && write()
+  const hidden = () => document.visibilityState === 'hidden' && leaveProject()
   const leave = (e: BeforeUnloadEvent) => kept(editor) || e.preventDefault()
   const off = editor.subscribe(later)
-  window.addEventListener('pagehide', write)
+  window.addEventListener('pagehide', leaveProject)
   window.addEventListener('beforeunload', leave)
   document.addEventListener('visibilitychange', hidden)
-  flush = put
+  flush = () => put(true)
   return () => {
     off()
-    write()
+    leaveProject()
     flush = () => Promise.resolve()
-    window.removeEventListener('pagehide', write)
+    window.removeEventListener('pagehide', leaveProject)
     window.removeEventListener('beforeunload', leave)
     document.removeEventListener('visibilitychange', hidden)
   }
@@ -222,20 +232,21 @@ export const warm = () => void (exporter.worker ??= spawn(exporter))
 function run<T>(job: Job, editor: Editor, task: { preview?: Preview; out?: Out; source?: Source }) {
   const next = job.queue.then(() => {
     const w = (job.worker ??= spawn(job))
-    const n = editor.engine.fontsAdded()
+    const sync = !task.source
+    const n = sync ? editor.engine.fontsAdded() : job.fonts
     const from = Math.max(job.fonts, editor.engine.fontsBundled())
-    const fonts = Array.from({ length: n - from }, (_, i) => editor.engine.font(from + i))
-    const version = editor.engine.version()
-    const seen = editor.engine.versionVector()
+    const fonts = Array.from({ length: Math.max(0, n - from) }, (_, i) => editor.engine.font(from + i))
+    const version = sync ? editor.engine.version() : job.version
+    const seen = sync ? editor.engine.versionVector() : job.seen
     const doc = version === job.version ? null : editor.engine.updates(job.seen)
     const { links, images: read } = editor.snapshot
-    job.images.forEach((h) => h in links || job.images.delete(h))
-    const hashes = Object.keys(links).filter((h) => h in read && !job.images.has(h))
+    if (sync) job.images.forEach((h) => h in links || job.images.delete(h))
+    const hashes = sync ? Object.keys(links).filter((h) => h in read && !job.images.has(h)) : []
     const images = hashes.map((h) => editor.engine.imageFile(h)!)
     return new Promise<T>((done, fail) => {
       w.onmessage = ({ data }: MessageEvent<T & { error?: string }>) => {
         if (data.error !== undefined) {
-          reset(job)
+          if (sync) reset(job)
           return fail(new Error(data.error))
         }
         job.fonts = n

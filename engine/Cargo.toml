@@ -10,7 +10,7 @@ doctest = false
 
 [features]
 default = ["io"]
-io = ["dep:crc32fast", "dep:hayro-interpret", "dep:miniz_oxide", "dep:ruzstd", "dep:usvg"]
+io = ["dep:crc32fast", "dep:hayro-interpret", "dep:ruzstd", "dep:usvg"]
 
 [dependencies]
 console_error_panic_hook = "0.1.7"
@@ -25,7 +25,6 @@ krilla = { version = "0.8.2", default-features = false, features = ["raster-imag
 kurbo = "0.13.1"
 linesweeper = "0.5.0"
 loro = "1.18.0"
-miniz_oxide = { version = "0.9.1", optional = true }
 ruzstd = { version = "0.9", default-features = false, features = ["std"], optional = true }
 moxcms = { version = "0.8.1", default-features = false, features = ["lut"] }
 png = "0.18.1"

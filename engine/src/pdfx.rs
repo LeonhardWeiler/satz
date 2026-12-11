@@ -79,7 +79,7 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
             .collect();
         format!("/OutputConditionIdentifier(Custom)/Info({name})")
     };
-    let icc = miniz_oxide::deflate::compress_to_vec_zlib(&icc, 6);
+    let icc = crate::deflate::zlib(&icc);
     let stream = |dict: String, data: &[u8]| {
         let mut o = format!("{dict}\nstream\n").into_bytes();
         o.extend_from_slice(data);
@@ -117,7 +117,7 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
     ];
     if rgb {
         let srgb = moxcms::ColorProfile::new_srgb().encode().unwrap();
-        let srgb = miniz_oxide::deflate::compress_to_vec_zlib(&srgb, 6);
+        let srgb = crate::deflate::zlib(&srgb);
         objects.push((
             size + 4,
             stream(

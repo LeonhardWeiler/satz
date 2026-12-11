@@ -11,6 +11,7 @@ if run rust; then
   cargo clippy --all-targets -- -D warnings
   cargo clippy -p engine --no-default-features -- -D warnings
   cargo test
+  cargo deny check -D warnings bans
 fi
 wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
 if run web; then

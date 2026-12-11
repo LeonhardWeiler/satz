@@ -10,7 +10,7 @@ pub fn zip(files: &[(String, Vec<u8>)], date: &str) -> Vec<u8> {
         let packed = if store {
             data
         } else {
-            &miniz_oxide::deflate::compress_to_vec(data, 6)
+            &crate::deflate::deflate(data)
         };
         let head = [
             &[20, 0, 0, 8, if store { 0 } else { 8 }, 0][..],
@@ -55,7 +55,7 @@ pub fn unzip(zip: &[u8]) -> Vec<(String, Vec<u8>)> {
         let packed = &zip[start..start + size];
         let data = match zip[i + 8] {
             0 => packed.to_vec(),
-            _ => miniz_oxide::inflate::decompress_to_vec(packed).unwrap(),
+            _ => crate::deflate::inflate(packed).unwrap(),
         };
         assert_eq!(crc32fast::hash(&data), u32_at(i + 14));
         assert_eq!(data.len(), u32_at(i + 22) as usize);
