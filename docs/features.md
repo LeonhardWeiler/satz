@@ -1,69 +1,40 @@
 # Features
 
-## Documents and files
+What each major feature does, how to start it and what is hard to find. The full list of features is in [comparison.md](comparison.md#was-satz-hat).
 
-- Start screen with page formats, orientation, page count, custom sizes and the example poster and booklet
-- New, open, save and rename `.satz` files; drag and drop of documents and images
-- Autosave in the browser, kept across reloads with its unsaved mark; only 1 tab autosaves, another shows "Not autosaving", warns before it closes with unsaved edits and takes over once the first closes
-- Version history from the document's own history since it was opened; saved files hold only the state; each version names the page it changed and previews on the canvas, restoring one is undoable
-- Installs as an app and works offline
-- Fonts: bundled, uploaded TTF, OTF, WOFF and WOFF2, and the fonts of the computer; missing fonts are found there
+## Documents and autosave
+
+Satz keeps every document in the browser and autosaves it while you work.
+
+- **Start:** Ctrl Alt N or the projects screen opens the start screen with page formats, the example poster and booklet. Ctrl O opens a `.satz`, SVG, PDF or Figma file; dropping a file on the window does the same.
+- **Hard to find:** only one tab autosaves a document. Another tab shows "Not autosaving" until the first one closes; save from it with Ctrl S. Ctrl Alt Z opens the version history, and restoring a version is one undo step.
 
 ## Pages, spreads and masters
 
-- Add, duplicate, reorder and delete pages with undo; page size per page
-- Facing pages as spreads from a first right page; layers across the spine
-- Page overview with thumbnails and a master column; a click opens a page or master, Ctrl and Shift click and a dragged band select them, the selection drags to its new place; assign masters
-- Masters and master spreads with left and right pages, prefixes and page numbers counted per section
-- Override master layers on a page and reset them
-- Layout grids with presets, guides from the rulers, snapping to page, guides and layers
+- **Start:** `.` opens the page overview; Ctrl Alt P adds a page. PgUp, PgDn, Home and End move between spreads.
+- **Hard to find:** Ctrl Shift click on a master layer overrides it on the page. In the overview, Ctrl and Shift click and a dragged band select pages, and the selection drags to its new place. Shift G shows or hides the layout grids; guides are dragged from the rulers (Shift R).
 
-## Layers and shapes
+## Drawing and arranging
 
-- Rectangle with per-corner radius, ellipse as arc or ring, polygon, star, line with arrows, pen paths, frames, text
-- Path edit mode: move, add, delete, smooth or corner points, marquee and shift selection of points, a bucket that fills or empties the areas that lines enclose
-- Group, ungroup, masks, booleans (union, subtract, intersect, exclude), flatten shapes and text to outlines
-- Move, resize, rotate, flip, align, distribute, swap places by dragging centres; the gap between layers in a row shows in the panel and drags on the canvas
-- Auto layout with direction, gap, padding, alignment, hug, fill and absolute children; a frame that would hug only filling layers turns fixed with a note; constraints in frames
-- Layers tree with drag and drop, hide, lock, rename and keyboard navigation; a locked layer stays put when the canvas, the arrow keys, align or flip change its selection, the panel still edits it
-- Copy, paste, duplicate, alt-drag, eyedropper
-- Distances on alt, smart guides, snapping that ctrl turns off
+- **Start:** the tools have one-letter keys: V move, F frame, R rectangle, O ellipse, L line, Y polygon, S star, P pen, T text, I eyedropper.
+- **Hard to find:** Alt dragging a layer duplicates it, Shift keeps 45° steps and the ratio, Ctrl turns snapping off and Ctrl click picks a layer inside a group. Holding Alt shows the distances to the layers around. Dragging the centre of a layer onto another swaps their places. With two or more layers in a row, the gap between them shows in the panel and drags on the canvas.
 
-## Paint
+## Paths
 
-- Several fills and strokes per layer: solid, linear and radial gradients, images
-- Stroke weight (or one per side of rectangles and frames), alignment, joins, caps, dashed and dotted lines
-- Opacity, blend modes, shadows and blur
-- RGB and CMYK documents, spot colours with tints, swatches, an uploaded CMYK ICC profile or FOGRA51; CMYK values copy and paste as text
-- A colour wheel in the picker for harmonies (complementary, analogous, triadic, split complementary, square), each colour picked or all added as swatches
-- Variables (colour, number, font, boolean) in collections with modes per frame and page; text shows only where its boolean condition is true
-
-## Images
-
-- SVG, PDF and Figma files open as a document or are placed as editable layers
-- Place at their ppi, crop in the frame, fit, fill or cover, adjust brightness, contrast and saturation
-- Embedded in the document or, per document, linked to their files (Chromium): read again on the next visit, followed when the file changes, relinked when gone, embedded on demand
+- **Start:** double-click a selected shape, or draw with the pen (P).
+- **Hard to find:** Ctrl click on a point turns it smooth or back into a corner. Shift click adds points to the selection. The bucket fills or empties the area that lines enclose.
 
 ## Text
 
-- Frames that are auto width, auto height (with a min height) or fixed; fit frame to text
-- Fonts, size, leading, tracking, case, decoration, OpenType features, variable font axes, indents, alignment, tab stops with alignment and leaders (Tab types a tab outside table cells, Escape leaves the text)
-- Knuth-Plass line breaking, hyphenation per language, baseline grid, columns with column rules, paragraph shading, insets, vertical alignment, max lines, trim
-- Text styles with GREP styles (what a regular expression matches in their paragraphs takes another text style), special characters, lorem ipsum, find and replace across stories
-- Table of contents from the paragraphs of chosen text styles, one level each, with dot leaders and page numbers; updates on demand
-- Anchored objects: layers pasted into a text sit in its line or keep their offset to their character, and follow it onto other pages
-- Tables of text cells whose rows grow to their text; insert and delete rows and columns, merge and split cells, set column widths and row heights, Tab to the next cell
-- Threaded frames across pages, text wrap around or jumping over layers with separate horizontal and vertical offsets
+- **Start:** T and a click or drag makes a text frame. Ctrl Alt H and Ctrl Alt C switch it to auto height or auto fit; double-clicking a side handle does the same.
+- **Hard to find:** a triple click selects the whole story. Text threads from the port on the right edge of a frame to another frame; double-clicking the port unthreads it. Tab types a tab outside table cells and Escape leaves the text. Ctrl Alt Shift N inserts the page number. GREP styles in a text style give what a regular expression matches another style.
 
-## Output
+## Colour and output
 
-- PDF export as screen, PDF/X-4 or PDF/X-1a, every page or a range
-- PNG and JPEG export, a package as zip
-- Preflight: bleed, image resolution, separations, ink coverage and gamut
+- **Start:** the document's colour mode and ICC profile are in Settings (Ctrl ,). Ctrl Alt Y opens preflight, Ctrl Shift E exports.
+- **Hard to find:** Export shows the preflight errors first when there are any. In preflight, the inks can be switched off one at a time to check separations, and a click on an issue shows its layer. CMYK values copy and paste as text.
 
 ## Interface
 
-- Command palette (ctrl k), editable keyboard shortcuts, help overlay
-- Quick edit bar above the selection
-- Resizable panels, hide panels, interface or rulers, length unit setting
-- Fields take expressions with units, arrow steps and label scrubbing
+- **Start:** Ctrl K opens the command palette with every command, layer and page; ? lists the shortcuts, which can be changed in Settings.
+- **Hard to find:** Shift W hides the whole interface and brings it back. Alt 1 and Alt 2 hide the side panels, F6 moves the focus between the areas. Fields take expressions and units such as `10+5` or `1cm`, and dragging a field's label scrubs its value. On a touch screen two fingers pinch to zoom and slide to pan.
