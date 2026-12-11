@@ -2496,6 +2496,8 @@ mod tests {
             .apply(Command::Paste {
                 above: vec![],
                 page: None,
+                at: None,
+                into: None,
             })
             .unwrap();
         assert_eq!(flow(&d, &pasted[0]).4, Some(pasted[1].clone()));
