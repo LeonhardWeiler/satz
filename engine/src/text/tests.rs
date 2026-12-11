@@ -590,7 +590,7 @@ fn underline_and_strikethrough_draw_a_line_under_and_through_the_text() {
         })
         .collect::<Vec<_>>()
     };
-    assert!(lines(TextDecoration::None).is_empty());
+    assert_eq!(lines(TextDecoration::None), [] as [[f32; 3]; 0]);
     let [under] = lines(TextDecoration::Underline)[..] else {
         panic!()
     };

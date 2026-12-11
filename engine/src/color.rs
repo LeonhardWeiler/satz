@@ -265,9 +265,7 @@ impl Cms {
         let fail = |_| Error::ProfileConversion;
         let name = match &p.description {
             Some(ProfileText::PlainString(s)) => s.clone(),
-            Some(ProfileText::Localizable(l)) => {
-                l.first().map(|l| l.value.clone()).unwrap_or_default()
-            }
+            Some(ProfileText::Localizable(l)) => l.first().map_or_default(|l| l.value.clone()),
             Some(ProfileText::Description(d)) => d.ascii_string.clone(),
             None => String::new(),
         };

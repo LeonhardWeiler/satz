@@ -1528,7 +1528,7 @@ impl Doc {
                 Some(NodeKind::Group | NodeKind::Trash) => {}
                 _ => check_frame(self.bounds(n))?,
             }
-            for d in self.own_text(n).map(|t| t.to_delta()).unwrap_or_default() {
+            for d in self.own_text(n).map_or_default(|t| t.to_delta()) {
                 if let TextDelta::Insert {
                     attributes: Some(a),
                     ..
@@ -2567,8 +2567,7 @@ impl Doc {
     fn name(&self, id: TreeID) -> String {
         value(&self.meta(id), "name")
             .and_then(|v| v.into_string().ok())
-            .map(|s| s.to_string())
-            .unwrap_or_default()
+            .map_or_default(|s| s.to_string())
     }
 
     fn kind(&self, id: TreeID) -> Option<NodeKind> {

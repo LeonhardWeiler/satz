@@ -25,7 +25,7 @@ impl Doc {
         Clip {
             id,
             meta,
-            text: self.text(id).map(|t| t.to_delta()).unwrap_or_default(),
+            text: self.text(id).map_or_default(|t| t.to_delta()),
             children: self
                 .children(id)
                 .into_iter()

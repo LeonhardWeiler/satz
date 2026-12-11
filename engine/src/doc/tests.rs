@@ -2398,7 +2398,7 @@ fn each_booklet_page_colors_the_story_in_its_own_mode() {
                     _ => None,
                 })
                 .collect();
-        assert!(!colors.is_empty());
+        assert_ne!(colors, [] as [[f32; 4]; 0]);
         assert!(colors.iter().all(|c| c == ink), "{p}: {colors:?}");
     }
 }
@@ -2430,7 +2430,7 @@ fn deleting_a_master_whose_frame_heads_a_thread_takes_it_off_the_pages_until_und
     })
     .unwrap();
     let s = b.d.snapshot();
-    assert!(s.masters.is_empty());
+    assert_eq!(s.masters, [] as [std::rc::Rc<crate::doc::draw::Page>; 0]);
     assert!(s.pages.iter().all(|p| p.master.is_none()));
     assert!(!run_texts(&b.d.render(&b.pages[1])).contains(&"2".to_string()));
     b.d.apply(Command::Undo).unwrap();
@@ -2476,7 +2476,7 @@ fn an_uploaded_cmyk_profile_is_kept_undone_and_the_pdf_output_intent() {
     d.set_profile(Some(icc)).unwrap();
     assert_ne!(d.printed(&page), printed);
     let name = d.snapshot().profile.clone().unwrap();
-    assert!(!name.is_empty());
+    assert_ne!(name, "");
     let pdf =
         String::from_utf8_lossy(&d.pdf("T", "2026-09-28T12:00:00Z", &[0]).unwrap()).into_owned();
     assert_eq!(name, "FOGRA51 (Satz)");
@@ -2801,7 +2801,10 @@ fn images_go_into_the_saved_document_and_undo_leaves_them_there() {
     let (mut d, p) = empty();
     let (_, hash) = place(&mut d, &p, 60, 30);
     d.apply(Command::Undo).unwrap();
-    assert!(page(&d).children.is_empty());
+    assert_eq!(
+        page(&d).children,
+        [] as [std::rc::Rc<crate::doc::draw::Node>; 0]
+    );
     assert!(d.image(&hash).is_ok());
     d.apply(Command::Redo).unwrap();
     let saved = d.save();

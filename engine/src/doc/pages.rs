@@ -634,10 +634,7 @@ impl Doc {
         }
         if layers {
             let detached = self.detached(like);
-            let under = self
-                .master_of(like)
-                .map(|o| self.children(o))
-                .unwrap_or_default();
+            let under = self.master_of(like).map_or_default(|o| self.children(o));
             let left = self
                 .places()
                 .iter()
@@ -855,7 +852,10 @@ mod tests {
             [s.pages[1].width, s.pages[1].height, s.pages[1].bleed],
             [100.0, 200.0, 5.0]
         );
-        assert!(s.pages[1].children.is_empty());
+        assert_eq!(
+            s.pages[1].children,
+            [] as [std::rc::Rc<crate::doc::draw::Node>; 0]
+        );
         let r = create(&mut d, &p3, NewKind::Rect, [1.0, 2.0, 3.0, 4.0]);
         let move_pages = |d: &mut Doc, ids: [&String; 2], index| {
             d.apply(Command::MovePages {
@@ -950,7 +950,10 @@ mod tests {
         assert_eq!(s.pages.iter().find(|x| x.id == q).unwrap().grids, grids);
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
-        assert!(d.snapshot().pages[0].grids.is_empty());
+        assert_eq!(
+            d.snapshot().pages[0].grids,
+            [] as [crate::doc::pages::Grid; 0]
+        );
     }
 
     #[test]
@@ -1213,8 +1216,8 @@ mod tests {
         assert_eq!(items(&page_ops(&d)).len(), 1);
         set(&mut d, &under, props(true, false));
         assert_eq!(d.master_hit(&p, 15.0, 15.0, 0.0), None);
-        assert!(items(&page_ops(&d)).is_empty());
-        assert!(items(&d.render(&m)).is_empty());
+        assert_eq!(items(&page_ops(&d)), [] as [u32; 0]);
+        assert_eq!(items(&d.render(&m)), [] as [u32; 0]);
     }
 
     #[test]
@@ -1267,8 +1270,8 @@ mod tests {
         let on = page_ops(&d);
         assert_eq!(items(&on).len(), 2);
         assert_eq!(items(&d.render(&m)), items(&on)[..1]);
-        assert!(items(&d.render(&p2)).is_empty());
-        assert!(hits(&d, 15.0, 15.0, 0.0).is_empty());
+        assert_eq!(items(&d.render(&p2)), [] as [u32; 0]);
+        assert_eq!(hits(&d, 15.0, 15.0, 0.0), [] as [std::string::String; 0]);
         assert_eq!(hits(&d, 7.0, 7.0, 0.0), [over]);
         assert_eq!(d.hit(&m, 15.0, 15.0, 0.0), std::slice::from_ref(&under));
         assert_eq!(d.master_hit(&p1, 15.0, 15.0, 0.0), Some(under.clone()));
@@ -1331,7 +1334,10 @@ mod tests {
         );
         assert_eq!(page_ids(&d)[1], dup);
         d.apply(Command::DeleteMaster { id: m.clone() }).unwrap();
-        assert!(d.snapshot().masters.is_empty());
+        assert_eq!(
+            d.snapshot().masters,
+            [] as [std::rc::Rc<crate::doc::draw::Page>; 0]
+        );
         assert_eq!(masters(&d), [None, None, None]);
         d.apply(Command::Undo).unwrap();
         assert_eq!(masters(&d)[0], Some(m));
@@ -1437,7 +1443,7 @@ mod tests {
             ids: vec![p1.clone()],
         })
         .unwrap();
-        assert!(page(&d).detached.is_empty());
+        assert_eq!(page(&d).detached, [] as [std::string::String; 0]);
         assert_eq!(items(&page_ops(&d)).len(), 2);
         let copy = d
             .apply(Command::Override {

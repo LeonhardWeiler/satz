@@ -309,14 +309,12 @@ pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
             snap.ink_limit,
         )
     });
-    let was: HashMap<&str, (&Rc<Page>, [f64; 2])> = old
-        .map(|o| {
-            trims(o)
-                .into_iter()
-                .map(|(p, t)| (p.id.as_str(), (p, t)))
-                .collect()
-        })
-        .unwrap_or_default();
+    let was: HashMap<&str, (&Rc<Page>, [f64; 2])> = old.map_or_default(|o| {
+        trims(o)
+            .into_iter()
+            .map(|(p, t)| (p.id.as_str(), (p, t)))
+            .collect()
+    });
     let mut issues: HashMap<&str, Vec<&Issue>> = HashMap::new();
     for i in old.iter().flat_map(|o| &o.preflight) {
         issues.entry(i.page.as_str()).or_default().push(i);
@@ -1564,7 +1562,7 @@ impl Doc {
                 .clone()
         };
         let mut pieces: Vec<(String, Marks)> = Vec::new();
-        for d in self.text(id).map(|t| t.to_delta()).unwrap_or_default() {
+        for d in self.text(id).map_or_default(|t| t.to_delta()) {
             let TextDelta::Insert { insert, attributes } = d else {
                 continue;
             };
@@ -1717,7 +1715,7 @@ mod tests {
         let b = create(&mut d, &p, NewKind::Rect, [5.0, 5.0, 10.0, 10.0]);
         assert_eq!(hits(&d, 7.0, 7.0, 0.0), [b]);
         assert_eq!(hits(&d, 2.0, 2.0, 0.0), [a]);
-        assert!(hits(&d, 20.0, 2.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 20.0, 2.0, 0.0), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -1742,7 +1740,7 @@ mod tests {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 10.0, 10.0]);
         let a = create(&mut d, &f, NewKind::Rect, [5.0, 5.0, 20.0, 20.0]);
-        assert!(hits(&d, 15.0, 15.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 15.0, 15.0, 0.0), [] as [std::string::String; 0]);
         assert_eq!(hits(&d, 8.0, 8.0, 0.0), [f.clone(), a.clone()]);
         d.apply(Command::Set {
             id: f.clone(),
@@ -1797,7 +1795,10 @@ mod tests {
             ops.iter()
                 .any(|o| matches!(o, Op::PushLayer { blur, .. } if *blur > 0.0))
         );
-        assert!(Doc::sample().render("9@9").is_empty());
+        assert_eq!(
+            Doc::sample().render("9@9"),
+            [] as [crate::display_list::Op; 0]
+        );
     }
 
     #[test]
@@ -1902,7 +1903,7 @@ mod tests {
             },
         );
         assert_eq!(hits(&d, 10.0, 10.0, 0.0), std::slice::from_ref(&r));
-        assert!(hits(&d, 18.0, 2.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 18.0, 2.0, 0.0), [] as [std::string::String; 0]);
         let ops = page_ops(&d);
         let Some(Op::PushTransform { transform }) =
             ops.iter().find(|o| matches!(o, Op::PushTransform { .. }))
@@ -1938,7 +1939,7 @@ mod tests {
         let (mut d, p) = empty();
         let e = create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), [e]);
-        assert!(hits(&d, 0.5, 0.5, 0.0).is_empty());
+        assert_eq!(hits(&d, 0.5, 0.5, 0.0), [] as [std::string::String; 0]);
 
         let l = create(&mut d, &p, NewKind::Line, [0.0; 4]);
         d.apply(Command::SetPath {
@@ -1952,8 +1953,8 @@ mod tests {
             ([10.0, 0.0, 10.0, 10.0], "Line")
         );
         assert_eq!(hits(&d, 15.0, 6.0, 0.5), [l]);
-        assert!(hits(&d, 12.0, 8.0, 0.5).is_empty());
-        assert!(hits(&d, 15.0, 6.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 12.0, 8.0, 0.5), [] as [std::string::String; 0]);
+        assert_eq!(hits(&d, 15.0, 6.0, 0.0), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -2100,7 +2101,7 @@ mod tests {
         let m = create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
         d.apply(Command::Mask { ids: vec![m] }).unwrap();
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), [below]);
-        assert!(hits(&d, 0.5, 0.5, 0.0).is_empty());
+        assert_eq!(hits(&d, 0.5, 0.5, 0.0), [] as [std::string::String; 0]);
         let above = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         assert_eq!(hits(&d, 0.5, 0.5, 0.0), [above]);
     }
@@ -2433,8 +2434,8 @@ mod tests {
         assert_eq!(hits(&d, 5.0, 55.0, 0.0), std::slice::from_ref(&a));
         assert!(!problems(&d).iter().any(|i| i.0 == b));
         set(&mut d, &a, hide(true));
-        assert!(items(&page_ops(&d)).is_empty());
-        assert!(hits(&d, 5.0, 55.0, 0.0).is_empty());
+        assert_eq!(items(&page_ops(&d)), [] as [u32; 0]);
+        assert_eq!(hits(&d, 5.0, 55.0, 0.0), [] as [std::string::String; 0]);
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(page_ops(&d), before);
@@ -2459,7 +2460,7 @@ mod tests {
         assert_eq!(hits(&d, 2.0, 2.0, 0.0), std::slice::from_ref(&a));
         assert_eq!(page_ops(&d), before);
         set(&mut d, &a, lock(true));
-        assert!(hits(&d, 2.0, 2.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 2.0, 2.0, 0.0), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -2478,7 +2479,7 @@ mod tests {
         };
         set(&mut d, &m, props(false, true));
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), std::slice::from_ref(&a));
-        assert!(hits(&d, 15.0, 15.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 15.0, 15.0, 0.0), [] as [std::string::String; 0]);
         set(&mut d, &m, props(true, false));
         assert_eq!(hits(&d, 15.0, 15.0, 0.0), [a]);
         assert!(!page_ops(&d).contains(&Op::BeginMask));

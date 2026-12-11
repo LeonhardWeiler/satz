@@ -648,8 +648,7 @@ impl Doc {
         let find = |id: &str| palette.text_styles.iter().find(|t| t.id == id && only(id));
         let own = value(&m, "textStyle")
             .and_then(|v| v.into_string().ok())
-            .map(|s| s.to_string())
-            .unwrap_or_default();
+            .map_or_default(|s| s.to_string());
         if range.is_none()
             && let Some(st) = find(&own)
         {
@@ -1452,7 +1451,10 @@ mod tests {
         assert_eq!(lens_and(&d, |a| a.size)[1..3], [(1, 5.0), (1, 20.0)]);
 
         d.apply(Command::DeleteTextStyle { id: num }).unwrap();
-        assert!(d.snapshot().palette.text_styles[0].grep.is_empty());
+        assert_eq!(
+            d.snapshot().palette.text_styles[0].grep,
+            [] as [text::Grep; 0]
+        );
         assert_eq!(lens_and(&d, |a| a.size)[1], (1, 5.0));
         assert_eq!(lens_and(&d, |a| a.size)[2], (11, 10.0));
     }
@@ -1548,7 +1550,7 @@ mod tests {
                 (6, 12.0, String::new())
             ]
         );
-        assert!(d.snapshot().palette.text_styles.is_empty());
+        assert_eq!(d.snapshot().palette.text_styles, [] as [text::TextStyle; 0]);
     }
 
     #[test]
@@ -2015,7 +2017,7 @@ mod tests {
                 ..Props::default()
             },
         );
-        assert!(d.notes().is_empty());
+        assert_eq!(d.notes(), [] as [std::string::String; 0]);
         set(
             &mut d,
             &r,
@@ -2031,7 +2033,7 @@ mod tests {
             d.notes(),
             [format!("Height of {name} set to fixed: its layers fill it")]
         );
-        assert!(d.notes().is_empty());
+        assert_eq!(d.notes(), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -2536,7 +2538,10 @@ mod tests {
             "{steps:?}"
         );
         assert_eq!(r[1].0, 0);
-        assert!(d.snapshot().missing_fonts.is_empty());
+        assert_eq!(
+            d.snapshot().missing_fonts,
+            [] as [crate::doc::draw::MissingFont; 0]
+        );
         assert!(
             String::from_utf8_lossy(&pdf(&d))
                 .matches("/FontFile")
@@ -2592,7 +2597,10 @@ mod tests {
         assert_eq!(d.snapshot().missing_fonts[0].font, face);
         assert_eq!(d.snapshot().fonts.len(), 4);
         d.add_font(MONO).unwrap();
-        assert!(d.snapshot().missing_fonts.is_empty());
+        assert_eq!(
+            d.snapshot().missing_fonts,
+            [] as [crate::doc::draw::MissingFont; 0]
+        );
         assert_eq!(text::fonts_added(), 6);
     }
 
@@ -2666,7 +2674,10 @@ mod tests {
         assert_eq!(runs(&d)[0].0, text::MISSING);
         assert_eq!(d.add_font(MONO).unwrap(), mono);
         assert_eq!(runs(&d)[0].0 & text::MISSING, 0);
-        assert!(d.snapshot().missing_fonts.is_empty());
+        assert_eq!(
+            d.snapshot().missing_fonts,
+            [] as [crate::doc::draw::MissingFont; 0]
+        );
     }
 
     #[test]
