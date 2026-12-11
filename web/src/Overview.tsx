@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import type { CanvasKit, GrDirectContext, Surface } from 'canvaskit-wasm'
 import { createPortal } from 'react-dom'
-import { addPage } from './commands'
-import { ContextMenu } from './ContextMenu'
+import { ACTIONS, addPage } from './commands'
+import { actionItem, ContextMenu } from './ContextMenu'
 import { Button, Field, Listbox, Splitter, type Option } from './controls'
 import { prefix } from './engine/engine'
 import { firstPage, useEditor, type Editor } from './editor'
@@ -258,7 +258,6 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     const [id] = editor.apply({ type: 'addMaster', like, layers })
     if (id) openPage(id)
   }
-  const deleteMasters = (del: string[]) => editor.batch(() => del.forEach((id) => editor.apply({ type: 'deleteMaster', id })))
   const rename = (id: string, name: string | null) => {
     if (name) editor.apply({ type: 'setMaster', id, name })
     setRenaming(null)
@@ -280,7 +279,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (to) select(e.shiftKey ? [...mine.filter((id) => id !== to), to] : [to])
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (all === ids) editor.deletePages(mine.length ? mine : all.slice(i, i + 1))
-      else if (mine.length) deleteMasters(mine)
+      else if (mine.length) ACTIONS.deleteSelectedPages.run(editor)
     } else if (e.key === 'Enter' && all[i]) openPage(all[i])
     else if (e.key === 'F2' && all === masterIds && all[i]) setRenaming(all[i])
     else return
@@ -462,15 +461,11 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             onClose={() => setMenu(null)}
             items={
               menu.master
-                ? [
-                    { label: 'Rename master', run: () => setRenaming(menu.id) },
-                    { label: 'Duplicate master', run: () => addMaster(menu.id, true) },
-                    { label: 'Delete master', run: () => deleteMasters(selected), danger: true },
-                  ]
+                ? [{ label: 'Rename master', run: () => setRenaming(menu.id) }, actionItem(editor, ACTIONS.duplicatePage, 'Duplicate master'), actionItem(editor, ACTIONS.deleteSelectedPages, 'Delete master')]
                 : [
                     { label: 'Insert page', run: () => show(editor.apply({ type: 'addPage', after: menu.id })[0]) },
-                    { label: 'Duplicate page', run: () => show(editor.apply({ type: 'duplicatePage', id: menu.id })[0]) },
-                    { label: 'Create master from page', run: () => addMaster(menu.id, true) },
+                    actionItem(editor, ACTIONS.duplicatePage),
+                    actionItem(editor, ACTIONS.createMasterFromPage),
                     null,
                     ...[null, ...masters].map((m) => ({
                       label: m ? `Master ${m.name}` : 'No master',

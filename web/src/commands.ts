@@ -5,6 +5,9 @@ import { TABLE_ACTIONS, type TableActionId } from './cells'
 import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
 import { open, placeImages } from './file'
 import { cycleFocus, quickExport, saveFile, showDialog, togglePanel } from './session'
+import { alpha, resolve, withAlpha } from './color'
+import { nextName } from './controls'
+import { scopeOf } from './editor'
 
 export type ActionDef = {
   title: string
@@ -33,6 +36,40 @@ const toggle = (editor: Editor, prop: 'hidden' | 'locked') => {
   each(editor, (n) => editor.apply({ type: 'set', id: n.id, [prop]: on }))
 }
 export const siblings = (editor: Editor) => (editor.nodes.get(editor.selection[0] ?? '')?.parent?.children ?? editor.page.children).map((n) => n.id)
+
+function targets(editor: Editor) {
+  const masters = new Set(editor.snapshot.masters.map((m) => m.id))
+  const ids = editor.overview?.length ? editor.overview : [editor.pageId]
+  return { pages: ids.filter((id) => !masters.has(id)), masters: ids.filter((id) => masters.has(id)) }
+}
+
+function reveal(editor: Editor, id: string | undefined, master: boolean) {
+  if (!id) return
+  editor.showPage(id)
+  if (editor.overview) editor.set({ overview: master ? null : [id] })
+}
+
+const looseFill = (editor: Editor) => {
+  const [node] = editor.selected()
+  const at = node?.fills.findIndex((f) => f.type === 'solid' && (typeof f.color === 'number' || 'cmyk' in f.color)) ?? -1
+  return node && at >= 0 ? { node, at } : null
+}
+
+function fillToSwatch(editor: Editor) {
+  const loose = looseFill(editor)
+  if (!loose) return
+  const { node, at } = loose
+  const fill = node.fills[at]!
+  const color = resolve(fill.color, scopeOf(editor.snapshot, node.activeModes))
+  const name = nextName(
+    'Swatch',
+    editor.snapshot.swatches.map((s) => s.name),
+  )
+  editor.batch(() => {
+    const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(color, 100), spot: false })
+    if (swatch) editor.apply({ type: 'set', id: node.id, fills: node.fills.with(at, { ...fill, color: { swatch, tint: 1, alpha: alpha(color) / 100 } }) })
+  })
+}
 
 function history(editor: Editor, type: 'undo' | 'redo') {
   editor.endTyping()
@@ -95,8 +132,9 @@ const DEFINED = {
     keys: '',
     group: 'Pages',
     run: (editor) => {
-      if (editor.master) editor.apply({ type: 'deleteMaster', id: editor.pageId })
-      else editor.deletePages(editor.overview?.length ? editor.overview : [editor.pageId])
+      const { pages, masters } = targets(editor)
+      if (masters.length) editor.batch(() => masters.forEach((id) => editor.apply({ type: 'deleteMaster', id })))
+      else editor.deletePages(pages)
     },
   },
   duplicatePage: {
@@ -104,8 +142,21 @@ const DEFINED = {
     keys: '',
     group: 'Pages',
     run: (editor) => {
-      const [id] = editor.apply(editor.master ? { type: 'addMaster', like: editor.pageId, layers: true } : { type: 'duplicatePage', id: editor.pageId })
-      if (id) editor.showPage(id)
+      const { pages, masters } = targets(editor)
+      const [master] = masters
+      const [page] = pages
+      const at = master ? { type: 'addMaster' as const, like: master, layers: true } : page ? { type: 'duplicatePage' as const, id: page } : null
+      if (at) reveal(editor, editor.apply(at)[0], !!master)
+    },
+  },
+  createMasterFromPage: {
+    title: 'Create master from page',
+    keys: '',
+    group: 'Pages',
+    can: (editor) => targets(editor).pages.length > 0,
+    run: (editor) => {
+      const [page] = targets(editor).pages
+      if (page) reveal(editor, editor.apply({ type: 'addMaster', like: page, layers: true })[0], true)
     },
   },
   facingPagesOnOrOff: {
@@ -218,6 +269,21 @@ const DEFINED = {
     run: (editor) => {
       const { grids } = editor.page
       editor.batch(() => editor.snapshot.pages.forEach((p) => editor.apply({ type: 'setGrids', id: p.id, grids })))
+    },
+  },
+  addFillToSwatches: { title: 'Add fill to swatches', keys: '', group: 'Edit', can: (editor) => looseFill(editor) !== null, run: fillToSwatch },
+  addTableOfContents: {
+    title: 'Add table of contents',
+    keys: '',
+    group: 'Text',
+    can: (editor) => {
+      const [node, ...rest] = editor.selected()
+      return !rest.length && node?.kind === 'text' && !node.toc.length && editor.snapshot.textStyles.length > 0
+    },
+    run: (editor) => {
+      const [node] = editor.selected()
+      const [first] = editor.snapshot.textStyles
+      if (node && first) editor.apply({ type: 'toc', id: node.id, styles: [first.id] })
     },
   },
   ...BOOLEAN_ACTIONS,
