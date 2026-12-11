@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type FocusEvent, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 export type Anchor = () => DOMRect
@@ -149,3 +149,15 @@ export function Modal({ ref: outer, onClose, ...props }: { ref?: RefObject<HTMLD
     />
   )
 }
+
+export const closedByLeaving = (open: boolean, close: () => void) => ({
+  onBlur: (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) close()
+  },
+  onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation()
+      close()
+    }
+  },
+})

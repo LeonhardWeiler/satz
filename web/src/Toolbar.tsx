@@ -5,6 +5,7 @@ import { smooth } from './vector'
 import { Button, Keys, Menu, MenuItem } from './controls'
 import type { ActionId } from './commands'
 import { keysFor } from './keys'
+import { closedByLeaving } from './Popover'
 
 type Entry = { tool: Tool; label: string; action?: ActionId; icon: IconName }
 
@@ -92,15 +93,7 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
       <div
         ref={group}
         className="tool-group"
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && open) {
-            e.stopPropagation()
-            setOpen(false)
-          }
-        }}
+        {...closedByLeaving(open, () => setOpen(false))}
       >
         <ToolButton entry={shape} active={active} editor={editor} />
         <Button

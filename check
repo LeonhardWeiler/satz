@@ -40,6 +40,7 @@ cd web
 if run web; then
   tsc --noEmit
   pnpm lint
+  pnpm exec jscpd --silent
   pnpm test
   pnpm build
 fi

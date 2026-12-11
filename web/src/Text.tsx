@@ -34,10 +34,15 @@ const RESIZING = [
   ['fixedSize', 'Fixed size', 'fixedSize'],
 ] as const
 const LANGS = { en: 'English', de: 'German', fr: 'French', it: 'Italian', es: 'Spanish', nl: 'Dutch' } as const
-const METRICS: ['size' | 'lineHeight', string, IconName, string, number, number, string?][] = [
+type Metric = ['size' | 'lineHeight', string, IconName, string, number, number, (string | undefined)?]
+const METRICS: Metric[] = [
   ['size', 'Font size', 'fontSize', 'pt', 0.1, 5000],
   ['lineHeight', 'Line height', 'lineHeight', 'pt', 0, MAX_LENGTH, 'Auto'],
 ]
+
+function MetricField({ metric: [prop, title, label, unit, min, max, zero], value, onCommit }: { metric: Metric; value: number | null; onCommit: (v: number) => void }) {
+  return <Field label={<Icon name={label} />} title={title} unit={unit} min={min} max={max} zero={zero} reset={prop === 'size' ? undefined : 0} value={value} onCommit={onCommit} />
+}
 
 const CASES = { original: 'As typed', upper: 'Upper case', lower: 'Lower case', title: 'Title case' } as const
 const DECORATIONS = { none: 'None', underline: 'Underline', strikethrough: 'Strikethrough' } as const
@@ -486,19 +491,7 @@ export function TextSection({ editor, nodes }: { editor: Editor; nodes: TextNode
       <Font editor={editor} id={one?.id} fonts={spans.map((a) => a.font)} set={(font) => format({ font })} />
       <div className="grid">
         {METRICS.map(([prop, title, label, unit, min, max, zero]) => {
-          const field = (
-            <Field
-              label={<Icon name={label} />}
-              title={title}
-              unit={unit}
-              min={min}
-              max={max}
-              zero={zero}
-              reset={prop === 'size' ? undefined : 0}
-              value={same((a) => a[prop])}
-              onCommit={(v) => format({ [prop]: v })}
-            />
-          )
+          const field = <MetricField metric={[prop, title, label, unit, min, max, zero]} value={same((a) => a[prop])} onCommit={(v) => format({ [prop]: v })} />
           return prop === 'size' && one ? (
             <Bindable key={prop} editor={editor} id={one.id} prop={prop} title={title} label={<Icon name={label} />}>
               {field}
@@ -550,17 +543,7 @@ function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
           <div className="grid">
             {METRICS.map(([prop, title, label, unit, min, max, zero]) => (
               <Bindable key={prop} editor={editor} id={style.id} prop={prop} title={title} label={<Icon name={label} />}>
-                <Field
-                  label={<Icon name={label} />}
-                  title={title}
-                  unit={unit}
-                  min={min}
-                  max={max}
-                  zero={zero}
-                  reset={prop === 'size' ? undefined : 0}
-                  value={style[prop]}
-                  onCommit={(v) => editor.apply({ type: 'setTextStyle', id: style.id, [prop]: v })}
-                />
+                <MetricField metric={[prop, title, label, unit, min, max, zero]} value={style[prop]} onCommit={(v) => editor.apply({ type: 'setTextStyle', id: style.id, [prop]: v })} />
               </Bindable>
             ))}
           </div>

@@ -7,7 +7,7 @@ import { Button, Check, Field, FontSelect, Listbox, Menu, MenuItem, NameInput, n
 import { scopeOf, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { BINDABLE, type Bindable as Prop, type Modes, type Typeface, type Value, type Variable } from './model'
-import { docked, Popover } from './Popover'
+import { closedByLeaving, docked, Popover } from './Popover'
 
 type Kind = 'color' | 'number' | 'font' | 'boolean'
 const KINDS: Record<Kind, string> = { color: 'Color', number: 'Number', font: 'Font', boolean: 'Boolean' }
@@ -265,15 +265,7 @@ export function Bindable({
     <div
       ref={ref}
       className="bindable"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
-          e.stopPropagation()
-          setOpen(false)
-        }
-      }}
+      {...closedByLeaving(open, () => setOpen(false))}
     >
       {variable ? (
         <div className="field">
