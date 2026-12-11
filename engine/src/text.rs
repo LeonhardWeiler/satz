@@ -1226,7 +1226,7 @@ pub fn measure(
     } else {
         let (mut lo, mut hi) = (0.0, one);
         for _ in 0..30 {
-            let mid = (lo + hi) / 2.0;
+            let mid = f32::midpoint(lo, hi);
             if fit(mid, tf.columns).1 {
                 hi = mid;
             } else {
