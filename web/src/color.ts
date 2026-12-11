@@ -28,7 +28,7 @@ export function css(c: Color, scope: Scope) {
 
 export function colorText(c: Color, scope: Scope) {
   const p = resolve(c, scope)
-  return typeof p === 'number' ? `#${(p >>> 8).toString(16).padStart(6, '0').toUpperCase()}` : p.cmyk.map((v) => Math.round(v * 100)).join(' ')
+  return typeof p === 'number' ? `#${(p >>> 8).toString(16).padStart(6, '0').toUpperCase()}` : cmykText(p.cmyk)
 }
 
 export function fromRgb(rgb: number, like: Color, mode: ColorMode): Color {
@@ -57,7 +57,7 @@ export const solid = (color: Color): Fill => ({ type: 'solid', color, stops: [],
 
 export const neutral = (name: 'black' | 'white' | 'gray', mode: ColorMode) => engineNeutral(name, mode)
 
-export const cmykText = (cmyk: number[]) => cmyk.map((v, i) => `${'CMYK'[i]}:${Math.round(v * 1000) / 10}`).join(' ')
+export const cmykText = (cmyk: number[]) => cmyk.map((v) => Math.round(v * 1000) / 10).join(' ')
 
 export function parseCmyk(text: string): number[] | null {
   const parts = text.trim().replace(/:\s*/g, '').split(/\s*[\s,/]\s*/)

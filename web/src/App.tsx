@@ -112,7 +112,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           const [page] = pages
           const file = image && !zipped && page !== undefined && editor.snapshot.pages.length > 1 ? `${title}-${page + 1}.${ext}` : `${title}.${ext}`
           download(bytes, file, type)
-          say(`Exported ${zipped ? `${pages.length} pages as ${file}` : file}`)
+          say(`Exported ${zipped ? `${pages.length} pages as ${file}` : file}.`)
         },
         (e: unknown) => editor.fail(`Could not export the ${kind}: ${(e as Error).message}. Reload the page and try again.`),
       )
@@ -127,7 +127,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const saveFile = (as: boolean) => {
     say('Saving…')
     save(editor, as).then(
-      () => say(`Saved ${editor.file.name}`),
+      () => say(`Saved ${editor.file.name}.`),
       (e: unknown) => (e as Error).name === 'AbortError' ? say('') : editor.fail(<>Could not save {name}: {(e as Error).message}. Try Save as <Keys keys="Ctrl Shift S" /></>),
     )
   }
@@ -301,7 +301,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             variant="tool"
             className="pf-count"
             data-sev={errors ? 'error' : issues.length ? 'warn' : undefined}
-            label={issues.length ? `Preflight, ${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
+            label={issues.length ? `Preflight, ${errors ? `${errors} error${errors === 1 ? '' : 's'}, ` : ''}${issues.length} issue${issues.length === 1 ? '' : 's'}` : 'Preflight and export options'}
             tip="Preflight and export options"
             action="Preflight"
             aria-pressed={preflight}
@@ -335,7 +335,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           label="Actions"
           onClose={() => setMenu(null)}
           items={MENU[menu.sub ?? (selected ? 'selected' : 'none')]
-            .filter((t) => !t || !ONLY_WHEN_ABLE.has(t) || (t === 'Table' ? MENU.table : [t]).some((t) => able(editor, ACTIONS.find((a) => a.title === t)!)))
+            .filter((t) => !t || (t === 'Table' ? MENU.table : [t]).some((t) => !ONLY_WHEN_ABLE.has(t) || able(editor, ACTIONS.find((a) => a.title === t)!)))
             .map((title) => {
             if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
             const a = title && ACTIONS.find((a) => a.title === title)!

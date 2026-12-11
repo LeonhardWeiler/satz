@@ -6,7 +6,7 @@ import init, { Engine } from './engine/engine'
 import { App } from './App'
 import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
-import { findGranted, openProject, show, storedFonts, warm } from './file'
+import { openProject, show, storedFonts, warm } from './file'
 import { followBrowser } from './settings'
 import './index.css'
 
@@ -79,7 +79,6 @@ if (!document.createElement('canvas').getContext('webgl2')) {
     )
     warm()
     if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(console.error)
-    void findGranted(editor)
   } catch (e) {
     console.error(e)
     notice('Satz could not start', 'Loading the engine failed. Check your connection and reload the page.', true)

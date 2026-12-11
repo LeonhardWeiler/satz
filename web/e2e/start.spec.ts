@@ -63,7 +63,7 @@ test('enter creates a document of the chosen format, orientation and pages', asy
   await expect(dialog.getByRole('button', { name: 'Create' })).toHaveAttribute('title', 'A4, 3 pages')
   await dialog.getByRole('radio', { name: /A4/ }).press('Enter')
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText('Created A4, 3 pages')).toBeVisible()
+  await expect(page.getByText('Created A4, 3 pages.')).toBeVisible()
   const panel = page.getByRole('complementary', { name: 'Properties' })
   await expect(panel.getByRole('textbox', { name: 'W in mm' })).toHaveValue('297')
   await expect(panel.getByRole('textbox', { name: 'H in mm' })).toHaveValue('210')

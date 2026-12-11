@@ -60,6 +60,7 @@ run(
     "<b onPointerUp={up} onPointerDown={() => el.addEventListener('lostpointercapture', up, { once: true })} />",
     "el.addEventListener('pointerup', end, { signal: c.signal }); el.addEventListener('pointercancel', end, { signal })",
     "window.addEventListener('keyup', up); window.addEventListener('blur', reset); window.removeEventListener('keyup', up); window.removeEventListener('blur', reset)",
+    'useEffect(() => { const f = new FontFace(a, b); document.fonts.add(f); return () => void document.fonts.delete(f) }, [])',
   ],
   [
     'img.src = URL.createObjectURL(blob)',
@@ -75,6 +76,7 @@ run(
     "el.addEventListener('wheel', f, { once: false, passive: true })",
     "window.addEventListener('keyup', up); window.removeEventListener('keyup', up)",
     '<b onKeyUp={up} />',
+    'document.fonts.add(new FontFace(a, b))',
   ],
 )
 
@@ -100,4 +102,25 @@ run(
   'dismiss-in-popover',
   ['canvas.addEventListener("pointerdown", down)', 'document.addEventListener("keydown", key)', 'el.addEventListener("pointerdown", f, true)'],
   ['document.addEventListener("pointerdown", down, true)', 'window.addEventListener("pointerdown", down)', 'addEventListener("pointerdown", down)'],
+)
+
+run(
+  'message-period',
+  [
+    "editor.fail('A document keeps at least 1 page.')",
+    "say('')",
+    'say(`Exporting ${kind}…`)',
+    'editor.fail(`Could not open ${name}: ${m}.`)',
+    "notice('Satz stopped', 'Reload the page.', true)",
+    'editor.say(notes.join(". "))',
+    "say(n ? `Found ${n}. Add the others.` : 'Found none.')",
+  ],
+  [
+    "editor.fail('A document keeps at least 1 page')",
+    'say(`Saved ${name}`)',
+    'editor.fail(`Could not open ${name}: ${m}`)',
+    "notice('Satz stopped', 'Reload the page', true)",
+    "say(n ? `Found ${n}.` : 'Found none')",
+    'say(`Found ${n}.${more ? " Add the others." : ""}`)',
+  ],
 )

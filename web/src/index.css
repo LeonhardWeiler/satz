@@ -548,6 +548,14 @@ textarea {
   gap: 8px;
 }
 
+.size-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
 .field {
   display: flex;
   align-items: center;
@@ -3683,10 +3691,4 @@ button.mark {
 
 .find .field input::placeholder {
   color: var(--muted);
-}
-
-.booleans {
-  display: flex;
-  gap: 2px;
-  margin-left: auto;
 }

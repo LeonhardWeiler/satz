@@ -107,7 +107,7 @@ test('the picker copies cmyk as text and takes it pasted in common notations', a
   }
   await picker.focus()
   await page.keyboard.press('Control+c')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('C:0 M:40 Y:0 K:10')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0 40 0 10')
 
   await page.keyboard.press('Escape')
   const value = panel.getByRole('textbox', { name: 'Fill value' })

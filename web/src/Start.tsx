@@ -99,7 +99,7 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
     } finally {
       e.free()
     }
-    editor.say(`Created ${format}, ${plural(pages)}`)
+    editor.say(`Created ${format}, ${plural(pages)}.`)
     onClose()
   }
   const save = () => {

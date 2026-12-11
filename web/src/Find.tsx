@@ -68,7 +68,7 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
       for (const m of all.toReversed()) editor.apply({ type: 'editText', id: m.story, range: [m.at, m.end], text: replace })
     })
     input.current!.focus()
-    editor.say(`Replaced ${all.length} ${all.length === 1 ? 'match' : 'matches'}`)
+    editor.say(`Replaced ${all.length} ${all.length === 1 ? 'match' : 'matches'}.`)
   }
   return (
     <section

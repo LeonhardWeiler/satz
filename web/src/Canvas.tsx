@@ -970,7 +970,8 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (handle?.startsWith('radius') && first) {
         const n = placed(first)
         const turn = editor.shown(n).rotation ?? 0
-        if (rounded(n)) drag = { kind: 'radius', start: p, id: n.id, box: n, radii: radii(n), index: Number(handle.slice(6)), turn }
+        if (!rounded(n)) return
+        drag = { kind: 'radius', start: p, id: n.id, box: n, radii: radii(n), index: Number(handle.slice(6)), turn }
         editor.beginGroup()
         return
       }

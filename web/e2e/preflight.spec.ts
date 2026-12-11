@@ -27,7 +27,7 @@ test('preflight of an rgb document leaves out the inks and lists a layer short o
 
   await page.keyboard.press('Control+Alt+Y')
   await expect(pf).toHaveCount(0)
-  await page.getByRole('button', { name: /^Preflight, \d+ issues?$/ }).click()
+  await page.getByRole('button', { name: /^Preflight, (\d+ errors?, )?\d+ issues?$/ }).click()
   await expect(pf).toBeVisible()
 })
 
@@ -38,11 +38,12 @@ test('export with errors opens the preflight, which names them but still downloa
   let download = page.waitForEvent('download')
   await exportPdf.click()
   await download
-  await expect(page.getByText('Exported Untitled.pdf')).toBeVisible()
+  await expect(page.getByText('Exported Untitled.pdf.')).toBeVisible()
 
   await page.keyboard.press('r')
   await drag(page, await screen(page, 20, -1), await screen(page, 40, 20))
   await expect(exportPdf).toHaveText('Export with 1 error')
+  await expect(page.getByRole('button', { name: /^Preflight, 1 error, \d+ issues?$/ })).toHaveText('1')
   await page.keyboard.press('Control+Alt+Y')
   await expect(exportPdf).toHaveCount(0)
   await page.keyboard.press('Control+Shift+E')
@@ -67,7 +68,7 @@ test('export writes every page or a range as a png or a jpeg, and a package as a
     bytes.push(Buffer.from(await (await d.createReadStream()).toArray().then((c) => Buffer.concat(c))))
   })
   await go.click()
-  await expect(page.getByText('Exported 2 pages as Untitled.zip')).toBeVisible()
+  await expect(page.getByText('Exported 2 pages as Untitled.zip.')).toBeVisible()
   await expect.poll(() => bytes.length).toBe(1)
   expect(names[0]).toBe('Untitled.zip')
   expect(bytes[0]?.subarray(0, 4).toString('latin1')).toBe('PK\x03\x04')

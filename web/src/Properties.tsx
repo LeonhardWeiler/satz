@@ -10,7 +10,7 @@ import { canLink, pickProfile } from './file'
 import { length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
-import { align, ALIGNS, BOOLEANS, combinable, combine, frameOf, rowOf, setGap } from './align'
+import { align, ALIGNS, frameOf, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
 import { ContentsSection, sameOf, TextFrameSection, TextSection } from './Text'
@@ -197,13 +197,6 @@ export function Properties({ editor }: { editor: Editor }) {
             </Button>
           </>
         )}
-        {box && combinable(editor) && (
-          <div role="toolbar" aria-label="Boolean" className="booleans">
-            {BOOLEANS.map(([op, title, icon]) => (
-              <Button key={op} variant="icon" action={title} onClick={() => combine(editor, op)} icon={icon} />
-            ))}
-          </div>
-        )}
       </header>
       {!box && <DocumentSection editor={editor} pagesOnly={!!overview} />}
       {!box && (
@@ -280,11 +273,6 @@ export function Properties({ editor }: { editor: Editor }) {
       {box && !cells && (
         <Section
           title="Layout"
-          actions={
-            !line && (
-              <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
-            )
-          }
         >
           {!nodes.every((n) => flows(editor, n)) && (
             <AlignBar editor={editor}>
@@ -309,8 +297,11 @@ export function Properties({ editor }: { editor: Editor }) {
               </>
             ) : (
               <>
-                {bindable('w', 'W', 'W', <Field label="W" value={box.w} unit="length" onCommit={frame('w')} />)}
-                {bindable('h', 'H', 'H', <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />)}
+                <div className="size-row">
+                  {bindable('w', 'W', 'W', <Field label="W" value={box.w} unit="length" onCommit={frame('w')} />)}
+                  <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
+                  {bindable('h', 'H', 'H', <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />)}
+                </div>
                 <Field
                   label={<Icon name="angle" />}
                   title="Rotation"
@@ -563,7 +554,10 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
   const items: (Item | null)[] = presets?.remove
     ? saved.map((p) => ({ label: p.name, run: () => setSettings({ gridPresets: saved.filter((q) => q !== p) }), danger: true }))
     : [
-        ...GRID_PRESETS.map(([name, kinds]) => ({ label: name, run: () => add(kinds.map(([kind, count]) => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))) })),
+        ...GRID_PRESETS.map(([name, kinds]) => {
+          const more = kinds.map(([kind, count]): Grid => ({ ...fresh, kind, count, gutter: (count > 6 ? 4 : 5) * MM }))
+          return { label: name ?? describe(more), run: () => add(more) }
+        }),
         null,
         ...saved.map((p) => ({ label: p.name, run: () => add(p.grids) })),
         ...(saved.length ? [null] : []),
@@ -623,7 +617,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
   )
 }
 
-const GRID_PRESETS: [string, [Grid['kind'], number][]][] = [
+const GRID_PRESETS: [string | null, [Grid['kind'], number][]][] = [
   ['1 column', [['columns', 1]]],
   ['2 columns', [['columns', 2]]],
   ['3 columns', [['columns', 3]]],
@@ -631,7 +625,7 @@ const GRID_PRESETS: [string, [Grid['kind'], number][]][] = [
   ['12 columns', [['columns', 12]]],
   ['3 × 3 modules', [['columns', 3], ['rows', 3]]],
   ['6 × 6 modules', [['columns', 6], ['rows', 6]]],
-  ['5 mm grid', [['grid', 1]]],
+  [null, [['grid', 1]]],
 ]
 
 const describe = (grids: Grid[]) =>

@@ -229,7 +229,7 @@ export const ACTIONS: Action[] = [
   { title: 'Settings', keys: 'Ctrl ,', group: 'View', run: () => ui.dialog('settings'), typing: 'any' },
 ]
 
-export const ONLY_WHEN_ABLE = new Set(['Reset to master', 'Table', ...BOOLEANS.map((b) => b[1])])
+export const ONLY_WHEN_ABLE = new Set(['Reset to master', ...TABLE_ACTIONS.map((a) => a.title), ...BOOLEANS.map((b) => b[1])])
 
 const GROUP_CAN: Record<string, (editor: Editor) => boolean> = {
   Arrange: (editor) => editor.selection.length > 0,
