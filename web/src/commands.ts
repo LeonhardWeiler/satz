@@ -193,8 +193,31 @@ const DEFINED = {
     title: 'Reset to master',
     keys: '',
     group: 'Pages',
-    can: (editor) => editor.selected().some((n) => n.overrideOf),
-    run: (editor) => editor.apply({ type: 'resetToMaster', ids: editor.selected().flatMap((n) => (n.overrideOf ? [n.id] : [])) }),
+    can: (editor) => editor.selected().some((n) => n.overrideOf) || (!editor.selection.length && editor.page.detached.length > 0),
+    run: (editor) => {
+      const ids = editor.selected().flatMap((n) => (n.overrideOf ? [n.id] : []))
+      editor.apply({ type: 'resetToMaster', ids: ids.length || editor.selection.length ? ids : [editor.page.id] })
+    },
+  },
+  applySizeToAllPages: {
+    title: 'Apply size to all pages',
+    keys: '',
+    group: 'Pages',
+    can: (editor) => !editor.master && editor.snapshot.pages.some((p) => p.width !== editor.page.width || p.height !== editor.page.height || p.bleed !== editor.page.bleed),
+    run: (editor) => {
+      const { width, height, bleed } = editor.page
+      editor.batch(() => editor.snapshot.pages.forEach((p) => editor.apply({ type: 'setPage', id: p.id, width, height, bleed })))
+    },
+  },
+  applyGridsToAllPages: {
+    title: 'Apply grids to all pages',
+    keys: '',
+    group: 'Pages',
+    can: (editor) => !editor.master && editor.snapshot.pages.some((p) => JSON.stringify(p.grids) !== JSON.stringify(editor.page.grids)),
+    run: (editor) => {
+      const { grids } = editor.page
+      editor.batch(() => editor.snapshot.pages.forEach((p) => editor.apply({ type: 'setGrids', id: p.id, grids })))
+    },
   },
   ...BOOLEAN_ACTIONS,
   ...ALIGN_ACTIONS,

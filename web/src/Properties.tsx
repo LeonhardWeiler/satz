@@ -11,6 +11,7 @@ import { length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
 import { MAX_PAGE } from './types'
+import { ACTIONS } from './commands'
 import { align, alignId, ALIGNS, frameOf, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
@@ -195,22 +196,12 @@ export function Properties({ editor }: { editor: Editor }) {
           actions={
             <>
               {isPage && page.detached.length > 0 && (
-                <Button
-                  variant="icon"
-                  label="Reset overrides"
-                  onClick={() => editor.apply({ type: 'resetToMaster', ids: [page.id] })}
-                  icon="reset"
-                />
+                <Button variant="icon" action="resetToMaster" onClick={() => ACTIONS.resetToMaster.run(editor)} icon="reset" />
               )}
               {isPage &&
                 targets.length === 1 &&
                 snapshot.pages.some((p) => p.width !== page.width || p.height !== page.height || p.bleed !== page.bleed) && (
-                  <Button
-                    variant="icon"
-                    label="Apply size to all pages"
-                    onClick={() => editor.batch(() => snapshot.pages.forEach((p) => editor.apply({ type: 'setPage', id: p.id, width: page.width, height: page.height, bleed: page.bleed })))}
-                    icon="pages"
-                  />
+                  <Button variant="icon" action="applySizeToAllPages" onClick={() => ACTIONS.applySizeToAllPages.run(editor)} icon="pages" />
                 )}
               {isPage && targets.length === 1 && sectionButton}
             </>
@@ -259,7 +250,7 @@ export function Properties({ editor }: { editor: Editor }) {
           )}
         </Section>
       )}
-      {!box && <GridSection editor={editor} sheets={sheets} all={isPage && targets.length === 1 ? snapshot.pages : []} />}
+      {!box && <GridSection editor={editor} sheets={sheets} all={isPage && targets.length === 1 && targets[0] === page.id ? snapshot.pages : []} />}
       {box && !cells && (
         <Section
           title="Layout"
@@ -564,7 +555,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
       actions={
         <>
           {grids && all.some((p) => key(p) !== shared) && (
-            <Button variant="icon" label="Apply grids to all pages" onClick={() => setGrids(grids, all)} icon="pages" />
+            <Button variant="icon" action="applyGridsToAllPages" onClick={() => ACTIONS.applyGridsToAllPages.run(editor)} icon="pages" />
           )}
           {presets &&
             createPortal(

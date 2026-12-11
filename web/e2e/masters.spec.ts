@@ -129,7 +129,7 @@ test('reset to master removes the override, undo brings it back and the page res
   await expect(rects(page)).toHaveCount(3)
 
   await page.keyboard.press('Escape')
-  await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Reset overrides' }).click()
+  await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Reset to master' }).click()
   await expect(rects(page)).toHaveCount(2)
 })
 
