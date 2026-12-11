@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vite-plus/test'
 import { SELECTION } from './types'
 
-const css = readFileSync(new URL('index.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readdirSync(new URL('.', import.meta.url))
+  .filter((f) => f.endsWith('.css'))
+  .map((f) => readFileSync(new URL(f, import.meta.url), 'utf8'))
+  .join('\n')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, sel = '', body = '']) =>
   body
     .split(';')
