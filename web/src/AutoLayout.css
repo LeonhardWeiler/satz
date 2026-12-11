@@ -1,0 +1,52 @@
+.auto-layout {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.align-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 72px;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--input);
+}
+
+.align-grid button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.align-grid button::after {
+  position: absolute;
+  inset: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+.align-grid button:hover::after {
+  background: var(--muted);
+}
+
+.align-grid button[aria-checked='true']::after {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--text);
+}
+
+.auto-layout-gap {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}

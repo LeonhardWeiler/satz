@@ -6,6 +6,7 @@ import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Scope, Swatch } from './model'
 import { docked, Popover, type Anchor } from './Popover'
+import './ColorPicker.css'
 
 const hex = (rgb: number) => rgb.toString(16).padStart(6, '0').toUpperCase()
 const clamp = (v: number) => Math.min(1, Math.max(0, v))

@@ -18,6 +18,7 @@ import { EffectList, PaintList } from './Paints'
 import { ContentsSection, sameOf, TextFrameSection, TextSection } from './Text'
 import { Bindable, ModeSelects } from './Variables'
 import { TableSection } from './Table'
+import './Properties.css'
 
 const turnOf = (n: Node): number | null => {
   if (n.kind !== 'group') return n.rotation

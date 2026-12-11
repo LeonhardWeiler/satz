@@ -120,6 +120,7 @@ titles are enforced by `web/src/design.test.ts` and `web/src/commands.test.ts`; 
 - A button label does not repeat the value chosen beside it (Export, not Export PNG).
 - Copy: sentence case, no trailing period on labels, US spelling, numbers as digits.
 - Styles: a component's rules live in `X.css` beside `X.tsx`, imported by it; `index.css`
-  keeps the tokens, the reset and the primitives several components share. Plain CSS with
+  keeps the tokens, the reset and the rules several components share, and `controls.tsx`
+  imports it first so every component's rules follow it. Plain CSS with
   the `:root` tokens, no utility classes (Tailwind lost on bundle size and on
   `design.test.ts` reach, #70).

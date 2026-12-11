@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Button, Check, Select } from './controls'
 import { useEditor, type Editor } from './editor'
 import { matches, NO_QUERY, type Match, type Query } from './find'
+import './Find.css'
 
 export function Find({ editor }: { editor: Editor }) {
   const input = useRef<HTMLInputElement>(null)

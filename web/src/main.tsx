@@ -8,7 +8,6 @@ import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
 import { openProject, show, storedFonts, warm } from './file'
 import { followBrowser } from './settings'
-import './index.css'
 
 followBrowser()
 restorePanels()

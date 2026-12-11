@@ -4,6 +4,7 @@ import { Icon, type IconName } from './icons'
 import { Modal } from './Popover'
 import { setSettings, useSettings, type Unit } from './settings'
 import { Shortcuts } from './Shortcuts'
+import './SettingsDialog.css'
 
 const UNITS: Record<Unit, string> = { mm: 'Millimeters', cm: 'Centimeters', in: 'Inches', pt: 'Points' }
 const PAGES = { general: ['General', 'settings'], screen: ['Screen size', 'fit'], shortcuts: ['Keyboard shortcuts', 'help'] } satisfies Record<string, [string, IconName]>

@@ -18,6 +18,7 @@ import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
+import './Canvas.css'
 
 const DRAG = 3
 const HIT = 6

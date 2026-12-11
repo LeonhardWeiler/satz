@@ -8,6 +8,7 @@ import { scopeOf, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { BINDABLE, type Bindable as Prop, type Modes, type Typeface, type Value, type Variable } from './model'
 import { closedByLeaving, docked, Popover } from './Popover'
+import './Variables.css'
 
 type Kind = 'color' | 'number' | 'font' | 'boolean'
 const KINDS: Record<Kind, string> = { color: 'Color', number: 'Number', font: 'Font', boolean: 'Boolean' }

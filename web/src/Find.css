@@ -1,0 +1,68 @@
+.find {
+  grid-area: stage;
+  align-self: start;
+  justify-self: end;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  width: 340px;
+  margin: 24px 8px;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.find-row > .field {
+  flex: 1;
+}
+
+.find-acts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  gap: 4px;
+  width: 164px;
+}
+
+.find-acts .button {
+  justify-self: stretch;
+  padding: 0 8px;
+}
+
+.find-acts:has(.find-count) {
+  grid-template-columns: 1fr;
+  grid-auto-columns: 24px;
+}
+
+.find-options {
+  gap: 12px;
+}
+
+.find-options > .select {
+  margin-left: auto;
+}
+
+.find .field:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+
+.find-count {
+  min-width: 56px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.find .field input::placeholder {
+  color: var(--muted);
+}

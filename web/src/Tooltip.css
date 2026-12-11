@@ -1,0 +1,21 @@
+.tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 16px;
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  animation: pop var(--open) var(--ease);
+}
+
+.tooltip .keys {
+  margin-left: 8px;
+  vertical-align: top;
+}

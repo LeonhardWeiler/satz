@@ -1,0 +1,128 @@
+.home[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--canvas);
+  color: var(--text);
+}
+
+.home-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.home-bar .brand {
+  margin-right: auto;
+  border: 0;
+}
+
+.home-main {
+  overflow: auto;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+.home-main h2 {
+  margin: 0 0 32px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.home:focus {
+  outline: none;
+}
+
+.home-main h3 {
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-grid + h3 {
+  margin-top: 32px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-card {
+  position: relative;
+}
+
+.home-card > button:first-child {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.home-card > button:first-child:is(:hover, :focus-visible) .home-thumb {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.home-card strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-card small {
+  color: var(--muted);
+}
+
+.home-thumb {
+  display: grid;
+  place-items: center;
+  height: 260px;
+  margin-bottom: 8px;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted);
+}
+
+.home-thumb img {
+  max-width: 100%;
+  max-height: 228px;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
+.home-new {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 260px;
+  padding: 24px;
+  border: 1px dashed var(--edge);
+  border-radius: 12px;
+}
+
+.home-new button {
+  justify-content: center;
+}

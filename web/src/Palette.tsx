@@ -8,6 +8,7 @@ import { Icon, KindIcon } from './icons'
 import { Modal } from './Popover'
 import { sizeOf } from './Text'
 import { pageName, type Fill, type Node } from './model'
+import './Palette.css'
 
 type Item = { id: string; group: string; title: string; keys?: string; hint?: string | undefined; icon?: ReactNode; off?: boolean; run: () => void }
 

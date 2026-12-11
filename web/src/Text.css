@@ -1,0 +1,98 @@
+.glyphs {
+  width: 320px;
+}
+
+.glyph-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  max-height: 280px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  font-size: 20px;
+}
+
+.glyph-grid button {
+  height: 36px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.glyph-grid button:hover {
+  background: var(--hover);
+}
+
+.tab-stops {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tab-stops label {
+  flex: 0 0 96px;
+}
+
+.glyph-name {
+  min-height: 16px;
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text-style {
+  display: grid;
+  gap: 8px;
+}
+
+.text-style + .text-style {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.text-style .chevron {
+  width: 20px;
+  height: 28px;
+  margin-left: -4px;
+}
+
+.text-style-sum {
+  margin: -8px 0 0 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.specimen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--input);
+  text-align: left;
+}
+
+.specimen > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.specimen-size {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.specimen svg {
+  color: var(--muted);
+  transform: rotate(90deg);
+}

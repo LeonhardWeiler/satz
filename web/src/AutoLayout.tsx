@@ -3,6 +3,7 @@ import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Layout, Node, Props, Size } from './model'
 import { Bindable } from './Variables'
+import './AutoLayout.css'
 
 const SPOTS = ['start', 'center', 'end'] as const
 const ROWS = ['top', 'center', 'bottom']

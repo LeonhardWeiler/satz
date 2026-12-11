@@ -3,6 +3,7 @@ import { ACTION_LIST, type Action } from './commands'
 import { comboOf, keysOf } from './keys'
 import { Button, Keys } from './controls'
 import { length, nudgeStep, setSettings, settings, useSettings } from './settings'
+import './Shortcuts.css'
 
 const gestures = (): Record<string, [string, string][]> => ({
   Canvas: [

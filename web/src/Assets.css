@@ -1,0 +1,24 @@
+.fonts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fonts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+
+.fonts li:not(:hover, :focus-within, .missing) button {
+  visibility: hidden;
+}
+
+.fonts .missing {
+  color: var(--bad);
+}
+
+.assets {
+  overflow: auto;
+}

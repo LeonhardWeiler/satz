@@ -21,6 +21,7 @@ import { Assets } from './Assets'
 import { Switcher } from './Switcher'
 import { Toolbar } from './Toolbar'
 import { Tooltip } from './Tooltip'
+import './App.css'
 
 const Settings = lazy(() => import('./SettingsDialog').then((m) => ({ default: m.Settings })))
 const History = lazy(() => import('./History').then((m) => ({ default: m.History })))

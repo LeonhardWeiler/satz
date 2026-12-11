@@ -8,6 +8,7 @@ import { addFonts, canFindFonts, findFonts, readLocalFonts, relink, removeFont, 
 import { Swatches } from './Swatches'
 import { TextStyles } from './Text'
 import { Variables } from './Variables'
+import './Assets.css'
 
 export function Assets({ editor }: { editor: Editor }) {
   const fonts = useEditor(editor, (e) => e.snapshot.fonts)

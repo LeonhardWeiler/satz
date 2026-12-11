@@ -1,0 +1,68 @@
+.settings-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 24px 24px;
+  overflow: auto;
+}
+
+.settings-pane > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -24px;
+  padding: 12px 24px;
+  background: var(--raised);
+}
+
+.settings-pane > header > h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 16px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--border);
+}
+
+.settings-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-row input[type='checkbox'] {
+  justify-self: end;
+  margin: 0;
+}
+
+.settings-measure {
+  padding: 16px 0;
+  overflow-x: auto;
+}
+
+.measure {
+  border: 1px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.measure[data-bar] {
+  height: 24px;
+  border-width: 0 1px;
+  border-style: solid;
+  background: linear-gradient(var(--accent), var(--accent)) center / 100% 1.5px no-repeat;
+}
