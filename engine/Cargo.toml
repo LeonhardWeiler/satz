@@ -47,3 +47,10 @@ zune-jpeg = "0.5.15"
 [dev-dependencies]
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 unicode_names2 = "4.0.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"

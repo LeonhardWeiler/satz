@@ -133,7 +133,6 @@ type Drawn = (u32, Vec<u32>, [Option<Rc<doc::Page>>; 2]);
 pub struct Engine {
     doc: Doc,
     plates: HashMap<(String, bool), (u32, Vec<u32>)>,
-    overlay: Vec<u32>,
     lists: HashMap<String, Drawn>,
     seen: Option<Rc<Snapshot>>,
     fresh: HashSet<String>,
@@ -270,7 +269,7 @@ impl Engine {
 
     #[wasm_bindgen(js_name = displayList)]
     pub fn display_list(&mut self, page: &str) -> Uint32Array {
-        unsafe { Uint32Array::view(&self.drawn(page).1) }
+        Uint32Array::from(&self.drawn(page).1[..])
     }
 
     #[wasm_bindgen(js_name = listVersion)]
@@ -285,7 +284,7 @@ impl Engine {
             let list = encode(&self.doc.plate(page, k));
             self.plates.insert(key.clone(), (version, list));
         }
-        unsafe { Uint32Array::view(&self.plates[&key].1) }
+        Uint32Array::from(&self.plates[&key].1[..])
     }
 
     #[wasm_bindgen(js_name = imageSource)]
@@ -375,8 +374,7 @@ impl Engine {
         let ops = self
             .doc
             .text_overlay(id, anchor as usize, focus as usize, caret_width, page)?;
-        self.overlay = encode(&ops);
-        Ok(unsafe { Uint32Array::view(&self.overlay) })
+        Ok(Uint32Array::from(&encode(&ops)[..]))
     }
 
     #[cfg(feature = "io")]
@@ -697,10 +695,12 @@ mod tests {
             let mut spans = spans.as_array().unwrap().clone();
             let new = v["spans"].as_array().unwrap().clone();
             spans.splice(n("spansAt")..n("spansAt") + n("spansCut"), new);
-            assert_eq!(String::from_utf16(&text).unwrap(), s.text);
+            assert_eq!(String::from_utf16(&text).unwrap(), s.text, "{:?}", o.text);
             assert_eq!(
                 spans,
-                *serde_json::to_value(&s.spans).unwrap().as_array().unwrap()
+                *serde_json::to_value(&s.spans).unwrap().as_array().unwrap(),
+                "{:?}",
+                o.text
             );
         }
     }

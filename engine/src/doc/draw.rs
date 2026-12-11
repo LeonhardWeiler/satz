@@ -186,7 +186,6 @@ pub struct Node {
     pub kind: Kind,
 }
 
-#[allow(clippy::large_enum_variant)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -196,7 +195,7 @@ pub enum Kind {
         #[serde(skip)]
         content: Rc<Story>,
         #[serde(flatten)]
-        frame: TextFrame,
+        frame: Box<TextFrame>,
         story: String,
         prev: Option<String>,
         next: Option<String>,
@@ -816,20 +815,19 @@ impl Doc {
                 .flat_map(|page| page.children.iter().map(|n| (n.id.as_str(), n)))
                 .collect();
             let m = self.meta(p);
-            let v = serde_json::to_value(m.get_value()).unwrap_or_default();
             let modes = self.modes(p);
             Rc::new(Page {
                 id: p.to_string(),
-                name: v["name"].as_str().unwrap_or_default().into(),
+                name: self.json(p, "name"),
                 width: num(&m, "width"),
                 height: num(&m, "height"),
                 bleed: num(&m, "bleed"),
                 side: place.and_then(|p| p.side),
                 x: place.map_or(0.0, |p| p.x),
                 master: self.master_of(p).map(|m| m.to_string()),
-                detached: serde_json::from_value(v[DETACHED].clone()).unwrap_or_default(),
-                grids: serde_json::from_value(v[GRIDS].clone()).unwrap_or_default(),
-                guides: serde_json::from_value(v[GUIDES].clone()).unwrap_or_default(),
+                detached: self.detached(p),
+                grids: self.json(p, GRIDS),
+                guides: self.json(p, GUIDES),
                 section: self.section(p),
                 children: self
                     .children(p)
@@ -1349,7 +1347,7 @@ impl Doc {
                 let id = TreeID::try_from(n.id.as_str()).ok()?;
                 let f = flows.get(&id)?;
                 *content = f.content.clone();
-                *frame = self.text_frame_of(id);
+                **frame = self.text_frame_of(id);
                 *story = f.head.to_string();
                 *prev = f.prev.map(|p| p.to_string());
                 *next = f.next.map(|n| n.to_string());
@@ -1394,7 +1392,7 @@ impl Doc {
             Some(NodeKind::Text) => match flows.get(&id) {
                 Some(f) => Kind::Text {
                     content: f.content.clone(),
-                    frame: self.text_frame_of(id),
+                    frame: Box::new(self.text_frame_of(id)),
                     story: f.head.to_string(),
                     prev: f.prev.map(|p| p.to_string()),
                     next: f.next.map(|n| n.to_string()),
@@ -1419,7 +1417,7 @@ impl Doc {
                     let placed = text::set(&content.text, &content.spans, bounds, &frame, 0).0;
                     Kind::Text {
                         content: Rc::new(content),
-                        frame,
+                        frame: Box::new(frame),
                         story: id.to_string(),
                         prev: None,
                         next: None,

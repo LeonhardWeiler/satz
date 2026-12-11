@@ -84,7 +84,6 @@ pub struct Settings {
     pub link_images: Option<bool>,
 }
 
-#[allow(clippy::large_enum_variant)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Deserialize)]
 #[serde(
@@ -478,7 +477,7 @@ pub struct Props {
 }
 
 const MAX_LENGTH: f64 = 20000.0 * MM;
-const MAX_PAGE: f64 = 14400.0;
+pub const MAX_PAGE: f64 = 14400.0;
 const MAX_BLEED: f64 = 100.0 * MM;
 const MAX_TEXT: f64 = 5000.0;
 
@@ -794,7 +793,8 @@ fn today() -> [u32; 3] {
 
 type Sheets = (Rc<HashMap<TreeID, Flow>>, HashMap<TreeID, Rc<Page>>);
 
-pub const MM: f64 = 72.0 / 25.4;
+pub const PT_PER_IN: f64 = 72.0;
+pub const MM: f64 = PT_PER_IN / 25.4;
 
 const PRINT_PPI: f64 = 300.0;
 
@@ -987,7 +987,11 @@ fn field<T: DeserializeOwned>(v: &LoroValue, key: &str) -> Option<T> {
 }
 
 fn from_loro<T: DeserializeOwned>(v: LoroValue) -> Option<T> {
-    T::deserialize(De(v)).ok()
+    typed(v).ok()
+}
+
+fn typed<T: DeserializeOwned>(v: LoroValue) -> Res<T> {
+    T::deserialize(De(v)).map_err(err)
 }
 
 struct De(LoroValue);
@@ -1425,7 +1429,10 @@ impl Doc {
         Ok(d)
     }
 
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this is Doc::read, which runs check_file"
+    )]
     pub(super) fn read(bytes: &[u8]) -> Res<Doc> {
         let doc = LoroDoc::new();
         doc.import(bytes).map_err(|_| Error::NotSatz)?;
@@ -1477,7 +1484,10 @@ impl Doc {
             .unwrap_or_else(|| (self.doc).export(ExportMode::Snapshot).expect("export"))
     }
 
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "updates come from this document's own autosave or main thread, not from a file"
+    )]
     pub fn sync(&mut self, bytes: &[u8]) -> Res<()> {
         let meta = LoroDoc::decode_import_blob_meta(bytes, false).map_err(err)?;
         if meta.mode.is_snapshot() {
@@ -2108,7 +2118,7 @@ impl Doc {
 
     fn json<T: DeserializeOwned + Default>(&self, id: TreeID, key: &str) -> T {
         value(&self.meta(id), key)
-            .and_then(|v| serde_json::from_value(serde_json::to_value(v).ok()?).ok())
+            .and_then(from_loro)
             .unwrap_or_default()
     }
 
@@ -2175,7 +2185,7 @@ impl Doc {
 
     fn setting<T: DeserializeOwned>(&self, key: &str, default: T) -> T {
         value(&self.doc.get_map("document"), key)
-            .and_then(|v| serde_json::from_value(serde_json::to_value(v).ok()?).ok())
+            .and_then(from_loro)
             .unwrap_or(default)
     }
 
@@ -2585,9 +2595,7 @@ impl Doc {
     fn reframe(&self, id: String, x: f64, y: f64, w: f64, h: f64, crop: bool) -> Res<Vec<String>> {
         let id = self.layer(&id)?;
         check_frame([x, y, w, h])?;
-        let fills: Vec<Fill> = value(&self.meta(id), "fills")
-            .and_then(|v| serde_json::from_value(serde_json::to_value(v).ok()?).ok())
-            .unwrap_or_default();
+        let fills: Vec<Fill> = self.json(id, "fills");
         let cropped = crop && fills.iter().any(|f| f.kind == FillKind::Image);
         if cropped && (w <= 0.0 || h <= 0.0) {
             return Err(Error::CropToNothing);
@@ -2700,9 +2708,7 @@ impl Doc {
             },
         )?;
         if !areas.is_empty() {
-            self.meta(id)
-                .insert("areas", loro(serde_json::to_value(areas).map_err(err)?)?)
-                .map_err(err)?;
+            self.meta(id).insert("areas", loro(areas)?).map_err(err)?;
         }
         self.set_frame(id, bounds(&path).map(f64::from))?;
         Ok(vec![])
@@ -2809,14 +2815,14 @@ impl Doc {
             ..Props::default()
         };
         if self.kind(id) == Some(NodeKind::Shape) {
-            let v = serde_json::to_value(m.get_value()).map_err(err)?;
+            let v = m.get_value();
             let flipped = |p: &[f32]| {
                 geom::map(
                     p,
                     |[u, v]| if vertical { [u, 1.0 - v] } else { [1.0 - u, v] },
                 )
             };
-            match serde_json::from_value(v).map_err(err)? {
+            match typed(v)? {
                 Shape::Rect { corners, .. } if corners.len() == 4 => {
                     let order = if vertical { [3, 2, 1, 0] } else { [1, 0, 3, 2] };
                     props.corners = Some(order.map(|i| corners[i]).to_vec());
@@ -2834,11 +2840,7 @@ impl Doc {
                 Shape::Path { path, areas } => {
                     props.path = Some(flipped(&path));
                     if !areas.is_empty() {
-                        m.insert(
-                            "areas",
-                            loro(serde_json::to_value(flipped(&areas)).map_err(err)?)?,
-                        )
-                        .map_err(err)?;
+                        m.insert("areas", loro(flipped(&areas))?).map_err(err)?;
                     }
                 }
                 _ => {}
@@ -2873,8 +2875,7 @@ impl Doc {
         let frame = self.bounds(id).map(|v| v as f32);
         let path = match self.kind(id) {
             Some(NodeKind::Shape) => {
-                let v = serde_json::to_value(self.meta(id).get_value()).map_err(err)?;
-                let shape: Shape = serde_json::from_value(v).map_err(err)?;
+                let shape: Shape = typed(self.meta(id).get_value())?;
                 outline(&shape, frame)
             }
             Some(NodeKind::Text) => self.glyphs(&id.to_string(), frame)?,

@@ -49,6 +49,12 @@ run(
 )
 
 run(
+  'no-engine-literal',
+  ['const w = width * PT_PER_IN', 'const ppi = [72, 150, 300]', 'const n = 72 + 1', "const s = 'Regular'"],
+  ['const w = (width * 72) / 300', 'const s = (240 * 72) / size', 'const x = v / 14400', 'const a = 2.834645669291339 * n'],
+)
+
+run(
   'way-out',
   [
     'class Editor { loadImage(bytes) { this.set({ placing: [{ url: URL.createObjectURL(new Blob([bytes])) }] }) } set(patch) { for (const p of this.placing) URL.revokeObjectURL(p.url) } }',

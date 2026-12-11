@@ -1,4 +1,4 @@
-use crate::color::{ColorMode, Ink};
+use crate::color::{ColorMode, Ink, byte};
 use crate::display_list::{CUBIC, LINE, MOVE, Op, Paint, Shadow, Stop as ListStop, close, recolor};
 use crate::doc::Preset;
 use crate::geom::segments;
@@ -24,9 +24,11 @@ use krilla::{Document, SerializeSettings};
 use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hasher};
 use tiny_skia::Pixmap;
 
 const MM: f32 = crate::doc::MM as f32;
+const PT_PER_IN: f32 = crate::doc::PT_PER_IN as f32;
 const MARK_SPACE: f32 = 10.0 * MM;
 const MARK_OFFSET: f32 = 3.0 * MM;
 const MARK_LENGTH: f32 = 5.0 * MM;
@@ -208,7 +210,7 @@ struct Env<'a> {
     page: [f32; 4],
     image_ppi: f32,
     jpeg_quality: u8,
-    rasters: &'a RefCell<HashMap<String, Option<Image>>>,
+    rasters: &'a RefCell<HashMap<[u64; 2], Option<Image>>>,
 }
 
 impl Env<'_> {
@@ -307,7 +309,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                 };
                 let [a, b, c, d, e, f] = *transform;
                 let need = (env.image_ppi > 0.0)
-                    .then(|| [a.hypot(b), c.hypot(d)].map(|v| v * env.image_ppi / 72.0));
+                    .then(|| [a.hypot(b), c.hypot(d)].map(|v| v * env.image_ppi / PT_PER_IN));
                 if let Some(img) = image::pdf(id, env.cmyk, need, env.jpeg_quality) {
                     s.push_transform(&Transform::from_row(a, b, c, d, e, f));
                     s.draw_image(img, Size::from_wh(1.0, 1.0).unwrap());
@@ -452,13 +454,31 @@ fn paper(s: &mut Surface, env: &Env, ops: &[Op], area: [f32; 4]) {
     }
 }
 
+struct Keyed([DefaultHasher; 2]);
+
+impl std::io::Write for Keyed {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        for h in &mut self.0 {
+            h.write(bytes);
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn cached(
     env: &Env,
     ops: &[Op],
     params: impl Serialize,
     make: impl FnOnce() -> Option<Image>,
 ) -> Option<Image> {
-    let key = serde_json::to_string(&(ops, params)).unwrap();
+    let mut key = Keyed([DefaultHasher::new(), DefaultHasher::new()]);
+    key.0[1].write_u8(0xff);
+    serde_json::to_writer(&mut key, &(ops, params)).unwrap();
+    let key = key.0.map(|h| h.finish());
     if let Some(image) = env.rasters.borrow().get(&key) {
         return image.clone();
     }
@@ -477,7 +497,7 @@ fn within(page: [f32; 4], [x, y, w, h]: [f32; 4]) -> Option<[f32; 4]> {
 }
 
 fn place(s: &mut Surface, image: Image, x: f32, y: f32, ppi: f32) {
-    let scale = 72.0 / ppi;
+    let scale = PT_PER_IN / ppi;
     let (pw, ph) = image.size();
     s.push_transform(&Transform::from_translate(x, y));
     s.draw_image(
@@ -499,7 +519,7 @@ fn plane(
     if let Some(c) = tint_with {
         tint(&mut px, c);
     }
-    blur(&mut px, sigma * ppi / 72.0);
+    blur(&mut px, sigma * ppi / PT_PER_IN);
     Some(px)
 }
 
@@ -576,10 +596,6 @@ fn fill(p: &Paint, preset: Preset) -> Fill {
         opacity,
         rule: FillRule::NonZero,
     }
-}
-
-fn byte(v: f32) -> u8 {
-    (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
 fn process(c: [f32; 4]) -> cmyk::Color {
@@ -1036,7 +1052,7 @@ mod tests {
         assert!(has(&pdf(14.0, 0, ColorMode::Rgb), "/Width 2"));
         assert!(has(&pdf(20.0, 0, ColorMode::Rgb), "/Width 4"));
         for mode in [ColorMode::Rgb, ColorMode::Cmyk] {
-            assert!(has(&pdf(0.0, 80, mode), "DCTDecode"));
+            assert!(has(&pdf(0.0, 80, mode), "DCTDecode"), "{mode:?}");
         }
     }
 
@@ -1161,8 +1177,8 @@ mod tests {
         ]];
         for preset in [Preset::X4, Preset::X1a] {
             let pdf = clean(&export(&pages, preset, false, ColorMode::Cmyk));
-            assert!(pdf.contains("/ca 1 /op true /OPM 1"), "{pdf}");
-            assert!(!pdf.contains("0.99987"));
+            assert!(pdf.contains("/ca 1 /op true /OPM 1"), "{preset:?}: {pdf}");
+            assert!(!pdf.contains("0.99987"), "{preset:?}");
         }
         let screen = clean(&export(&pages, Preset::Screen, false, ColorMode::Cmyk));
         assert!(!screen.contains("/op"));

@@ -195,7 +195,7 @@ export class Renderer {
         this.drawn.add(key)
         let list = this.lists.get(key)
         if (list?.version !== version) {
-          list = { version, ops: decode((plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)).slice()) }
+          list = { version, ops: decode((plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id))) }
           this.lists.set(key, list)
         }
         const { ops } = list

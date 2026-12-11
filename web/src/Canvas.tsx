@@ -499,13 +499,13 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         })
         if (caretOn || ed.anchor !== ed.focus) {
           text = editor.spread.map((p) => ({
-            ops: editor.engine.textOverlay(ed.id, ed.anchor, ed.focus, 1 / view.zoom, p.id).slice(),
+            ops: editor.engine.textOverlay(ed.id, ed.anchor, ed.focus, 1 / view.zoom, p.id),
             x: p.x,
           }))
         }
       }
       const found = editor.found.slice(0, 200).flatMap((m) =>
-        editor.spread.map((p) => ({ ops: editor.engine.textOverlay(m.story, m.at, m.end, 0, p.id).slice(), x: p.x })),
+        editor.spread.map((p) => ({ ops: editor.engine.textOverlay(m.story, m.at, m.end, 0, p.id), x: p.x })),
       )
       const spread = editor.spread
       const pen = editor.pen

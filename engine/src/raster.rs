@@ -1,3 +1,4 @@
+use crate::color::{byte, unit};
 use crate::display_list::{CUBIC, LINE, MOVE, Op, Paint as ListPaint, close};
 use crate::geom;
 use crate::text::outline;
@@ -10,14 +11,15 @@ use tiny_skia::{
 
 pub type Images<'a> = &'a dyn Fn(u32, [f32; 2]) -> Option<Rc<Pixmap>>;
 
+const PT_PER_IN: f32 = crate::doc::PT_PER_IN as f32;
 const MAX_PIXELS: f32 = (1 << 26) as f32;
 
 pub fn fit(w: f32, h: f32, ppi: f32) -> f32 {
-    ppi.min((MAX_PIXELS / (w * h)).sqrt() * 72.0)
+    ppi.min((MAX_PIXELS / (w * h)).sqrt() * PT_PER_IN)
 }
 
 pub fn rasterize(ops: &[Op], [x, y, w, h]: [f32; 4], ppi: f32, images: Images) -> Option<Pixmap> {
-    let scale = fit(w, h, ppi) / 72.0;
+    let scale = fit(w, h, ppi) / PT_PER_IN;
     let mut px = Pixmap::new(
         (w * scale).ceil().max(1.0) as u32,
         (h * scale).ceil().max(1.0) as u32,
@@ -198,8 +200,8 @@ fn means(s: [u32; 4], mean: &[u8]) -> [u8; 4] {
 pub fn tint(px: &mut Pixmap, color: [f32; 4]) {
     let by_coverage: Vec<[u8; 4]> = (0..=255)
         .map(|v| {
-            let a = v as f32 / 255.0 * color[3];
-            let c = |x: f32| (x * a * 255.0).round() as u8;
+            let a = unit(v) * color[3];
+            let c = |x: f32| byte(x * a);
             [c(color[0]), c(color[1]), c(color[2]), c(1.0)]
         })
         .collect();
@@ -555,9 +557,9 @@ mod tests {
             let mut t = px.clone();
             tint(&mut t, color);
             for (v, p) in t.data().chunks(4).enumerate() {
-                let a = v as f32 / 255.0 * color[3];
-                let c = |c: usize| (color[c] * a * 255.0).round() as u8;
-                assert_eq!(p, [c(0), c(1), c(2), (a * 255.0).round() as u8]);
+                let a = unit(v as u8) * color[3];
+                let c = |c: usize| byte(color[c] * a);
+                assert_eq!(p, [c(0), c(1), c(2), byte(a)], "{color:?} at {v}");
             }
         }
     }

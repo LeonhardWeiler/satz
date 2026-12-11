@@ -10,6 +10,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+pub fn byte(v: f32) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+pub fn unit(b: u8) -> f32 {
+    f32::from(b) / 255.0
+}
+
 const FOGRA51: &[u8] = include_bytes!("../icc/FOGRA51.icc");
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -128,13 +136,11 @@ impl Color {
         match (self, mode) {
             (Color::Rgb(c), ColorMode::Cmyk) => Some(Color::Cmyk {
                 cmyk: separate(c >> 8),
-                alpha: (c & 0xff) as f32 / 255.0,
+                alpha: unit((c & 0xff) as u8),
             }),
             (Color::Cmyk { cmyk, alpha }, ColorMode::Rgb) => {
                 let [r, g, b] = to_rgb(*cmyk);
-                Some(Color::Rgb(u32::from_be_bytes(
-                    [r, g, b, *alpha].map(|v| (v * 255.0).round() as u8),
-                )))
+                Some(Color::Rgb(u32::from_be_bytes([r, g, b, *alpha].map(byte))))
             }
             _ => None,
         }
@@ -220,7 +226,7 @@ impl Color {
 
     pub fn rgba(&self, s: &Scope) -> [f32; 4] {
         match self.resolve(s) {
-            Color::Rgb(c) => c.to_be_bytes().map(|v| v as f32 / 255.0),
+            Color::Rgb(c) => c.to_be_bytes().map(unit),
             Color::Cmyk { cmyk, alpha } => {
                 let [r, g, b] = to_rgb(cmyk);
                 [r, g, b, alpha]
@@ -288,8 +294,8 @@ impl Cms {
         c.lut = std::array::from_fn(|i| {
             std::array::from_fn(|v| {
                 let mut rgb = [0.0; 3];
-                rgb[i] = v as f32 / 255.0;
-                (c.compensate(rgb)[i] * 255.0).round() as u8
+                rgb[i] = unit(v as u8);
+                byte(c.compensate(rgb)[i])
             })
         });
         Ok(c)
@@ -358,7 +364,7 @@ pub fn separate(rgb: u32) -> [f32; 4] {
             return cmyk;
         }
     }
-    to_cmyk([16, 8, 0].map(|s| (rgb >> s & 0xff) as f32 / 255.0))
+    to_cmyk([16, 8, 0].map(|s| unit((rgb >> s & 0xff) as u8)))
 }
 
 pub fn to_rgb(cmyk: [f32; 4]) -> [f32; 3] {
@@ -445,9 +451,9 @@ mod tests {
 
     #[test]
     fn the_darkest_print_color_previews_as_black_and_paper_as_white() {
-        let bytes = |cmyk| to_rgb(cmyk).map(|v| (v * 255.0).round());
-        assert_eq!(bytes(to_cmyk([0.0; 3])), [0.0; 3]);
-        assert_eq!(bytes([0.0; 4]), [255.0; 3]);
+        let bytes = |cmyk| to_rgb(cmyk).map(byte);
+        assert_eq!(bytes(to_cmyk([0.0; 3])), [0; 3]);
+        assert_eq!(bytes([0.0; 4]), [255; 3]);
         assert!(
             to_rgb([0.0, 0.0, 0.0, 1.0])
                 .iter()
@@ -458,8 +464,8 @@ mod tests {
     #[test]
     fn pixels_preview_as_single_colors_do() {
         let cmyk: [f32; 4] = [0.1, 0.6, 0.9, 0.05];
-        let rgb = preview_pixels(&cmyk.map(|v| (v * 255.0).round() as u8));
-        let one = to_rgb(cmyk).map(|v| (v * 255.0).round() as i32);
+        let rgb = preview_pixels(&cmyk.map(byte));
+        let one = to_rgb(cmyk).map(|v| i32::from(byte(v)));
         assert!(
             rgb.iter().zip(one).all(|(&a, b)| (a as i32 - b).abs() <= 2),
             "{rgb:?} vs {one:?}"

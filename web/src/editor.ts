@@ -15,7 +15,7 @@ export type Tool = 'move' | 'frame' | 'text' | 'pen' | 'eyedropper' | 'table' | 
 export type Pen = { id: string; anchors: Anchor[] }
 
 export { MM } from './types'
-import { ANCHOR, MM } from './types'
+import { ANCHOR, MM, PT_PER_IN } from './types'
 export const CLIP = 'application/x-satz-layers'
 const FRAMED = ['create', 'placeImage', 'setFrame']
 const GRID: Record<string, number> = { x: 10, y: 10, w: 100, h: 100 }
@@ -339,7 +339,7 @@ export class Editor {
 
   loadImage(bytes: Uint8Array<ArrayBuffer>, name: string, link = false) {
     const { hash, width, height } = this.change(() => this.engine.addImage(bytes, link ? name : undefined))
-    const [w, h] = [(width * 72) / 300, (height * 72) / 300]
+    const [w, h] = [(width * PT_PER_IN) / 300, (height * PT_PER_IN) / 300]
     const fit = Math.min(1, this.page.width / w, this.page.height / h)
     this.setTool('move')
     this.set({ placing: [...this.placing, { hash, name, w: w * fit, h: h * fit, url: URL.createObjectURL(new Blob([bytes])) }] })

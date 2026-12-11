@@ -363,9 +363,7 @@ impl Doc {
     }
 
     pub(super) fn detached(&self, p: TreeID) -> Vec<String> {
-        value(&self.meta(p), DETACHED)
-            .and_then(|v| serde_json::from_value(serde_json::to_value(v).ok()?).ok())
-            .unwrap_or_default()
+        self.json(p, DETACHED)
     }
 
     pub(super) fn set_document(&self, s: Settings) -> Res<Vec<String>> {
@@ -557,7 +555,7 @@ impl Doc {
     }
 
     pub(super) fn section(&self, p: TreeID) -> Option<Section> {
-        serde_json::from_value(serde_json::to_value(value(&self.meta(p), SECTION)?).ok()?).ok()
+        self.json(p, SECTION)
     }
 
     pub(super) fn set_grids(&self, id: String, grids: Vec<Grid>) -> Res<Vec<String>> {
@@ -779,8 +777,8 @@ mod tests {
         let mut d = Doc::sample();
         assert_eq!(d.snapshot().raster_ppi, 300.0);
         for bad in [0.0, 71.0, 1201.0] {
-            assert_eq!(d.apply(ppi(bad)).err(), Some(Error::RasterPpi));
-            assert_eq!(d.snapshot().raster_ppi, 300.0);
+            assert_eq!(d.apply(ppi(bad)).err(), Some(Error::RasterPpi), "{bad}");
+            assert_eq!(d.snapshot().raster_ppi, 300.0, "{bad}");
         }
         d.apply(ppi(1200.0)).unwrap();
         assert_eq!(d.snapshot().raster_ppi, 1200.0);
@@ -1388,10 +1386,10 @@ mod tests {
                 use_master(&mut d, &p, Some(&b)).unwrap();
             }
             let pg = page(&d);
-            assert!(pg.detached.is_empty());
-            assert_eq!(pg.children[0].override_of, None);
+            assert!(pg.detached.is_empty(), "delete: {delete}");
+            assert_eq!(pg.children[0].override_of, None, "delete: {delete}");
             d.apply(Command::ResetToMaster { ids: vec![p] }).unwrap();
-            assert_eq!(ids(&page(&d).children), [copy]);
+            assert_eq!(ids(&page(&d).children), [copy], "delete: {delete}");
         }
     }
 

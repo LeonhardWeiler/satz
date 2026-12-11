@@ -6,7 +6,7 @@
     clippy::panic
 )]
 
-use crate::color::{Color, ColorMode};
+use crate::color::{Color, ColorMode, byte};
 use crate::display_list::{CLOSE, CUBIC, LINE, MOVE};
 use crate::doc::{Command, Doc, NewKind, Props};
 use crate::geom::{bounds, fit, valid};
@@ -343,7 +343,7 @@ fn svg_paint(p: &usvg::Paint, alpha: f32, t: [f32; 6]) -> Option<Fill> {
         s.iter()
             .map(|s| {
                 let c = s.color();
-                let a = (s.opacity().get() * alpha * 255.0).round() as u8;
+                let a = byte(s.opacity().get() * alpha);
                 FillStop {
                     at: s.offset().get(),
                     color: rgba([c.red, c.green, c.blue, a]),
@@ -352,12 +352,7 @@ fn svg_paint(p: &usvg::Paint, alpha: f32, t: [f32; 6]) -> Option<Fill> {
             .collect()
     };
     Some(match p {
-        usvg::Paint::Color(c) => Fill::solid(rgba([
-            c.red,
-            c.green,
-            c.blue,
-            (alpha * 255.0).round() as u8,
-        ])),
+        usvg::Paint::Color(c) => Fill::solid(rgba([c.red, c.green, c.blue, byte(alpha)])),
         usvg::Paint::LinearGradient(g) => {
             let (dx, dy) = (g.x2() - g.x1(), g.y2() - g.y1());
             let base = [dx, dy, -dy, dx, g.x1(), g.y1()];
@@ -643,7 +638,12 @@ impl<'a> Device<'a> for Sink {
 }
 
 #[cfg(test)]
-#[allow(clippy::indexing_slicing, clippy::unwrap_used, clippy::panic)]
+#[expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 mod tests {
     use super::*;
     use crate::doc::{Kind, Node};

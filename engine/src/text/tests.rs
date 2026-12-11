@@ -13,6 +13,12 @@ fn fixture_unicode_names() {
     crate::fixture("unicode-names.txt", names.as_bytes());
 }
 
+#[test]
+fn the_fallback_names_the_first_bundled_face() {
+    let t = FONTS.with_borrow(|f| f[0].0.clone());
+    assert_eq!([t.family.as_str(), t.style.as_str()], FALLBACK);
+}
+
 fn drawn(
     text: &str,
     spans: &[Span],

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from './controls'
 import { Engine } from './engine/engine'
-import { firstPage, type Editor } from './editor'
-import { ask, begin, findGranted, open, openProject, projects, removeProject, show, type Project } from './file'
+import { type Editor } from './editor'
+import { ask, begin, cover, findGranted, open, openProject, projects, removeProject, show, type Project } from './file'
 import { Icon } from './icons'
 import { Modal } from './Popover'
 import type { Snapshot } from './types'
@@ -21,11 +21,6 @@ export const ago = (at: number) => {
   if (m < 60) return `Edited ${m} min ago`
   if (m < 1440) return `Edited ${Math.floor(m / 60)} h ago`
   return `Edited ${new Date(at).toLocaleDateString()}`
-}
-
-const cover = (e: Engine) => {
-  const p = firstPage(JSON.parse(e.snapshot()) as Snapshot)
-  return e.png(p.id, (240 * 72) / Math.max(p.width, p.height))
 }
 
 const load = (set: (list: Project[]) => void) => projects().then(set, () => set([]))
@@ -48,7 +43,7 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
         const e = url ? new Engine() : Engine.sample()
         try {
           if (url) e.load(new Uint8Array(await (await fetch(url)).arrayBuffer()), [])
-          return cover(e)
+          return cover(e, JSON.parse(e.snapshot()) as Snapshot)
         } catch {
           return undefined
         } finally {

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { typeface } from './engine/engine'
 import { firstPage, UNTITLED, type Editor } from './editor'
 import type { Typeface } from './model'
+import { PT_PER_IN, type Snapshot } from './types'
 import type { Out, Preview, Previewed, Source } from './exportWorker'
 
 export type Handle = FileSystemFileHandle & {
@@ -117,9 +118,9 @@ export async function begin(editor: Editor, bytes: Uint8Array, file = UNTITLED) 
   show(editor, crypto.randomUUID())
 }
 
-function thumb(editor: Editor) {
-  const p = firstPage(editor.snapshot)
-  return editor.engine.png(p.id, (240 * 72) / Math.max(p.width, p.height))
+export function cover(engine: Editor['engine'], snapshot: Snapshot) {
+  const p = firstPage(snapshot)
+  return engine.png(p.id, (240 * PT_PER_IN) / Math.max(p.width, p.height))
 }
 
 export function autosave(editor: Editor) {
@@ -146,7 +147,7 @@ export function autosave(editor: Editor) {
       } else files.put(editor.engine.updates(seen!), [id, appended + 1])
       files.transaction.commit()
       await finished(files.transaction)
-      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: thumb(editor) } satisfies Project, id))
+      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: cover(editor.engine, editor.snapshot) } satisfies Project, id))
       appended = whole ? 0 : appended + 1
       base = file()
       seen = vv

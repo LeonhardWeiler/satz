@@ -36,6 +36,8 @@ const SERIF: [(&[u8], &str); 4] = [
     ),
 ];
 pub const BUNDLED: usize = SERIF.len();
+#[cfg(test)]
+pub const FALLBACK: [&str; 2] = ["Source Serif 4", "Regular"];
 pub const MISSING: u32 = 1 << 31;
 pub const VARIED: u32 = 1 << 30;
 

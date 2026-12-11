@@ -2247,7 +2247,7 @@ mod tests {
                     ..Props::default()
                 },
             };
-            assert_eq!(d.apply(bad).err(), Some(e));
+            assert_eq!(d.apply(bad).err(), Some(e), "{id:?}");
         }
         assert_eq!(thread(&mut d, &a, &a).err(), Some(Error::Threaded));
         assert_eq!(thread(&mut d, &c, &a).err(), Some(Error::Threaded));

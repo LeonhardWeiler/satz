@@ -11,6 +11,7 @@ import { keysFor } from './keys'
 import { Dialog } from './Popover'
 import { MAX_LENGTH, length } from './settings'
 import { DATE, PAGE_NUMBER, insert, range, within } from './textEdit'
+import { FALLBACK } from './types'
 import { STYLED, type Attrs, type Grep, type Modes, type Props, type Span, type Styled, type Tab, type TextNode, type TextProps, type TextStyle, type Typeface } from './model'
 import { Bindable, kindOf } from './Variables'
 import namesUrl from './unicode-names.txt?url'
@@ -546,7 +547,7 @@ function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
           icon="minus"
         />
       </div>
-      {!open && <small className="text-style-sum">{`${style.font?.family ?? 'Source Serif 4'} ${style.font?.style ?? 'Regular'} · ${sizeOf(style)}`}</small>}
+      {!open && <small className="text-style-sum">{`${style.font?.family ?? FALLBACK.family} ${style.font?.style ?? FALLBACK.style} · ${sizeOf(style)}`}</small>}
       {open && (
         <>
           <Font editor={editor} id={style.id} fonts={[style.font]} set={(font) => editor.apply({ type: 'setTextStyle', id: style.id, font })} />

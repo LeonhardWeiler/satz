@@ -10,6 +10,7 @@ import { canLink, pickProfile } from './file'
 import { length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
+import { MAX_PAGE } from './types'
 import { align, ALIGNS, frameOf, rowOf, setGap } from './align'
 import { AutoLayout, flows, Sizing } from './AutoLayout'
 import { EffectList, PaintList } from './Paints'
@@ -234,7 +235,7 @@ export function Properties({ editor }: { editor: Editor }) {
                 label={k === 'bleed' ? 'Bleed' : k === 'width' ? 'W' : 'H'}
                 value={sameOf(sheets, (p) => p[k])}
                 min={k === 'bleed' ? 0 : 1}
-                max={k === 'bleed' ? 100 * MM : 14400}
+                max={k === 'bleed' ? 100 * MM : MAX_PAGE}
                 unit="length"
                 onCommit={(v) => setSheets(() => ({ [k]: v }))}
               />

@@ -6,7 +6,7 @@
     clippy::panic
 )]
 
-use crate::color::Color;
+use crate::color::{Color, byte};
 use crate::display_list::{CLOSE, CUBIC, LINE, MOVE};
 use crate::geom::bounds;
 use crate::import::{Item, Shape, Sheet, gradient, quad, rgba, then};
@@ -289,7 +289,7 @@ fn bytes(v: &Value) -> Vec<u8> {
 }
 
 fn color(c: &Value, opacity: f32) -> Color {
-    let ch = |k: &str, by: f32| (num(&c[k]).clamp(0.0, 1.0) * by * 255.0).round() as u8;
+    let ch = |k: &str, by: f32| byte(num(&c[k]).clamp(0.0, 1.0) * by);
     rgba([ch("r", 1.0), ch("g", 1.0), ch("b", 1.0), ch("a", opacity)])
 }
 
@@ -587,7 +587,12 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
 }
 
 #[cfg(test)]
-#[allow(clippy::indexing_slicing, clippy::unwrap_used, clippy::panic)]
+#[expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 pub(crate) mod tests {
     use super::*;
 

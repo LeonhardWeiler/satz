@@ -1,6 +1,6 @@
-import { MM } from './types'
+import { MM, PT_PER_IN } from './types'
 
-export const UNITS = { mm: MM, cm: 10 * MM, in: 72, pt: 1 } as const
+export const UNITS = { mm: MM, cm: 10 * MM, in: PT_PER_IN, pt: 1 } as const
 const UNIT: Record<string, number> = UNITS
 
 export function evalExpr(src: string, cur: number, unit: string): number | null {
