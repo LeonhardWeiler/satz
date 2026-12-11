@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { able, type Action } from './commands'
 import { Keys, Menu, MenuItem } from './controls'
-import { Icon } from './icons'
+import type { Editor } from './editor'
+import { Icon, type IconName } from './icons'
+import { keysOf } from './keys'
 import { type Anchor } from './Popover'
 
-export type Item = { label: ReactNode; run: () => void; disabled?: boolean; checked?: boolean; keys?: string; danger?: boolean }
+export type Item = { label: string; run: () => void; disabled?: boolean; checked?: boolean; keys?: string; danger?: boolean; glyph?: string; icon?: IconName; figure?: ReactNode; look?: CSSProperties }
+
+export const actionItem = (editor: Editor, a: Action, label = a.title): Item => ({ label, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger })
 
 export function ContextMenu({
   anchor,
@@ -26,7 +31,7 @@ export function ContextMenu({
   const radio = items.some((it) => it?.checked !== undefined)
   const group = items.indexOf(null)
   const first = Math.max(0, items.slice(0, group < 0 ? undefined : group).findIndex((it) => it?.checked))
-  const shown = q ? items.filter((it) => it && String(it.label).toLowerCase().includes(q)) : items
+  const shown = q ? items.filter((it) => it?.label.toLowerCase().includes(q)) : items
   const [back] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
     if (!ref.current!.contains(document.activeElement)) ref.current!.focus()
@@ -64,7 +69,7 @@ export function ContextMenu({
         )}
         {shown.map((item, i) => {
           if (!item) return <hr key={i} className="menu-sep" />
-          const { label, run, disabled, checked, keys, danger } = item
+          const { label, run, disabled, checked, keys, danger, glyph, icon, figure, look } = item
           return (
             <MenuItem
               key={i}
@@ -79,7 +84,11 @@ export function ContextMenu({
               }}
             >
               {radio && <span>{checked && <Icon name="check" />}</span>}
-              <span>{label}</span>
+              <span className={icon ? 'menu-action' : undefined} data-glyph={glyph} style={look}>
+                {icon && <Icon name={icon} />}
+                {figure}
+                {label}
+              </span>
               {keys === '›' ? <Icon name="chevron" /> : keys && <Keys keys={keys} />}
             </MenuItem>
           )

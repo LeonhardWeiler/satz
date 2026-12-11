@@ -3,7 +3,7 @@ import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
 import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type ActionId, type Panel } from './commands'
-import { ContextMenu } from './ContextMenu'
+import { actionItem, ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
 import { Settings } from './SettingsDialog'
 import { Find } from './Find'
@@ -341,7 +341,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             const a = title && ACTIONS[title]
             const shows = title && SHOWS[title]
             if (a && shows) return { label: shows[0], run: () => hide(shows[1]), checked: !hidden[side(shows[1])], keys: keysOf(a) }
-            return a ? { label: a.title, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger } : null
+            return a ? actionItem(editor, a) : null
           })}
         />
       )}

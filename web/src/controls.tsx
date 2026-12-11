@@ -345,16 +345,18 @@ export function Select<T extends string>({
   prefix,
   search,
   wide,
+  figures,
   onChange,
 }: {
   label: string
   value: T | null
-  options: Record<T, ReactNode>
+  options: Record<T, string>
   disabled?: T[]
   breaks?: T[]
   prefix?: ReactNode
   search?: boolean
   wide?: boolean
+  figures?: Record<T, ReactNode> & { only?: boolean }
   onChange: (v: T) => void
 }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -379,7 +381,10 @@ export function Select<T extends string>({
         }}
       >
         {prefix && <span className="select-prefix">{prefix}</span>}
-        <span data-mixed={value === null || undefined}>{value === null ? 'Mixed' : options[value]}</span>
+        <span data-mixed={value === null || undefined}>
+          {value !== null && figures?.[value]}
+          {value === null ? 'Mixed' : !figures?.only && options[value]}
+        </span>
         <Icon name="chevron" />
       </button>
       {host &&
@@ -390,7 +395,7 @@ export function Select<T extends string>({
             label={label}
             search={search}
             onClose={() => setHost(null)}
-            items={(Object.keys(options) as T[]).flatMap((v) => [{ label: options[v], run: () => onChange(v), disabled: disabled.includes(v), checked: v === value }, ...(breaks.includes(v) ? [null] : [])])}
+            items={(Object.keys(options) as T[]).flatMap((v) => [{ label: options[v], figure: figures?.[v], run: () => onChange(v), disabled: disabled.includes(v), checked: v === value }, ...(breaks.includes(v) ? [null] : [])])}
           />,
           host,
         )}
