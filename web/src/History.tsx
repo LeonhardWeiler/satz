@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Editor } from './editor'
 import { Button, Listbox } from './controls'
 import { Icon } from './icons'
@@ -13,12 +13,15 @@ export function History({ editor, onClose }: { editor: Editor; onClose: () => vo
   const [snapshot] = useState(editor.snapshot)
   const [was] = useState(() => ({ page: editor.pageId, selection: editor.selection }))
   const [shown, setShown] = useState(versions[0])
+  const frame = useRef(0)
   const show = (v: Version) => {
     if (v === shown) return
     setShown(v)
-    editor.preview(v === versions[0] ? null : v)
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => editor.preview(v === versions[0] ? null : v))
   }
   const close = () => {
+    cancelAnimationFrame(frame.current)
     editor.preview(null)
     onClose()
   }
