@@ -42,9 +42,7 @@ export function Swatches({ editor }: { editor: Editor }) {
   return (
     <Section
       title="Swatches"
-      actions={
-        <Button variant="icon" label="Add swatch" onClick={add} icon="plus" />
-      }
+      onAdd={add}
     >
       <Listbox ref={list} label="Swatches" className="swatch-list" items={swatches.map((s) => s.id)} selected={(id) => id === editing}>
         {(option) => swatches.map((s) => (
