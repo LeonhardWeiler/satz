@@ -4,6 +4,7 @@ import { defineConfig } from 'vite-plus'
 import react from '@vitejs/plugin-react'
 
 const base = '/'
+const CHUNK_BUDGET = 600
 
 export default defineConfig({
   base,
@@ -35,6 +36,13 @@ export default defineConfig({
       ],
     },
     {
+      name: 'chunk-budget',
+      apply: 'build',
+      writeBundle(_, bundle) {
+        for (const f of Object.values(bundle)) if (f.type === 'chunk' && f.code.length > CHUNK_BUDGET * 1000) this.error(`${f.fileName} is ${Math.round(f.code.length / 1000)} kB, over the budget of ${CHUNK_BUDGET} kB`)
+      },
+    },
+    {
       name: 'service-worker',
       apply: 'build',
       generateBundle(_, bundle) {
@@ -50,7 +58,7 @@ export default defineConfig({
     },
   ],
   build: {
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: CHUNK_BUDGET,
     rolldownOptions: {
       onLog: (level, log, handler) => {
         if (!/^Module "node:fs" has been externalized .*\/canvaskit\.js"/.test(log.message)) handler(level, log)

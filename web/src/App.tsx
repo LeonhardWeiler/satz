@@ -1,19 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
 import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type ActionId, type Panel } from './commands'
 import { actionItem, ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
-import { Settings } from './SettingsDialog'
 import { Find } from './Find'
-import { History } from './History'
 import { autosave, autosaving, download, drop, exportFile, flush, open, placeImages, save, show, type Handle } from './file'
 import { Icon } from './icons'
 import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
-import { Overview } from './Overview'
-import { Palette } from './Palette'
 import { type Format, isError, Preflight } from './Preflight'
 import { Properties } from './Properties'
 import { Start } from './Start'
@@ -22,6 +18,11 @@ import { Assets } from './Assets'
 import { Switcher } from './Switcher'
 import { Toolbar } from './Toolbar'
 import { Tooltip } from './Tooltip'
+
+const Settings = lazy(() => import('./SettingsDialog').then((m) => ({ default: m.Settings })))
+const History = lazy(() => import('./History').then((m) => ({ default: m.History })))
+const Overview = lazy(() => import('./Overview').then((m) => ({ default: m.Overview })))
+const Palette = lazy(() => import('./Palette').then((m) => ({ default: m.Palette })))
 
 const NARROW = '(max-width: 999px)'
 
@@ -320,7 +321,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         </div>
       </header>
       <Canvas ck={ck} editor={editor} />
-      {overview && <Overview ck={ck} editor={editor} />}
+      <Suspense>{overview && <Overview ck={ck} editor={editor} />}</Suspense>
       <div className="right" inert={off('right')}>
         <Edge side="right" />
         {preflight ? <Preflight editor={editor} exporting={exporting} onExport={exportAs} /> : <Properties key={picked} editor={editor} />}
@@ -329,9 +330,11 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         <Start editor={editor} onClose={() => setStarting(false)} />
       )}
       {finding && <Find editor={editor} onClose={() => setFinding(false)} />}
-      {dialog === 'palette' && <Palette editor={editor} onClose={() => setDialog(null)} />}
-      {dialog === 'history' && <History editor={editor} onClose={() => setDialog(null)} />}
-      {(dialog === 'settings' || dialog === 'help') && <Settings page={dialog === 'help' ? 'shortcuts' : 'general'} onClose={() => setDialog(null)} />}
+      <Suspense>
+        {dialog === 'palette' && <Palette editor={editor} onClose={() => setDialog(null)} />}
+        {dialog === 'history' && <History editor={editor} onClose={() => setDialog(null)} />}
+        {(dialog === 'settings' || dialog === 'help') && <Settings page={dialog === 'help' ? 'shortcuts' : 'general'} onClose={() => setDialog(null)} />}
+      </Suspense>
       <Tooltip />
       {menu && (
         <ContextMenu
