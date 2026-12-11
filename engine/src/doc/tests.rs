@@ -391,7 +391,7 @@ pub(super) fn add_master(d: &mut Doc) -> String {
 
 pub(super) fn use_master(d: &mut Doc, page: &str, master: Option<&str>) -> Res<Vec<String>> {
     d.apply(Command::UseMaster {
-        page: page.into(),
+        pages: vec![page.into()],
         master: master.map(String::from),
     })
 }

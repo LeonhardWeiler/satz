@@ -694,17 +694,22 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn use_master(&self, page: &str, master: Option<String>) -> Res<Vec<String>> {
-        let p = self.page(page)?;
+    pub(super) fn use_master(&self, pages: &[String], master: Option<String>) -> Res<Vec<String>> {
+        let pages = pages
+            .iter()
+            .map(|p| self.page(p))
+            .collect::<Res<Vec<_>>>()?;
         let m = master.map(|m| self.master(&m)).transpose()?;
-        if m != self.master_of(p) {
-            self.leave_master(p)?;
+        for p in pages {
+            if m != self.master_of(p) {
+                self.leave_master(p)?;
+            }
+            match m {
+                Some(m) => self.meta(p).insert(MASTER, m.to_string()),
+                None => self.meta(p).delete(MASTER),
+            }
+            .map_err(err)?;
         }
-        match m {
-            Some(m) => self.meta(p).insert(MASTER, m.to_string()),
-            None => self.meta(p).delete(MASTER),
-        }
-        .map_err(err)?;
         Ok(vec![])
     }
 
@@ -777,6 +782,34 @@ impl Doc {
 mod tests {
     use super::*;
     use crate::doc::tests::*;
+
+    #[test]
+    fn several_pages_take_a_master_together_or_none_when_one_is_missing() {
+        let (mut d, p1) = empty();
+        let p2 = add_page(&mut d, Some(&p1));
+        let m = d
+            .apply(Command::AddMaster {
+                like: Some(p1.clone()),
+                layers: false,
+            })
+            .unwrap()
+            .remove(0);
+        let set = |d: &mut Doc, pages: Vec<String>| {
+            d.apply(Command::UseMaster {
+                pages,
+                master: Some(m.clone()),
+            })
+        };
+        assert!(set(&mut d, vec![p1.clone(), "nope".into()]).is_err());
+        assert!(d.snapshot().pages.iter().all(|p| p.master.is_none()));
+        set(&mut d, vec![p1, p2]).unwrap();
+        assert!(
+            d.snapshot()
+                .pages
+                .iter()
+                .all(|p| p.master.as_ref() == Some(&m))
+        );
+    }
 
     #[test]
     fn pages_delete_together_but_never_the_last_one() {

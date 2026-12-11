@@ -469,7 +469,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
                     null,
                     ...[null, ...masters].map((m) => ({
                       label: m ? `Master ${m.name}` : 'No master',
-                      run: () => editor.batch(() => selected.forEach((page) => editor.apply({ type: 'useMaster', page, master: m?.id ?? null }))),
+                      run: () => editor.apply({ type: 'useMaster', pages: selected, master: m?.id ?? null }),
                       checked: pages.find((p) => p.id === menu.id)?.master === (m?.id ?? null),
                     })),
                     null,

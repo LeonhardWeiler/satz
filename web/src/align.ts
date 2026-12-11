@@ -63,12 +63,5 @@ export function rowOf(editor: Editor): Row | null {
 }
 
 export function setGap(editor: Editor, { axis, nodes }: Row, gap: number) {
-  const w = axis === 'x' ? 'w' : 'h'
-  let at = nodes[0]?.[axis] ?? 0
-  editor.batch(() => {
-    for (const n of nodes) {
-      if (n[axis] !== at) editor.apply({ type: 'setFrame', id: n.id, x: n.x, y: n.y, w: n.w, h: n.h, [axis]: at })
-      at += n[w] + gap
-    }
-  })
+  editor.apply({ type: 'space', ids: nodes.map((n) => n.id), vertical: axis === 'y', gap })
 }
