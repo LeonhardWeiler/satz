@@ -511,7 +511,10 @@ mod tests {
                 "{align:?}: {ops:?}"
             );
             let open = scope(|s| style.shape(&SQUARE[..9], &SQUARE[..9], [0.0; 4], s));
-            assert!(matches!(open[..], [Op::StrokePath { width: 2.0, .. }]));
+            assert!(
+                matches!(open[..], [Op::StrokePath { width: 2.0, .. }]),
+                "{align:?}: {open:?}"
+            );
         }
     }
 

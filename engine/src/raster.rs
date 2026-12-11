@@ -559,7 +559,7 @@ mod tests {
             for (v, p) in t.data().chunks(4).enumerate() {
                 let a = unit(v as u8) * color[3];
                 let c = |c: usize| byte(color[c] * a);
-                assert_eq!(p, [c(0), c(1), c(2), byte(a)]);
+                assert_eq!(p, [c(0), c(1), c(2), byte(a)], "{color:?} at {v}");
             }
         }
     }

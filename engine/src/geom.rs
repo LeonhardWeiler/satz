@@ -610,9 +610,11 @@ mod tests {
         for style in [LineStyle::Wavy, LineStyle::Zigzag] {
             let wave = pattern(&line, style, 2.0);
             let [x, y, w, h] = bounds(&wave);
-            assert!((x, w) == (0.0, 103.0) && (y + 3.0).abs() < 0.01 && (h - 6.0).abs() < 0.01);
-            assert_eq!(&wave[wave.len() - 2..], [103.0, 0.0]);
-            assert!(closed(&pattern(&square, style, 1.0)));
+            assert_eq!((x, w), (0.0, 103.0), "{style:?}");
+            assert!((y + 3.0).abs() < 0.01, "{style:?}: y {y}");
+            assert!((h - 6.0).abs() < 0.01, "{style:?}: h {h}");
+            assert_eq!(&wave[wave.len() - 2..], [103.0, 0.0], "{style:?}");
+            assert!(closed(&pattern(&square, style, 1.0)), "{style:?}");
         }
         assert_eq!(pattern(&line, LineStyle::Solid, 1.0), line);
         let far = [MOVE, 0.0, 0.0, LINE, 1e9, 0.0];

@@ -779,8 +779,8 @@ mod tests {
         let mut d = Doc::sample();
         assert_eq!(d.snapshot().raster_ppi, 300.0);
         for bad in [0.0, 71.0, 1201.0] {
-            assert_eq!(d.apply(ppi(bad)).err(), Some(Error::RasterPpi));
-            assert_eq!(d.snapshot().raster_ppi, 300.0);
+            assert_eq!(d.apply(ppi(bad)).err(), Some(Error::RasterPpi), "{bad}");
+            assert_eq!(d.snapshot().raster_ppi, 300.0, "{bad}");
         }
         d.apply(ppi(1200.0)).unwrap();
         assert_eq!(d.snapshot().raster_ppi, 1200.0);
@@ -1388,10 +1388,10 @@ mod tests {
                 use_master(&mut d, &p, Some(&b)).unwrap();
             }
             let pg = page(&d);
-            assert!(pg.detached.is_empty());
-            assert_eq!(pg.children[0].override_of, None);
+            assert!(pg.detached.is_empty(), "delete: {delete}");
+            assert_eq!(pg.children[0].override_of, None, "delete: {delete}");
             d.apply(Command::ResetToMaster { ids: vec![p] }).unwrap();
-            assert_eq!(ids(&page(&d).children), [copy]);
+            assert_eq!(ids(&page(&d).children), [copy], "delete: {delete}");
         }
     }
 

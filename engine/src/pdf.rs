@@ -1052,7 +1052,7 @@ mod tests {
         assert!(has(&pdf(14.0, 0, ColorMode::Rgb), "/Width 2"));
         assert!(has(&pdf(20.0, 0, ColorMode::Rgb), "/Width 4"));
         for mode in [ColorMode::Rgb, ColorMode::Cmyk] {
-            assert!(has(&pdf(0.0, 80, mode), "DCTDecode"));
+            assert!(has(&pdf(0.0, 80, mode), "DCTDecode"), "{mode:?}");
         }
     }
 
@@ -1177,8 +1177,8 @@ mod tests {
         ]];
         for preset in [Preset::X4, Preset::X1a] {
             let pdf = clean(&export(&pages, preset, false, ColorMode::Cmyk));
-            assert!(pdf.contains("/ca 1 /op true /OPM 1"), "{pdf}");
-            assert!(!pdf.contains("0.99987"));
+            assert!(pdf.contains("/ca 1 /op true /OPM 1"), "{preset:?}: {pdf}");
+            assert!(!pdf.contains("0.99987"), "{preset:?}");
         }
         let screen = clean(&export(&pages, Preset::Screen, false, ColorMode::Cmyk));
         assert!(!screen.contains("/op"));

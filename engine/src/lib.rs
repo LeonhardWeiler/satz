@@ -697,10 +697,12 @@ mod tests {
             let mut spans = spans.as_array().unwrap().clone();
             let new = v["spans"].as_array().unwrap().clone();
             spans.splice(n("spansAt")..n("spansAt") + n("spansCut"), new);
-            assert_eq!(String::from_utf16(&text).unwrap(), s.text);
+            assert_eq!(String::from_utf16(&text).unwrap(), s.text, "{:?}", o.text);
             assert_eq!(
                 spans,
-                *serde_json::to_value(&s.spans).unwrap().as_array().unwrap()
+                *serde_json::to_value(&s.spans).unwrap().as_array().unwrap(),
+                "{:?}",
+                o.text
             );
         }
     }
