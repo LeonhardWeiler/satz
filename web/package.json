@@ -1,5 +1,8 @@
 {
   "name": "satz",
+  "private": true,
+  "license": "ISC",
+  "type": "module",
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
@@ -8,8 +11,6 @@
     "e2e": "playwright test",
     "preview": "vp preview"
   },
-  "license": "ISC",
-  "type": "module",
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -23,9 +24,9 @@
     "@vitejs/plugin-react": "^6.3.0",
     "canvaskit-wasm": "0.42.0",
     "jscpd": "5.4.3",
+    "knip": "6.55.0",
     "pngjs": "^7.0.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
     "vite-plus": "1.7.0"
-  },
-  "private": true
+  }
 }

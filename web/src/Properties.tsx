@@ -42,7 +42,7 @@ const dash = (d: string) => (
 const LINE_STYLES = Object.fromEntries(Object.keys(DASHES).map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])) as Record<LineStyle, string>
 const LINE_FIGURES = { ...(Object.fromEntries(Object.entries(DASHES).map(([k, d]) => [k, dash(d)])) as Record<LineStyle, ReactNode>), only: true }
 const ENDS = { none: 'None', arrow: 'Arrow' }
-export const ARROWS = {
+const ARROWS = {
   start: { none: dash('M1 4h22'), arrow: dash('M23 4H2M5 1 2 4l3 3') },
   end: { none: dash('M1 4h22'), arrow: dash('M1 4h22M19 1l3 3-3 3') },
 }

@@ -66,6 +66,7 @@ export default defineConfig({
     },
   },
   server: { fs: { allow: ['..'] } },
+  fmt: { printWidth: 250, semi: false, singleQuote: true, ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'src/testdata', 'test-results', 'playwright-report', 'pnpm-lock.yaml'] },
   test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'] },
   lint: {
     ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'test-results', 'playwright-report'],

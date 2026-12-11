@@ -32,7 +32,7 @@ function retype(p: Fill, type: Fill['type']): Fill {
 
 const update = <T,>(list: T[], i: number, f: (v: T) => T) => list.map((v, j) => (j === i ? f(v) : v))
 
-export function gradient(p: Fill, scope: Scope) {
+function gradient(p: Fill, scope: Scope) {
   const stops = p.stops.map((s) => `${css(s.color, scope)} ${s.at * 100}%`)
   const shape = p.type === 'linear' ? `linear-gradient(${angle(p.transform) + 90}deg` : 'radial-gradient(circle'
   return `${shape}, ${stops.join(', ')})`

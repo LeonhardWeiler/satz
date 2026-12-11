@@ -126,9 +126,7 @@ function rgb(data: Uint8Array, i: number): RGB {
   return [r, g, b]
 }
 
-export const STORY =
-  'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore ' +
-  'et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum.'
+export const STORY = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum.'
 
 export async function port(page: Page, [x0, y0, x1, y1]: Box, out: boolean, i?: number): Promise<[number, number]> {
   const [l, t] = await screen(page, x0, y0, i)

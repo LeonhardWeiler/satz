@@ -10,7 +10,7 @@ export type Handle = FileSystemFileHandle & {
   requestPermission(o: { mode: 'read' | 'readwrite' }): Promise<PermissionState>
   move?(name: string): Promise<void>
 }
-export type Saved = { bytes: Uint8Array; name: string; handle: Handle | null; dirty: boolean }
+type Saved = { bytes: Uint8Array; name: string; handle: Handle | null; dirty: boolean }
 export type Project = { id: string; name: string; at: number; thumb?: Uint8Array | undefined }
 
 type Types = { description: string; accept: Record<string, string[]> }[]

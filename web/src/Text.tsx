@@ -16,7 +16,7 @@ import { STYLED, type Attrs, type Grep, type Modes, type Props, type Span, type 
 import { Bindable, kindOf } from './Variables'
 import namesUrl from './unicode-names.txt?url'
 
-export const ALIGNS = [
+const ALIGNS = [
   ['left', 'Align left', 'alignLeft'],
   ['center', 'Align center', 'alignCenter'],
   ['right', 'Align right', 'alignRight'],
@@ -67,7 +67,7 @@ export function sameOf<A, T>(spans: A[], get: (a: A) => T): T | null {
   return first !== undefined && rest.every((v) => v === first) ? first : null
 }
 
-export function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; format: (p: TextProps) => void }) {
+function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; format: (p: TextProps) => void }) {
   const styles = useEditor(editor, (e) => e.snapshot.textStyles)
   const style = sameOf(spans, (a) => a.textStyle)
   const current = styles.find((s) => s.id === style)
@@ -166,7 +166,7 @@ const typeOptionsUsed = (spans: Pick<Attrs, Styled>[]) =>
     .filter(([, on]) => spans.some(on))
     .map(([name]) => name)
 
-export function TypeOptions({ editor, spans, set, each, paragraph }: { editor: Editor; spans: Pick<Attrs, Styled>[]; set: (p: TextProps) => void; each: Each; paragraph?: ReactNode }) {
+function TypeOptions({ editor, spans, set, each, paragraph }: { editor: Editor; spans: Pick<Attrs, Styled>[]; set: (p: TextProps) => void; each: Each; paragraph?: ReactNode }) {
   const [at, setAt] = useState<Element | null>(null)
   const [chosen, setTab] = useState<'Character' | 'Paragraph' | 'Tabs' | 'Variable'>('Character')
   const axes = useEditor(editor, (e) => e.snapshot.axes[sameOf(spans, (a) => a.font?.hash) ?? ''])
@@ -406,7 +406,7 @@ function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: str
   )
 }
 
-export function Font({ editor, id, fonts, set }: { editor: Editor; id?: string | undefined; fonts: (Typeface | null)[]; set: (f: Typeface) => void }) {
+function Font({ editor, id, fonts, set }: { editor: Editor; id?: string | undefined; fonts: (Typeface | null)[]; set: (f: Typeface) => void }) {
   const added = useEditor(editor, (e) => e.snapshot.fonts)
   const missing = useEditor(editor, (e) => e.snapshot.missingFonts).map((m) => m.font)
   const locals = useLocalFonts().filter((l) => !added.some((f) => f.name === l.fullName))

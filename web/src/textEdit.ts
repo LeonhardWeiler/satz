@@ -13,7 +13,7 @@ const words = new Intl.Segmenter(undefined, { granularity: 'word' })
 const graphemes = new Intl.Segmenter()
 export const MAC = /Mac|iP/.test(navigator.platform)
 
-export function textOf(editor: Editor) {
+function textOf(editor: Editor) {
   const n = editor.editing && editor.nodes.get(editor.editing.id)?.node
   return n?.kind === 'text' ? editor.storyOf(n).text : ''
 }

@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { drawn, png, screen, drag } from '../e2e/util'
 
-export { expect, png, screen, drag, drawn }
+export { expect, png, screen, drag }
 export const OUT = process.env.SHOTS ?? '/tmp/satz-shots'
 export const test = base.extend({})
 

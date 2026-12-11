@@ -45,7 +45,7 @@ export const keysFor = (id: string) => {
   const a = actionOf(id)
   return a ? keysOf(a) : ''
 }
-export const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
+const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
 
 export const keyWatchers = new Set<(e: KeyboardEvent) => void>()
 
