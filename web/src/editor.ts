@@ -288,7 +288,7 @@ export class Editor {
       if (notes.length) this.say(notes.join('. '))
       return out
     } catch (e) {
-      this.fail(`Could not ${verbs[cmd.type]}: ${(e as Error).message}`)
+      this.fail(`Could not ${verbs[cmd.type]}: ${(e as Error).message}.`)
       return []
     }
   }
@@ -569,14 +569,14 @@ export class Editor {
     const ids = this.snapshot.pages.map((p) => p.id)
     del = del.filter((id) => ids.includes(id))
     if (!del.length) return
-    if (del.length >= ids.length) return this.fail('A document keeps at least 1 page')
+    if (del.length >= ids.length) return this.fail('A document keeps at least 1 page.')
     const numbers = del.map((id) => ids.indexOf(id) + 1)
     const next = ids.find((id, i) => !del.includes(id) && i >= Math.min(...numbers) - 1) ?? ids.findLast((id) => !del.includes(id))!
     this.batch(() => {
       for (const id of del) this.apply({ type: 'deletePage', id })
     })
     if (this.overview) this.set({ overview: [next] })
-    this.say(`Deleted ${del.length === 1 ? `page ${numbers[0]}` : `${del.length} pages`}`, { label: 'Undo', run: () => this.apply({ type: 'undo' }) })
+    this.say(`Deleted ${del.length === 1 ? `page ${numbers[0]}` : `${del.length} pages`}.`, { label: 'Undo', run: () => this.apply({ type: 'undo' }) })
   }
 
   get master() {

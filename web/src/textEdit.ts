@@ -107,7 +107,7 @@ export function format(editor: Editor, f: Format) {
       if (!font) return
       const [to, name] = face(editor.snapshot.fonts, font, f.face)
       if (to) set({ font: to })
-      else editor.say(`No ${name} in this document`)
+      else editor.say(`No ${name} in this document.`)
     } else nodes.forEach((n, i) => eachOf(editor, n.id, all[i] ?? [], r)('size', (v) => Math.min(5000, Math.max(1, v + f.size))))
   })
 }

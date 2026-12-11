@@ -112,7 +112,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           const [page] = pages
           const file = image && !zipped && page !== undefined && editor.snapshot.pages.length > 1 ? `${title}-${page + 1}.${ext}` : `${title}.${ext}`
           download(bytes, file, type)
-          say(`Exported ${zipped ? `${pages.length} pages as ${file}` : file}`)
+          say(`Exported ${zipped ? `${pages.length} pages as ${file}` : file}.`)
         },
         (e: unknown) => editor.fail(`Could not export the ${kind}: ${(e as Error).message}. Reload the page and try again.`),
       )
@@ -127,7 +127,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const saveFile = (as: boolean) => {
     say('Saving…')
     save(editor, as).then(
-      () => say(`Saved ${editor.file.name}`),
+      () => say(`Saved ${editor.file.name}.`),
       (e: unknown) => (e as Error).name === 'AbortError' ? say('') : editor.fail(<>Could not save {name}: {(e as Error).message}. Try Save as <Keys keys="Ctrl Shift S" /></>),
     )
   }

@@ -50,7 +50,7 @@ function usePreview(editor: Editor, on: boolean) {
       preview(editor, { pages, ppi: PPI, ...editor.inks, limit: editor.snapshot.inkLimit })
         .then(
           (previewed) => gone || editor.version || editor.set({ previewed }),
-          (e: unknown) => editor.fail(`Could not show the inks: ${(e as Error).message}`),
+          (e: unknown) => editor.fail(`Could not show the inks: ${(e as Error).message}.`),
         )
         .finally(() => {
           busy = false

@@ -451,7 +451,7 @@ export async function findFonts(editor: Editor) {
       continue
     }
   }
-  editor.say(`Found ${found} of ${missing.length} missing fonts on this computer.${found < missing.length ? ' Add the others with Add font.' : ''}`)
+  editor.say(found < missing.length ? `Found ${found} of ${missing.length} missing fonts on this computer. Add the others with Add font.` : `Found ${found} of ${missing.length} missing fonts on this computer.`)
 }
 
 export async function findGranted(editor: Editor) {

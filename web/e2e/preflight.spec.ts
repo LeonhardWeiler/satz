@@ -38,7 +38,7 @@ test('export with errors opens the preflight, which names them but still downloa
   let download = page.waitForEvent('download')
   await exportPdf.click()
   await download
-  await expect(page.getByText('Exported Untitled.pdf')).toBeVisible()
+  await expect(page.getByText('Exported Untitled.pdf.')).toBeVisible()
 
   await page.keyboard.press('r')
   await drag(page, await screen(page, 20, -1), await screen(page, 40, 20))
@@ -68,7 +68,7 @@ test('export writes every page or a range as a png or a jpeg, and a package as a
     bytes.push(Buffer.from(await (await d.createReadStream()).toArray().then((c) => Buffer.concat(c))))
   })
   await go.click()
-  await expect(page.getByText('Exported 2 pages as Untitled.zip')).toBeVisible()
+  await expect(page.getByText('Exported 2 pages as Untitled.zip.')).toBeVisible()
   await expect.poll(() => bytes.length).toBe(1)
   expect(names[0]).toBe('Untitled.zip')
   expect(bytes[0]?.subarray(0, 4).toString('latin1')).toBe('PK\x03\x04')

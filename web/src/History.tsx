@@ -31,7 +31,7 @@ export function History({ editor, onClose }: { editor: Editor; onClose: () => vo
     if (v === versions[0]) return cancel()
     close()
     editor.apply({ type: 'restore', peer: v.peer, counter: v.counter })
-    editor.say(`Restored the version of ${time(v.time)}`, { label: 'Undo', run: () => editor.apply({ type: 'undo' }) })
+    editor.say(`Restored the version of ${time(v.time)}.`, { label: 'Undo', run: () => editor.apply({ type: 'undo' }) })
   }
 
   return (

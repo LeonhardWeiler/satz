@@ -76,7 +76,7 @@ test('delete removes the selected pages with a toast, and undo restores them', a
   await page.keyboard.press('Escape')
   await option(page, 3).click({ modifiers: ['Control'] })
   await page.keyboard.press('Delete')
-  await expect(page.locator('.status')).toHaveText('Deleted 2 pagesUndo')
+  await expect(page.locator('.status')).toHaveText('Deleted 2 pages.Undo')
   await expect(pages).toHaveCount(1)
   await expect(option(page, 1)).toHaveAttribute('aria-selected', 'true')
   await page.locator('.status').getByRole('button', { name: 'Undo' }).click()
@@ -86,7 +86,7 @@ test('delete removes the selected pages with a toast, and undo restores them', a
   await page.keyboard.press('Delete')
   await page.keyboard.press('Delete')
   await page.keyboard.press('Delete')
-  await expect(page.getByText('A document keeps at least 1 page')).toBeVisible()
+  await expect(page.getByText('A document keeps at least 1 page.')).toBeVisible()
 })
 
 test('new master and master like page open a new master, escape leaves it, and the menu deletes the selected masters', async ({ page }) => {
