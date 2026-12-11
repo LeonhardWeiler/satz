@@ -1,19 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
 import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, ui, type ActionId, type Panel } from './commands'
 import { actionItem, ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
-import { Settings } from './SettingsDialog'
 import { Find } from './Find'
-import { History } from './History'
 import { autosave, autosaving, download, drop, exportFile, flush, open, placeImages, save, show, type Handle } from './file'
 import { Icon } from './icons'
 import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
-import { Overview } from './Overview'
-import { Palette } from './Palette'
 import { type Format, isError, Preflight } from './Preflight'
 import { Properties } from './Properties'
 import { Start } from './Start'
@@ -22,6 +18,11 @@ import { Assets } from './Assets'
 import { Switcher } from './Switcher'
 import { Toolbar } from './Toolbar'
 import { Tooltip } from './Tooltip'
+
+const Settings = lazy(() => import('./SettingsDialog').then((m) => ({ default: m.Settings })))
+const History = lazy(() => import('./History').then((m) => ({ default: m.History })))
+const Overview = lazy(() => import('./Overview').then((m) => ({ default: m.Overview })))
+const Palette = lazy(() => import('./Palette').then((m) => ({ default: m.Palette })))
 
 const NARROW = '(max-width: 999px)'
 
@@ -119,7 +120,11 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       .finally(() => setExporting(false))
   }
   const quickExport = () => {
-    if (!editor.snapshot.preflight.some(isError)) return exportAs(lastFormat.current, editor.snapshot.pages.map((_, i) => i))
+    if (!editor.snapshot.preflight.some(isError))
+      return exportAs(
+        lastFormat.current,
+        editor.snapshot.pages.map((_, i) => i),
+      )
     if (!editor.preflight) editor.togglePreflight()
     setHidden((h) => ({ ...h, [side('right')]: false, ui: false }))
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.pf-go')?.focus())
@@ -128,7 +133,14 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     say('Saving…')
     save(editor, as).then(
       () => say(`Saved ${editor.file.name}.`),
-      (e: unknown) => (e as Error).name === 'AbortError' ? say('') : editor.fail(<>Could not save {name}: {(e as Error).message}. Try Save as <Keys keys="Ctrl Shift S" /></>),
+      (e: unknown) =>
+        (e as Error).name === 'AbortError'
+          ? say('')
+          : editor.fail(
+              <>
+                Could not save {name}: {(e as Error).message}. Try Save as <Keys keys="Ctrl Shift S" />
+              </>,
+            ),
     )
   }
 
@@ -148,7 +160,16 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       dialog: showDialog,
       focus: cycleFocus,
       hide: (panel: Panel) => {
-        if (panel === 'ui') editor.say(hidden.ui ? '' : <><Keys keys="Shift W" /> shows the interface again</>)
+        if (panel === 'ui')
+          editor.say(
+            hidden.ui ? (
+              ''
+            ) : (
+              <>
+                <Keys keys="Shift W" /> shows the interface again
+              </>
+            ),
+          )
         hide(panel)
       },
     })
@@ -206,7 +227,11 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (!files(e)) return
       e.preventDefault()
       const items = [...e.dataTransfer!.items].filter((i) => i.kind === 'file') as (DataTransferItem & { getAsFileSystemHandle?(): Promise<Handle | null> })[]
-      void drop(editor, [...e.dataTransfer!.files], items.map((i) => i.getAsFileSystemHandle?.() ?? Promise.resolve(null)))
+      void drop(
+        editor,
+        [...e.dataTransfer!.files],
+        items.map((i) => i.getAsFileSystemHandle?.() ?? Promise.resolve(null)),
+      )
     }
     window.addEventListener('dragover', over)
     window.addEventListener('drop', onDrop)
@@ -218,10 +243,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
 
   const off = (panel: 'left' | 'right') => hidden.ui || hidden[side(panel)]
   const bar = (
-    <p
-      className={statusError ? 'status error' : 'status'}
-      role="status"
-    >
+    <p className={statusError ? 'status error' : 'status'} role="status">
       {statusError && <Icon name="error" />}
       {status}
       {statusAction && (
@@ -239,7 +261,14 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   )
 
   return (
-    <main className={['app', ...Object.entries(hidden).filter(([, on]) => on).map(([k]) => `no-${k.replace('Narrow', '-narrow')}`)].join(' ')}>
+    <main
+      className={[
+        'app',
+        ...Object.entries(hidden)
+          .filter(([, on]) => on)
+          .map(([k]) => `no-${k.replace('Narrow', '-narrow')}`),
+      ].join(' ')}
+    >
       <div className="left" inert={off('left')}>
         <Edge side="left" />
         <div className="brand" title="Double-click to rename" onDoubleClick={() => setRenaming(true)} onBlur={() => setRenaming(false)}>
@@ -279,7 +308,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           <Button
             variant="tool"
             className="zoom"
-            label="Zoom"
+            label={`Zoom ${zoom}%`}
             aria-haspopup="menu"
             aria-expanded={menu?.sub === 'zoom'}
             onClick={(e) => {
@@ -290,14 +319,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             {zoom}%
           </Button>
           <Button variant="tool" className="palette-button" tip="Search commands, layers and pages" action="commandPalette" onClick={() => setDialog('palette')} icon="search" />
-          <Button
-            variant="tool"
-            className="toggle"
-            action="pageOverview"
-            aria-pressed={overview}
-            onClick={() => editor.toggleOverview()}
-            icon="pages"
-          />
+          <Button variant="tool" className="toggle" action="pageOverview" aria-pressed={overview} onClick={() => editor.toggleOverview()} icon="pages" />
           <span className="sep" />
           <Button variant="tool" action="versionHistory" onClick={() => showDialog('history')} icon="clock" />
           <Button variant="tool" action="settings" onClick={() => setDialog('settings')} icon="settings" />
@@ -320,18 +342,18 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         </div>
       </header>
       <Canvas ck={ck} editor={editor} />
-      {overview && <Overview ck={ck} editor={editor} />}
+      <Suspense>{overview && <Overview ck={ck} editor={editor} />}</Suspense>
       <div className="right" inert={off('right')}>
         <Edge side="right" />
         {preflight ? <Preflight editor={editor} exporting={exporting} onExport={exportAs} /> : <Properties key={picked} editor={editor} />}
       </div>
-      {starting && (
-        <Start editor={editor} onClose={() => setStarting(false)} />
-      )}
+      {starting && <Start editor={editor} onClose={() => setStarting(false)} />}
       {finding && <Find editor={editor} onClose={() => setFinding(false)} />}
-      {dialog === 'palette' && <Palette editor={editor} onClose={() => setDialog(null)} />}
-      {dialog === 'history' && <History editor={editor} onClose={() => setDialog(null)} />}
-      {(dialog === 'settings' || dialog === 'help') && <Settings page={dialog === 'help' ? 'shortcuts' : 'general'} onClose={() => setDialog(null)} />}
+      <Suspense>
+        {dialog === 'palette' && <Palette editor={editor} onClose={() => setDialog(null)} />}
+        {dialog === 'history' && <History editor={editor} onClose={() => setDialog(null)} />}
+        {(dialog === 'settings' || dialog === 'help') && <Settings page={dialog === 'help' ? 'shortcuts' : 'general'} onClose={() => setDialog(null)} />}
+      </Suspense>
       <Tooltip />
       {menu && (
         <ContextMenu
@@ -341,12 +363,12 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           items={MENU[menu.sub ?? (selected ? 'selected' : 'none')]
             .filter((t) => !t || t === 'Transform' || (t === 'Table' ? MENU.table : [t]).some((t) => t && t !== 'Transform' && t !== 'Table' && (!ONLY_WHEN_ABLE.has(t) || able(editor, ACTIONS[t]))))
             .map((title) => {
-            if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
-            const a = title && ACTIONS[title]
-            const shows = title && SHOWS[title]
-            if (a && shows) return { label: shows[0], run: () => hide(shows[1]), checked: !hidden[side(shows[1])], keys: keysOf(a) }
-            return a ? actionItem(editor, a) : null
-          })}
+              if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
+              const a = title && ACTIONS[title]
+              const shows = title && SHOWS[title]
+              if (a && shows) return { label: shows[0], run: () => hide(shows[1]), checked: !hidden[side(shows[1])], keys: keysOf(a) }
+              return a ? actionItem(editor, a) : null
+            })}
         />
       )}
       {home ? (

@@ -133,9 +133,10 @@ pub fn pdf(pages: &[Vec<Op>], x: &Export) -> crate::error::Res<Vec<u8>> {
         page.finish();
     }
     let pdf = doc.finish().map_err(crate::error::err)?;
-    Ok(match print {
-        true => pdfx::pdfx(pdf, x.preset, x.mode == ColorMode::Rgb, x.title, x.date),
-        false => pdf,
+    Ok(if print {
+        pdfx::pdfx(pdf, x.preset, x.mode == ColorMode::Rgb, x.title, x.date)
+    } else {
+        pdf
     })
 }
 
@@ -281,7 +282,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                         let (x, y) = (positions[2 * i], positions[2 * i + 1]);
                         let next = positions.get(2 * i + 2).map_or(x, |nx| *nx);
                         KrillaGlyph::new(
-                            GlyphId::new(*g as u32),
+                            GlyphId::new(u32::from(*g)),
                             (next - x) / size,
                             0.0,
                             (y0 - y) / size,
@@ -648,9 +649,12 @@ fn inks(stops: &[ListStop]) -> Vec<Ink> {
 
 fn convert(p: &Paint, preset: Preset) -> (krilla::paint::Paint, NormalizedF32) {
     let over = preset != Preset::Screen && p.overprints();
-    let marked = |o| match over {
-        true => NormalizedF32::new(pdfx::OVERPRINT).unwrap(),
-        false => o,
+    let marked = |o| {
+        if over {
+            NormalizedF32::new(pdfx::OVERPRINT).unwrap()
+        } else {
+            o
+        }
     };
     let (transform, stops) = match p {
         Paint::Solid { color: c, ink, .. } => {

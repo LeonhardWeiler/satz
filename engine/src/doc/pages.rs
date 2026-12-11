@@ -192,12 +192,13 @@ pub enum GridKind {
 }
 
 pub(super) fn spreads(n: usize, facing: bool) -> Vec<Vec<usize>> {
-    match facing {
-        false => (0..n).map(|i| vec![i]).collect(),
-        true => (0..n.min(1))
+    if facing {
+        (0..n.min(1))
             .map(|i| vec![i])
             .chain((1..n).step_by(2).map(|i| (i..(i + 2).min(n)).collect()))
-            .collect(),
+            .collect()
+    } else {
+        (0..n).map(|i| vec![i]).collect()
     }
 }
 
@@ -285,7 +286,7 @@ impl Doc {
                 continue;
             }
             for d in detached.iter_mut().filter(|d| **d == from) {
-                *d = to.clone();
+                d.clone_from(&to);
             }
             self.meta(p)
                 .insert(DETACHED, loro(detached)?)
@@ -366,7 +367,7 @@ impl Doc {
         self.json(p, DETACHED)
     }
 
-    pub(super) fn set_document(&self, s: Settings) -> Res<Vec<String>> {
+    pub(super) fn set_document(&self, s: &Settings) -> Res<Vec<String>> {
         if s.raster_ppi
             .is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi))
         {
@@ -425,7 +426,7 @@ impl Doc {
             m.insert("imagePpi", ppi).map_err(err)?;
         }
         if let Some(q) = s.jpeg_quality {
-            m.insert("jpegQuality", q as i64).map_err(err)?;
+            m.insert("jpegQuality", i64::from(q)).map_err(err)?;
         }
         if let Some(on) = s.link_images {
             m.insert("linkImages", on).map_err(err)?;
@@ -457,8 +458,8 @@ impl Doc {
         Ok(vec![p.to_string()])
     }
 
-    pub(super) fn duplicate_page(&self, id: String) -> Res<Vec<String>> {
-        let from = self.page(&id)?;
+    pub(super) fn duplicate_page(&self, id: &str) -> Res<Vec<String>> {
+        let from = self.page(id)?;
         let p = self.new_node(TreeParentId::Root, None)?;
         self.tree.mov_after(p, from).map_err(err)?;
         let m = self.meta(p);
@@ -480,13 +481,13 @@ impl Doc {
 
     pub(super) fn set_page(
         &self,
-        id: String,
+        id: &str,
         width: Option<f64>,
         height: Option<f64>,
         bleed: Option<f64>,
         scale: bool,
     ) -> Res<Vec<String>> {
-        let page = self.sheet(&id)?;
+        let page = self.sheet(id)?;
         let m = self.meta(page);
         check_page(width, height, bleed)?;
         let sizes = [("width", width), ("height", height), ("bleed", bleed)];
@@ -541,13 +542,13 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn set_section(&self, id: String, section: Option<Section>) -> Res<Vec<String>> {
-        let m = self.meta(self.page(&id)?);
+    pub(super) fn set_section(&self, id: &str, section: Option<Section>) -> Res<Vec<String>> {
+        let m = self.meta(self.page(id)?);
         self.changed.lock().unwrap().take();
         match section {
             Some(s) => {
                 s.check()?;
-                m.insert(SECTION, loro(s)?).map_err(err)?
+                m.insert(SECTION, loro(s)?).map_err(err)?;
             }
             None => m.delete(SECTION).map_err(err)?,
         }
@@ -558,15 +559,15 @@ impl Doc {
         self.json(p, SECTION)
     }
 
-    pub(super) fn set_grids(&self, id: String, grids: Vec<Grid>) -> Res<Vec<String>> {
-        let page = self.sheet(&id)?;
+    pub(super) fn set_grids(&self, id: &str, grids: Vec<Grid>) -> Res<Vec<String>> {
+        let page = self.sheet(id)?;
         grids.iter().try_for_each(Grid::check)?;
         self.meta(page).insert(GRIDS, loro(grids)?).map_err(err)?;
         Ok(vec![])
     }
 
-    pub(super) fn set_guides(&self, id: String, guides: Guides) -> Res<Vec<String>> {
-        let page = self.sheet(&id)?;
+    pub(super) fn set_guides(&self, id: &str, guides: Guides) -> Res<Vec<String>> {
+        let page = self.sheet(id)?;
         if !guides.x.iter().chain(&guides.y).all(|v| v.is_finite()) {
             return Err(Error::Guides);
         }
@@ -574,8 +575,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_page(&self, id: String) -> Res<Vec<String>> {
-        let p = self.page(&id)?;
+    pub(super) fn delete_page(&self, id: &str) -> Res<Vec<String>> {
+        let p = self.page(id)?;
         if self.pages().len() == 1 {
             return Err(Error::LastPage);
         }
@@ -583,7 +584,7 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn move_pages(&self, ids: Vec<String>, index: usize) -> Res<Vec<String>> {
+    pub(super) fn move_pages(&self, ids: &[String], index: usize) -> Res<Vec<String>> {
         let master = ids.first().is_some_and(|id| self.master(id).is_ok());
         let moving = ids
             .iter()
@@ -633,10 +634,7 @@ impl Doc {
         }
         if layers {
             let detached = self.detached(like);
-            let under = self
-                .master_of(like)
-                .map(|o| self.children(o))
-                .unwrap_or_default();
+            let under = self.master_of(like).map_or_default(|o| self.children(o));
             let left = self
                 .places()
                 .iter()
@@ -663,8 +661,8 @@ impl Doc {
         Ok(vec![p.to_string()])
     }
 
-    pub(super) fn set_master(&self, id: String, name: String) -> Res<Vec<String>> {
-        let m = self.master(&id)?;
+    pub(super) fn set_master(&self, id: &str, name: String) -> Res<Vec<String>> {
+        let m = self.master(id)?;
         if self
             .masters()
             .into_iter()
@@ -676,8 +674,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_master(&self, id: String) -> Res<Vec<String>> {
-        let m = self.master(&id)?;
+    pub(super) fn delete_master(&self, id: &str) -> Res<Vec<String>> {
+        let m = self.master(id)?;
         for p in self.pages() {
             if self.master_of(p) == Some(m) {
                 self.leave_master(p)?;
@@ -688,8 +686,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn use_master(&self, page: String, master: Option<String>) -> Res<Vec<String>> {
-        let p = self.page(&page)?;
+    pub(super) fn use_master(&self, page: &str, master: Option<String>) -> Res<Vec<String>> {
+        let p = self.page(page)?;
         let m = master.map(|m| self.master(&m)).transpose()?;
         if m != self.master_of(p) {
             self.leave_master(p)?;
@@ -702,8 +700,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn override_layer(&self, page: String, id: String) -> Res<Vec<String>> {
-        let p = self.page(&page)?;
+    pub(super) fn override_layer(&self, page: &str, id: String) -> Res<Vec<String>> {
+        let p = self.page(page)?;
         let item = self.node(&id)?;
         let master = self.master_of(p).ok_or(Error::NoMaster)?;
         if self.tree.parent(item) != Some(master.into()) {
@@ -854,7 +852,10 @@ mod tests {
             [s.pages[1].width, s.pages[1].height, s.pages[1].bleed],
             [100.0, 200.0, 5.0]
         );
-        assert!(s.pages[1].children.is_empty());
+        assert_eq!(
+            s.pages[1].children,
+            [] as [std::rc::Rc<crate::doc::draw::Node>; 0]
+        );
         let r = create(&mut d, &p3, NewKind::Rect, [1.0, 2.0, 3.0, 4.0]);
         let move_pages = |d: &mut Doc, ids: [&String; 2], index| {
             d.apply(Command::MovePages {
@@ -949,7 +950,10 @@ mod tests {
         assert_eq!(s.pages.iter().find(|x| x.id == q).unwrap().grids, grids);
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
-        assert!(d.snapshot().pages[0].grids.is_empty());
+        assert_eq!(
+            d.snapshot().pages[0].grids,
+            [] as [crate::doc::pages::Grid; 0]
+        );
     }
 
     #[test]
@@ -1058,6 +1062,7 @@ mod tests {
 
     #[test]
     fn facing_pages_pair_the_pages_into_spreads_after_the_first_right_page() {
+        use Side::{Left, Right};
         let (mut d, p1) = empty();
         assert!(d.snapshot().facing_pages);
         let p2 = add_page(&mut d, None);
@@ -1074,7 +1079,6 @@ mod tests {
                 vec![p4.clone()]
             ]
         );
-        use Side::{Left, Right};
         assert_eq!(sides(&d), [Right, Left, Right, Left].map(Some));
         facing(&mut d, false);
         let s = d.snapshot();
@@ -1212,8 +1216,8 @@ mod tests {
         assert_eq!(items(&page_ops(&d)).len(), 1);
         set(&mut d, &under, props(true, false));
         assert_eq!(d.master_hit(&p, 15.0, 15.0, 0.0), None);
-        assert!(items(&page_ops(&d)).is_empty());
-        assert!(items(&d.render(&m)).is_empty());
+        assert_eq!(items(&page_ops(&d)), [] as [u32; 0]);
+        assert_eq!(items(&d.render(&m)), [] as [u32; 0]);
     }
 
     #[test]
@@ -1266,8 +1270,8 @@ mod tests {
         let on = page_ops(&d);
         assert_eq!(items(&on).len(), 2);
         assert_eq!(items(&d.render(&m)), items(&on)[..1]);
-        assert!(items(&d.render(&p2)).is_empty());
-        assert!(hits(&d, 15.0, 15.0, 0.0).is_empty());
+        assert_eq!(items(&d.render(&p2)), [] as [u32; 0]);
+        assert_eq!(hits(&d, 15.0, 15.0, 0.0), [] as [std::string::String; 0]);
         assert_eq!(hits(&d, 7.0, 7.0, 0.0), [over]);
         assert_eq!(d.hit(&m, 15.0, 15.0, 0.0), std::slice::from_ref(&under));
         assert_eq!(d.master_hit(&p1, 15.0, 15.0, 0.0), Some(under.clone()));
@@ -1330,7 +1334,10 @@ mod tests {
         );
         assert_eq!(page_ids(&d)[1], dup);
         d.apply(Command::DeleteMaster { id: m.clone() }).unwrap();
-        assert!(d.snapshot().masters.is_empty());
+        assert_eq!(
+            d.snapshot().masters,
+            [] as [std::rc::Rc<crate::doc::draw::Page>; 0]
+        );
         assert_eq!(masters(&d), [None, None, None]);
         d.apply(Command::Undo).unwrap();
         assert_eq!(masters(&d)[0], Some(m));
@@ -1339,7 +1346,7 @@ mod tests {
     #[test]
     fn masters_move_among_masters_and_not_with_pages() {
         let (mut d, p) = empty();
-        let [a, b, c] = [(); 3].map(|_| add_master(&mut d));
+        let [a, b, c] = [(); 3].map(|()| add_master(&mut d));
         let order = |d: &Doc| {
             d.snapshot()
                 .masters
@@ -1436,7 +1443,7 @@ mod tests {
             ids: vec![p1.clone()],
         })
         .unwrap();
-        assert!(page(&d).detached.is_empty());
+        assert_eq!(page(&d).detached, [] as [std::string::String; 0]);
         assert_eq!(items(&page_ops(&d)).len(), 2);
         let copy = d
             .apply(Command::Override {

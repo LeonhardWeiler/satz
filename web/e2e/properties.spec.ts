@@ -33,7 +33,10 @@ test('the master select sets the master of the pages selected in the overview an
 test('the text style specimen opens a menu of the styles set at their size, marks overrides and resets or updates the style', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await panel.getByTitle('Text style', { exact: true }).first().click()
   await page.getByRole('menuitem', { name: 'New text style' }).click()
   await page.mouse.move(0, 0)
@@ -81,7 +84,10 @@ test('a fill is dragged below another to reorder them and keeps its selected sto
   await row(0).getByText('Linear', { exact: true }).dragTo(row(1))
   await expect(angles(0)).toHaveCount(0)
   await expect(angles(1)).toHaveCount(1)
-  for (const [n, stop] of [[0, 'Stop 1'], [1, 'Stop 2']] as const) {
+  for (const [n, stop] of [
+    [0, 'Stop 1'],
+    [1, 'Stop 2'],
+  ] as const) {
     await row(n).getByRole('button', { name: 'Fill color' }).click()
     await expect(picker.getByRole('button', { name: stop })).toHaveAttribute('aria-pressed', 'true')
     await page.keyboard.press('Escape')
@@ -128,7 +134,6 @@ test('properties the selected layers share are edited together', async ({ page }
     await expect(fill.getByRole('button', { name: 'Fill color' })).toHaveCount(1)
   }
 })
-
 
 test('several selected layers show and set the box around them', async ({ page }) => {
   await open(page)

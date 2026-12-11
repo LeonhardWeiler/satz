@@ -72,7 +72,10 @@ test('a file that is not an image is not placed and says why', async ({ page }) 
 
 test('ctrl and the crop button crop an image, a drag moves it in its frame, its edges snap to the image also with ctrl, and the bar adjusts it', async ({ page }) => {
   await open(page)
-  await place(page, png('halves.png', 600, 300, (x) => (x < 300 ? [255, 0, 0] : [0, 0, 255])))
+  await place(
+    page,
+    png('halves.png', 600, 300, (x) => (x < 300 ? [255, 0, 0] : [0, 0, 255])),
+  )
   const at = async (x: number) => (await colors(page, [await screen(page, x, 105)]))[0]
   await expect.poll(async () => isRed(await at(68.6))).toBe(true)
   await page.keyboard.down('Control')

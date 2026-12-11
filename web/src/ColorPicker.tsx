@@ -1,32 +1,6 @@
-import {
-  Fragment,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  alpha,
-  cmykText,
-  colorText,
-  css,
-  fromHsv,
-  fromRgb,
-  parseCmyk,
-  parseHex,
-  resolve,
-  rgb as screen,
-  toHsv,
-  withAlpha,
-  type Color,
-  type ColorMode,
-  type Hsv,
-} from './color'
+import { alpha, cmykText, colorText, css, fromHsv, fromRgb, parseCmyk, parseHex, resolve, rgb as screen, toHsv, withAlpha, type Color, type ColorMode, type Hsv } from './color'
 import { Button, Field, Listbox, nextName, Select, Tabs, type Option } from './controls'
 import type { Editor } from './editor'
 import { Icon } from './icons'
@@ -46,7 +20,15 @@ export function Chip({ color, scope }: { color: Color; scope: Scope }) {
 
 export const NO_SCOPE: Scope = { swatches: [], collections: [], variables: [], modes: {} }
 
-export const ink = (c: Color, mode: ColorMode) => (typeof c === 'object' && 'cmyk' in c ? c.cmyk.map((v, i) => 'CMYK'.charAt(i) + Math.round(v * 100)).filter((s) => !/^.0$/.test(s)).join(' ') || 'K0' : mode === 'cmyk' ? 'RGB' : '')
+export const ink = (c: Color, mode: ColorMode) =>
+  typeof c === 'object' && 'cmyk' in c
+    ? c.cmyk
+        .map((v, i) => 'CMYK'.charAt(i) + Math.round(v * 100))
+        .filter((s) => !/^.0$/.test(s))
+        .join(' ') || 'K0'
+    : mode === 'cmyk'
+      ? 'RGB'
+      : ''
 
 export function SwatchOption({ swatch, mode, option, onPick }: { swatch: Swatch; mode: ColorMode; option: Option; onPick: () => void }) {
   const values = ink(swatch.color, mode)
@@ -62,14 +44,16 @@ export function SwatchOption({ swatch, mode, option, onPick }: { swatch: Swatch;
         <span className="swatch-warn">
           <Icon name="warn" />
         </span>
+      ) : swatch.spot ? (
+        <span className="badge">Spot</span>
       ) : (
-        swatch.spot ? <span className="badge">Spot</span> : <span />
+        <span />
       )}
     </Button>
   )
 }
 
-export function ColorPicker({ chip, children, ...props }: Props & { editor?: Editor; chip?: ReactNode; children?: ReactNode }) {
+export function ColorPicker({ chip, children, ...props }: Props & { editor?: Editor | undefined; chip?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState<Element | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   return (
@@ -148,14 +132,7 @@ function Wheel({ hsv, rule, set }: { hsv: Hsv; rule: Harmony; set: (hsv: Hsv) =>
     >
       {harmony(hsv, rule).map((c, i) => {
         const a = (c[0] * Math.PI) / 180
-        return (
-          <span
-            key={HARMONIES[rule][i]}
-            className="picker-thumb"
-            data-own={HARMONIES[rule][i] === 0 || undefined}
-            style={{ left: `${50 + 50 * s * Math.sin(a)}%`, top: `${50 - 50 * s * Math.cos(a)}%`, background: `#${hex(fromHsv(c))}` }}
-          />
-        )
+        return <span key={HARMONIES[rule][i]} className="picker-thumb" data-own={HARMONIES[rule][i] === 0 || undefined} style={{ left: `${50 + 50 * s * Math.sin(a)}%`, top: `${50 - 50 * s * Math.cos(a)}%`, background: `#${hex(fromHsv(c))}` }} />
       })}
     </div>
   )
@@ -178,7 +155,7 @@ export function Picker({
   anchor: Anchor
   side: 'left' | 'right'
   owner?: RefObject<HTMLElement | null>
-  editor?: Editor
+  editor?: Editor | undefined
   title?: string
   children?: ReactNode
   onClose: (refocus: boolean) => void
@@ -251,7 +228,10 @@ export function Picker({
             variant="icon"
             label="Add to swatches"
             onClick={() => {
-              const name = nextName('Swatch', scope.swatches.map((s) => s.name))
+              const name = nextName(
+                'Swatch',
+                scope.swatches.map((s) => s.name),
+              )
               const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(process, 100), spot: false })
               if (!swatch) return
               onChange({ swatch, tint: 1, alpha: alpha(process) / 100 })
@@ -291,13 +271,7 @@ export function Picker({
           )}
         </>
       ) : tab === 'swatches' ? (
-        <Listbox
-          label="Swatches"
-          className="swatch-list"
-          items={[...colors.map((v) => v.id), ...scope.swatches.map((s) => s.id)]}
-          selected={(id) => id === bound}
-          empty={<p className="empty">No swatches or color variables yet.</p>}
-        >
+        <Listbox label="Swatches" className="swatch-list" items={[...colors.map((v) => v.id), ...scope.swatches.map((s) => s.id)]} selected={(id) => id === bound} empty={<p className="empty">No swatches or color variables yet.</p>}>
           {(option) => (
             <>
               {colors.length > 0 && <h3>Variables</h3>}
@@ -352,15 +326,7 @@ export function Picker({
             <span className="picker-thumb" style={{ left: `${s * 100}%`, top: `${(1 - v) * 100}%`, background: `#${hex(rgb)}` }} />
           </div>
           <div className="picker-sliders">
-            <input
-              type="range"
-              className="picker-hue"
-              aria-label="Hue"
-              min={0}
-              max={360}
-              value={h}
-              onChange={(e) => set([Number(e.currentTarget.value), s, v])}
-            />
+            <input type="range" className="picker-hue" aria-label="Hue" min={0} max={360} value={h} onChange={(e) => set([Number(e.currentTarget.value), s, v])} />
             <input
               type="range"
               className="picker-alpha"

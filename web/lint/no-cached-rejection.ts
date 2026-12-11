@@ -6,8 +6,7 @@ const message = 'A cached promise keeps its rejection; cache it with once() from
 const promised = (n: ESTree.Expression): boolean => {
   if (n.type === 'NewExpression') return called(n.callee, 'Promise')
   if (n.type === 'CallExpression' && called(n.callee, 'then')) return true
-  for (let e: ESTree.Expression | ESTree.Super = n; e.type === 'CallExpression' || e.type === 'MemberExpression'; e = e.type === 'CallExpression' ? e.callee : e.object)
-    if (e.type === 'CallExpression' && called(e.callee, 'fetch')) return true
+  for (let e: ESTree.Expression | ESTree.Super = n; e.type === 'CallExpression' || e.type === 'MemberExpression'; e = e.type === 'CallExpression' ? e.callee : e.object) if (e.type === 'CallExpression' && called(e.callee, 'fetch')) return true
   return false
 }
 

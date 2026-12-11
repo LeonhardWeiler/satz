@@ -123,8 +123,7 @@ export function measure(a: Box, b: Box, others: Box[] = []): Measure[] {
   const v = (y1: number, y2: number, x: number) => {
     if (y2 - y1 > EPSILON) out.push({ x1: x, y1, x2: x, y2, length: y2 - y1 })
   }
-  const inside = (p: Box, q: Box) =>
-    p.x >= q.x - EPSILON && p.y >= q.y - EPSILON && p.x + p.w <= q.x + q.w + EPSILON && p.y + p.h <= q.y + q.h + EPSILON
+  const inside = (p: Box, q: Box) => p.x >= q.x - EPSILON && p.y >= q.y - EPSILON && p.x + p.w <= q.x + q.w + EPSILON && p.y + p.h <= q.y + q.h + EPSILON
   if (inside(a, b) || inside(b, a)) {
     const [i, u] = inside(a, b) ? [a, b] : [b, a]
     const [ir, ib, ur, ub] = [i.x + i.w, i.y + i.h, u.x + u.w, u.y + u.h]

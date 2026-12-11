@@ -39,7 +39,7 @@ export const frameOf = (editor: Editor, id?: string) => {
 
 export function align(editor: Editor, how: Align, layers = editor.selected()) {
   const nodes = editor.changeable(layers)
-  const to = nodes.length > 1 ? bounds(nodes) : frameOf(editor, nodes[0]?.id) ?? { x: 0, y: 0, w: editor.page.width, h: editor.page.height }
+  const to = nodes.length > 1 ? bounds(nodes) : (frameOf(editor, nodes[0]?.id) ?? { x: 0, y: 0, w: editor.page.width, h: editor.page.height })
   const moves = new Map<Node, [number, number]>()
   const sorted = (x: 'x' | 'y', w: 'w' | 'h') => [...nodes].sort((a, b) => a[x] + a[w] / 2 - b[x] - b[w] / 2)
   const spread = (x: 'x' | 'y', w: 'w' | 'h') => {
@@ -88,7 +88,10 @@ export function rowOf(editor: Editor): Row | null {
   const parents = new Set(nodes.map((n) => editor.nodes.get(n.id)?.parent))
   const [parent] = parents
   if (nodes.length < 2 || parents.size > 1 || (parent?.kind === 'frame' && parent.direction !== 'none') || nodes.some((n) => n.locked || n.rotation)) return null
-  for (const [x, w, y, h] of [['x', 'w', 'y', 'h'], ['y', 'h', 'x', 'w']] as const) {
+  for (const [x, w, y, h] of [
+    ['x', 'w', 'y', 'h'],
+    ['y', 'h', 'x', 'w'],
+  ] as const) {
     const s = [...nodes].sort((a, b) => a[x] - b[x])
     const pairs = neighbours(s)
     const gaps = pairs.map(([m, n]) => n[x] - m[x] - m[w])

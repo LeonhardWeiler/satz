@@ -25,10 +25,7 @@ const notice = (title: string, text: string, reload = false) =>
   )
 
 if (!document.createElement('canvas').getContext('webgl2')) {
-  notice(
-    'WebGL 2 is not available',
-    'Satz draws the page with WebGL 2. Turn on hardware acceleration in your browser settings, or open Satz in a current Chrome or Firefox.',
-  )
+  notice('WebGL 2 is not available', 'Satz draws the page with WebGL 2. Turn on hardware acceleration in your browser settings, or open Satz in a current Chrome or Firefox.')
 } else {
   try {
     const [ck, , fonts, alone] = await Promise.all([

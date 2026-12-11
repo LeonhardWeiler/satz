@@ -181,7 +181,10 @@ export class Editor {
     return this as { -readonly [K in keyof Editor]: Editor[K] }
   }
 
-  constructor(readonly engine: Engine) {
+  readonly engine: Engine
+
+  constructor(engine: Engine) {
+    this.engine = engine
     this.snapshot = this.read()
     this.pageId = firstPage(this.snapshot).id
     this.nodes = this.index()
@@ -449,7 +452,34 @@ export class Editor {
     }
   }
 
-  set(patch: Partial<Pick<Editor, 'selection' | 'tool' | 'renaming' | 'pen' | 'editing' | 'threading' | 'placing' | 'overview' | 'preflight' | 'grids' | 'guide' | 'vector' | 'cropping' | 'inks' | 'previewed' | 'found' | 'home' | 'project' | 'autosaves' | 'autosaveFailed' | 'clip'>>) {
+  set(
+    patch: Partial<
+      Pick<
+        Editor,
+        | 'selection'
+        | 'tool'
+        | 'renaming'
+        | 'pen'
+        | 'editing'
+        | 'threading'
+        | 'placing'
+        | 'overview'
+        | 'preflight'
+        | 'grids'
+        | 'guide'
+        | 'vector'
+        | 'cropping'
+        | 'inks'
+        | 'previewed'
+        | 'found'
+        | 'home'
+        | 'project'
+        | 'autosaves'
+        | 'autosaveFailed'
+        | 'clip'
+      >
+    >,
+  ) {
     const leaves = this.editing && patch.selection && !patch.selection.includes(this.editing.id)
     if (this.vector && ((patch.selection && !patch.selection.includes(this.vector.id)) || (patch.tool && patch.tool !== 'move'))) patch = { vector: null, ...patch }
     if (this.cropping && ((patch.selection && !patch.selection.includes(this.cropping)) || (patch.tool && patch.tool !== 'move'))) patch = { cropping: null, ...patch }
@@ -784,13 +814,16 @@ export function insertion(parent: Container, ids: string[], p: Point) {
   const next = flow.find((n) => main(n) > (horizontal ? p.x : p.y))
   const index = next ? others.indexOf(next) : others.length
   const prev = flow[(next ? flow.indexOf(next) : flow.length) - 1]
-  const at = next && prev ? (horizontal ? (prev.x + prev.w + next.x) / 2 : (prev.y + prev.h + next.y) / 2)
-    : next ? (horizontal ? next.x : next.y)
-    : prev ? (horizontal ? prev.x + prev.w : prev.y + prev.h)
-    : horizontal ? parent.x : parent.y
+  const at = next && prev ? (horizontal ? (prev.x + prev.w + next.x) / 2 : (prev.y + prev.h + next.y) / 2) : next ? (horizontal ? next.x : next.y) : prev ? (horizontal ? prev.x + prev.w : prev.y + prev.h) : horizontal ? parent.x : parent.y
   const line: [Point, Point] = horizontal
-    ? [{ x: at, y: parent.y }, { x: at, y: parent.y + parent.h }]
-    : [{ x: parent.x, y: at }, { x: parent.x + parent.w, y: at }]
+    ? [
+        { x: at, y: parent.y },
+        { x: at, y: parent.y + parent.h },
+      ]
+    : [
+        { x: parent.x, y: at },
+        { x: parent.x + parent.w, y: at },
+      ]
   return { index, line }
 }
 

@@ -12,7 +12,11 @@ async function exported(page: Page) {
   const pdf = await (await download).path()
   await page.keyboard.press('Escape')
   await page.keyboard.press('Shift+1')
-  return execFileSync('mutool', ['draw', '-F', 'trace', '-o', '-', pdf]).toString().match(/<fill_path/g)?.length ?? 0
+  return (
+    execFileSync('mutool', ['draw', '-F', 'trace', '-o', '-', pdf])
+      .toString()
+      .match(/<fill_path/g)?.length ?? 0
+  )
 }
 
 async function drawn(page: Page) {
@@ -135,7 +139,9 @@ test('the keyboard walks the layers: tab siblings, enter children, shift enter p
   await page.keyboard.press('Shift+Enter')
   await expect(layers(page).getByRole('treeitem', { name: 'Forms' })).toHaveAttribute('aria-selected', 'true')
 
-  await layers(page).getByRole('button', { name: /^Satz sets type/ }).focus()
+  await layers(page)
+    .getByRole('button', { name: /^Satz sets type/ })
+    .focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await page.keyboard.type('Hi')

@@ -339,12 +339,12 @@ impl Doc {
 
     pub(super) fn set_swatch(
         &self,
-        id: String,
+        id: &str,
         name: Option<String>,
         color: Option<Color>,
         spot: Option<bool>,
     ) -> Res<Vec<String>> {
-        let (i, mut swatch) = self.swatch(&id)?;
+        let (i, mut swatch) = self.swatch(id)?;
         swatch.name = name.unwrap_or(swatch.name);
         swatch.color = color.unwrap_or(swatch.color);
         swatch.spot = spot.unwrap_or(swatch.spot);
@@ -353,8 +353,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_swatch(&self, id: String) -> Res<Vec<String>> {
-        let (i, _) = self.swatch(&id)?;
+    pub(super) fn delete_swatch(&self, id: &str) -> Res<Vec<String>> {
+        let (i, _) = self.swatch(id)?;
         let used = |c: &Color| matches!(c, Color::Swatch { swatch, .. } if *swatch == id);
         self.recolor(|c, s| used(c).then(|| c.resolve(s)))?;
         let palette = self.palette();
@@ -380,16 +380,16 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn set_collection(&self, id: String, name: String) -> Res<Vec<String>> {
-        let (i, mut c) = self.find::<Collection>("collections", &id)?;
+    pub(super) fn set_collection(&self, id: &str, name: String) -> Res<Vec<String>> {
+        let (i, mut c) = self.find::<Collection>("collections", id)?;
         c.name = name;
         self.put("collections", Some(i), c)?;
         Ok(vec![])
     }
 
-    pub(super) fn delete_collection(&self, id: String) -> Res<Vec<String>> {
-        let (i, _) = self.find::<Collection>("collections", &id)?;
-        for (_, v) in self.variables(&id).collect::<Vec<_>>() {
+    pub(super) fn delete_collection(&self, id: &str) -> Res<Vec<String>> {
+        let (i, _) = self.find::<Collection>("collections", id)?;
+        for (_, v) in self.variables(id).collect::<Vec<_>>() {
             self.delete_variable(&v.id)?;
         }
         self.forget_modes(|c, _| c == id)?;
@@ -397,28 +397,23 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn set_mode(
-        &self,
-        collection: String,
-        id: String,
-        name: String,
-    ) -> Res<Vec<String>> {
-        let (i, mut c) = self.find::<Collection>("collections", &collection)?;
+    pub(super) fn set_mode(&self, collection: &str, id: &str, name: String) -> Res<Vec<String>> {
+        let (i, mut c) = self.find::<Collection>("collections", collection)?;
         let m = c
             .modes
             .iter_mut()
             .find(|m| m.id == id)
             .ok_or_else(|| Error::NotFound {
                 what: "mode",
-                id: id.clone(),
+                id: id.to_string(),
             })?;
         m.name = name;
         self.put("collections", Some(i), c)?;
         Ok(vec![])
     }
 
-    pub(super) fn delete_mode(&self, collection: String, id: String) -> Res<Vec<String>> {
-        let (i, mut c) = self.find::<Collection>("collections", &collection)?;
+    pub(super) fn delete_mode(&self, collection: &str, id: String) -> Res<Vec<String>> {
+        let (i, mut c) = self.find::<Collection>("collections", collection)?;
         if !c.modes.iter().any(|m| m.id == id) {
             return Err(Error::NotFound { what: "mode", id });
         }
@@ -427,7 +422,7 @@ impl Doc {
         }
         c.modes.retain(|m| m.id != id);
         self.put("collections", Some(i), c)?;
-        for (j, mut v) in self.variables(&collection).collect::<Vec<_>>() {
+        for (j, mut v) in self.variables(collection).collect::<Vec<_>>() {
             v.values.remove(&id);
             self.put("variables", Some(j), v)?;
         }
@@ -453,8 +448,8 @@ impl Doc {
         Ok(vec![id, mode])
     }
 
-    pub(super) fn add_mode(&self, collection: String, name: String) -> Res<Vec<String>> {
-        let (i, mut c) = self.find::<Collection>("collections", &collection)?;
+    pub(super) fn add_mode(&self, collection: &str, name: String) -> Res<Vec<String>> {
+        let (i, mut c) = self.find::<Collection>("collections", collection)?;
         let id = self.new_id();
         let first = c.modes[0].id.clone();
         c.modes.push(Mode {
@@ -462,7 +457,7 @@ impl Doc {
             name,
         });
         self.put("collections", Some(i), c)?;
-        for (i, mut v) in self.variables(&collection) {
+        for (i, mut v) in self.variables(collection) {
             v.values.insert(id.clone(), v.values[&first].clone());
             self.put("variables", Some(i), v)?;
         }
@@ -473,10 +468,10 @@ impl Doc {
         &self,
         collection: String,
         name: String,
-        value: Value,
+        value: &Value,
     ) -> Res<Vec<String>> {
         let (_, c) = self.find::<Collection>("collections", &collection)?;
-        check_value(&value)?;
+        check_value(value)?;
         if self.variables(&collection).any(|(_, v)| v.name == name) {
             return Err(Error::VariableExists { name });
         }
@@ -497,12 +492,12 @@ impl Doc {
 
     pub(super) fn set_variable(
         &self,
-        id: String,
+        id: &str,
         name: Option<String>,
         mode: Option<String>,
         value: Option<Value>,
     ) -> Res<Vec<String>> {
-        let (i, mut v) = self.find::<Variable>("variables", &id)?;
+        let (i, mut v) = self.find::<Variable>("variables", id)?;
         if let Some(name) = name {
             if self
                 .variables(&v.collection)
@@ -531,7 +526,7 @@ impl Doc {
 
     pub(super) fn bind(
         &self,
-        id: String,
+        id: &str,
         prop: String,
         variable: Option<String>,
     ) -> Res<Vec<String>> {
@@ -545,7 +540,7 @@ impl Doc {
                 return Err(Error::BindType);
             }
         }
-        if let Ok((i, mut s)) = self.find::<TextStyle>("textStyles", &id) {
+        if let Ok((i, mut s)) = self.find::<TextStyle>("textStyles", id) {
             let own = serde_json::to_value(&s.attrs).map_err(err)?;
             if !STYLED.contains(&prop.as_str()) || prop != "font" && !own[&prop].is_f64() {
                 return Err(Error::NotBindable { prop });
@@ -557,7 +552,7 @@ impl Doc {
             self.put("textStyles", Some(i), s)?;
             return Ok(vec![]);
         }
-        let n = self.node(&id)?;
+        let n = self.node(id)?;
         let story = prop == "size" || prop == "font";
         let n = if story { self.story(n) } else { n };
         if !BINDABLE.iter().any(|b| b.0 == prop) {
@@ -585,11 +580,11 @@ impl Doc {
 
     pub(super) fn use_mode(
         &self,
-        id: String,
+        id: &str,
         collection: String,
         mode: Option<String>,
     ) -> Res<Vec<String>> {
-        let n = self.node(&id)?;
+        let n = self.node(id)?;
         let (_, c) = self.find::<Collection>("collections", &collection)?;
         let mut modes = self.modes(n);
         match mode {
@@ -1030,7 +1025,7 @@ mod tests {
         };
         let mm = |v: f64| v * MM;
         assert_eq!(rect(&d), (mm(10.0), mm(10.0) as f32, 10.0, 0.5));
-        assert_eq!(page(&d).children[0].bindings, Default::default());
+        assert!(page(&d).children[0].bindings.is_empty());
         assert_eq!(children(&page(&d).children[0])[0].bindings["w"], size);
         use_mode(&mut d, &f, &c, Some(&big));
         assert_eq!(rect(&d).0, mm(20.0));

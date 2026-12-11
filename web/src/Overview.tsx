@@ -53,10 +53,15 @@ function makePainter(ck: CanvasKit, editor: Editor) {
       surface = gpu && ck.MakeOnScreenGLSurface(gpu, width, height, ck.ColorSpace.SRGB)
       if (!surface) return
     }
-    renderer ??= new Renderer(ck, editor.engine, () => {
-      for (const [c, args] of waiting) if (c.isConnected) queue.set(c, args)
-      frame ||= requestAnimationFrame(run)
-    }, 1024)
+    renderer ??= new Renderer(
+      ck,
+      editor.engine,
+      () => {
+        for (const [c, args] of waiting) if (c.isConnected) queue.set(c, args)
+        frame ||= requestAnimationFrame(run)
+      },
+      1024,
+    )
     renderer.reprofile(profile ?? '')
     renderer.draw(surface.getCanvas(), lists, sheets, { x: -left * zoom, y: 0, zoom }, 1, null, colorMode === 'cmyk')
     surface.flush()
@@ -120,7 +125,14 @@ function Thumb({ paint, snapshot, lists, sheets, height }: { paint: ReturnType<t
 function ghost(data: DataTransfer, grabbed: HTMLElement, ids: string[]) {
   const deck = document.createElement('div')
   deck.className = 'ov-ghost'
-  const cards = [...ids.filter((id) => `ov-${id}` !== grabbed.id).slice(0, 4).reverse().map((id) => document.getElementById(`ov-${id}`)), grabbed]
+  const cards = [
+    ...ids
+      .filter((id) => `ov-${id}` !== grabbed.id)
+      .slice(0, 4)
+      .reverse()
+      .map((id) => document.getElementById(`ov-${id}`)),
+    grabbed,
+  ]
   const h = Math.min(grabbed.clientHeight, 160)
   cards.forEach((card, i) => {
     const src = card?.querySelector('canvas')
@@ -328,14 +340,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const pageThumb = (p: Page, option: Option) => {
     const master = masters.find((m) => m.id === p.master)
     const name = pageName(snapshot, p.id)!
-    return thumb(
-      p.id,
-      name,
-      `${name}${master ? `, master ${master.name}` : ''}`,
-      false,
-      <Thumb paint={paint} snapshot={snapshot} lists={[{ id: p.id, x: 0 }]} sheets={[sheet(p)]} height={PAGE} />,
-      option,
-    )
+    return thumb(p.id, name, `${name}${master ? `, master ${master.name}` : ''}`, false, <Thumb paint={paint} snapshot={snapshot} lists={[{ id: p.id, x: 0 }]} sheets={[sheet(p)]} height={PAGE} />, option)
   }
 
   const rows = facing ? spreads.map((s) => pages.filter((p) => s.includes(p.id))) : pages.map((p) => [p])
@@ -358,43 +363,39 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           tabIndex={0}
           onKeyDown={(e) => e.target === e.currentTarget && onKey(e, masterIds)}
         >
-          {(option) => masters.map((m) => (
-            <div key={m.id} className="ov-item" data-current={m.id === current || undefined}>
-              {thumb(
-                m.id,
-                m.name,
-                `${m.name}, click to edit`,
-                true,
-                <Thumb
-                  paint={paint}
-                  snapshot={snapshot}
-                  lists={[{ id: m.id, x: 0 }]}
-                  sheets={facing ? [sheet(m, -m.width), sheet(m)] : [sheet(m)]}
-                  height={Math.max(40, Math.round(((wide - 57) * m.height) / (m.width * (facing ? 2 : 1))))}
-                />,
-                option(m.id),
-              )}
-              {renaming === m.id ? (
-                <input
-                  className="rename"
-                  aria-label="Master name"
-                  defaultValue={m.name}
-                  autoFocus
-                  onFocus={(e) => e.currentTarget.select()}
-                  onBlur={(e) => rename(m.id, e.currentTarget.value.trim())}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur()
-                    if (e.key === 'Escape') rename(m.id, null)
-                    e.stopPropagation()
-                  }}
-                />
-              ) : (
-                <span className="ov-cap" title={m.name} onDoubleClick={() => setRenaming(m.id)}>
-                  <span>{m.name}</span>
-                </span>
-              )}
-            </div>
-          ))}
+          {(option) =>
+            masters.map((m) => (
+              <div key={m.id} className="ov-item" data-current={m.id === current || undefined}>
+                {thumb(
+                  m.id,
+                  m.name,
+                  `${m.name}, click to edit`,
+                  true,
+                  <Thumb paint={paint} snapshot={snapshot} lists={[{ id: m.id, x: 0 }]} sheets={facing ? [sheet(m, -m.width), sheet(m)] : [sheet(m)]} height={Math.max(40, Math.round(((wide - 57) * m.height) / (m.width * (facing ? 2 : 1))))} />,
+                  option(m.id),
+                )}
+                {renaming === m.id ? (
+                  <input
+                    className="rename"
+                    aria-label="Master name"
+                    defaultValue={m.name}
+                    autoFocus
+                    onFocus={(e) => e.currentTarget.select()}
+                    onBlur={(e) => rename(m.id, e.currentTarget.value.trim())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                      if (e.key === 'Escape') rename(m.id, null)
+                      e.stopPropagation()
+                    }}
+                  />
+                ) : (
+                  <span className="ov-cap" title={m.name} onDoubleClick={() => setRenaming(m.id)}>
+                    <span>{m.name}</span>
+                  </span>
+                )}
+              </div>
+            ))
+          }
         </Listbox>
       </div>
       <div ref={scroller} className="ov-main" onPointerDown={(e) => marquee(e, ids, list.current)}>
@@ -416,47 +417,41 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             tabIndex={0}
             onKeyDown={(e) => onKey(e, ids)}
           >
-            {(option) => rows.map((spread, k) => (
-              <div
-                key={spread.map((p) => p.id).join()}
-                className="ov-item"
-                role={facing ? 'group' : undefined}
-                aria-label={facing ? `Spread ${spread.map((p) => snapshot.labels[ids.indexOf(p.id)]).join('–')}` : undefined}
-                data-current={spread.some((p) => p.id === current) || undefined}
-              >
-                <div className="ov-pages" style={facing && k === 0 && spread.length === 1 ? { marginLeft: lead } : undefined}>
-                  {spread.map((p) => pageThumb(p, option(p.id)))}
+            {(option) =>
+              rows.map((spread, k) => (
+                <div
+                  key={spread.map((p) => p.id).join()}
+                  className="ov-item"
+                  role={facing ? 'group' : undefined}
+                  aria-label={facing ? `Spread ${spread.map((p) => snapshot.labels[ids.indexOf(p.id)]).join('–')}` : undefined}
+                  data-current={spread.some((p) => p.id === current) || undefined}
+                >
+                  <div className="ov-pages" style={facing && k === 0 && spread.length === 1 ? { marginLeft: lead } : undefined}>
+                    {spread.map((p) => pageThumb(p, option(p.id)))}
+                  </div>
+                  <span className="ov-cap" style={{ display: 'grid', gridTemplateColumns: spread.map((p) => `${width(p)}px`).join(' '), paddingLeft: facing && k === 0 && spread.length === 1 ? lead : 0 }}>
+                    {spread.map((p) => {
+                      const m = masters.find((m) => m.id === p.master)
+                      return (
+                        <span key={p.id}>
+                          {snapshot.labels[ids.indexOf(p.id)]}
+                          {m && (
+                            <>
+                              {' · '}
+                              <b title={`Master ${m.name}`}>{prefix(m.name)}</b>
+                            </>
+                          )}
+                        </span>
+                      )
+                    })}
+                  </span>
                 </div>
-                <span className="ov-cap" style={{ display: 'grid', gridTemplateColumns: spread.map((p) => `${width(p)}px`).join(' '), paddingLeft: facing && k === 0 && spread.length === 1 ? lead : 0 }}>
-                  {spread.map((p) => {
-                    const m = masters.find((m) => m.id === p.master)
-                    return (
-                      <span key={p.id}>
-                        {snapshot.labels[ids.indexOf(p.id)]}
-                        {m && (
-                          <>
-                            {' · '}
-                            <b title={`Master ${m.name}`}>{prefix(m.name)}</b>
-                          </>
-                        )}
-                      </span>
-                    )
-                  })}
-                </span>
-              </div>
-            ))}
+              ))
+            }
           </Listbox>
         </div>
       </div>
-      <Splitter
-        className="ov-split"
-        label="Masters width"
-        value={wide}
-        range={[120, 600]}
-        style={{ left: wide - 3 }}
-        onChange={(masters) => resize({ masters })}
-        onReset={() => resize({ masters: 170 })}
-      />
+      <Splitter className="ov-split" label="Masters width" value={wide} range={[120, 600]} style={{ left: wide - 3 }} onChange={(masters) => resize({ masters })} onReset={() => resize({ masters: 170 })} />
       {band && <div className="ov-band" style={{ left: band.x, top: band.y, width: band.width, height: band.height }} />}
       {menu &&
         createPortal(
@@ -476,7 +471,11 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
                     { label: 'Duplicate page', run: () => show(editor.apply({ type: 'duplicatePage', id: menu.id })[0]) },
                     { label: 'Create master from page', run: () => addMaster(menu.id, true) },
                     null,
-                    ...[null, ...masters].map((m) => ({ label: m ? `Master ${m.name}` : 'No master', run: () => editor.batch(() => selected.forEach((page) => editor.apply({ type: 'useMaster', page, master: m?.id ?? null }))), checked: pages.find((p) => p.id === menu.id)?.master === (m?.id ?? null) })),
+                    ...[null, ...masters].map((m) => ({
+                      label: m ? `Master ${m.name}` : 'No master',
+                      run: () => editor.batch(() => selected.forEach((page) => editor.apply({ type: 'useMaster', page, master: m?.id ?? null }))),
+                      checked: pages.find((p) => p.id === menu.id)?.master === (m?.id ?? null),
+                    })),
                     null,
                     { label: 'Delete page', run: () => editor.deletePages(selected), disabled: selected.length >= pages.length, danger: true },
                   ]

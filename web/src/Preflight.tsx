@@ -16,20 +16,28 @@ const PLATES = [
 ] as const
 
 const problem = (i: Issue, editor: Editor) =>
-  i.problem === 'missingFont' ? `Missing font ${i.font}`
-  : i.problem === 'missingImage' ? `Missing image ${editor.snapshot.links[i.image] ?? ''}`
-  : i.problem === 'overset' ? `Overset text · ${count(i.words, 'word')} left`
-  : i.problem === 'shortOfBleed' ? 'Short of the bleed'
-  : i.problem === 'lowPpi' ? `Image at ${Math.round(i.ppi)} ppi`
-  : i.problem === 'gamut' ? 'Color outside the gamut'
-  : i.problem === 'ink' ? `${Math.round(i.ink)} % ink`
-  : i.problem === 'nearTrim' ? `${length(i.distance)} from the trim`
-  : i.problem === 'missingGlyph' ? `The font lacks ${JSON.stringify(i.character)}`
-  : 'RGB color'
+  i.problem === 'missingFont'
+    ? `Missing font ${i.font}`
+    : i.problem === 'missingImage'
+      ? `Missing image ${editor.snapshot.links[i.image] ?? ''}`
+      : i.problem === 'overset'
+        ? `Overset text · ${count(i.words, 'word')} left`
+        : i.problem === 'shortOfBleed'
+          ? 'Short of the bleed'
+          : i.problem === 'lowPpi'
+            ? `Image at ${Math.round(i.ppi)} ppi`
+            : i.problem === 'gamut'
+              ? 'Color outside the gamut'
+              : i.problem === 'ink'
+                ? `${Math.round(i.ink)} % ink`
+                : i.problem === 'nearTrim'
+                  ? `${length(i.distance)} from the trim`
+                  : i.problem === 'missingGlyph'
+                    ? `The font lacks ${JSON.stringify(i.character)}`
+                    : 'RGB color'
 
 export const isError = (i: Issue) => ['overset', 'missingFont', 'missingImage', 'missingGlyph', 'shortOfBleed', 'ink'].includes(i.problem)
-const options = (values: number[], unit: string, zero: string, v: number) =>
-  Object.fromEntries([...new Set([0, ...values, v])].map((n) => [String(n), n ? `${n} ${unit}` : zero]))
+const options = (values: number[], unit: string, zero: string, v: number) => Object.fromEntries([...new Set([0, ...values, v])].map((n) => [String(n), n ? `${n} ${unit}` : zero]))
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
 function usePreview(editor: Editor, on: boolean) {
@@ -115,7 +123,11 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
   const limit = useEditor(editor, (e) => e.snapshot.inkLimit)
   const doc = useEditor(editor, (e) => e.snapshot)
   const { preset, cropMarks, includeBleed, colorMode, imagePpi, jpegQuality, rasterPpi } = doc
-  const [advanced, advancedButton] = useMore('Advanced output', 'Marks, bleed and image compression', Object.entries(OUTPUT[preset]).some(([k, v]) => doc[k as keyof typeof doc] !== v))
+  const [advanced, advancedButton] = useMore(
+    'Advanced output',
+    'Marks, bleed and image compression',
+    Object.entries(OUTPUT[preset]).some(([k, v]) => doc[k as keyof typeof doc] !== v),
+  )
   const previewed = useEditor(editor, (e) => e.previewed)
   const swatches = useEditor(editor, (e) => e.snapshot.swatches)
   const pointerInk = useSyncExternalStore(editor.subscribePointer, () => editor.pointerInk)
@@ -138,8 +150,8 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
       label={
         <>
           <i className="ink" />
-      <span>{name}</span>
-      <span className="plate-max">{previewed ? `max ${Math.round(previewed.max[bit] ?? 0)} %` : '–'}</span>
+          <span>{name}</span>
+          <span className="plate-max">{previewed ? `max ${Math.round(previewed.max[bit] ?? 0)} %` : '–'}</span>
         </>
       }
       value={(inks.on & (1 << bit)) !== 0}
@@ -160,12 +172,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
           {sorted.length ? (
             <div className="pf-list">
               {sorted.map((i) => (
-                <Button
-                  key={JSON.stringify(i)}
-                  className={`iss ${isError(i) ? 'error' : 'warn'}`}
-                  aria-current={selection.includes(i.layer)}
-                  onClick={() => show(i)}
-                >
+                <Button key={JSON.stringify(i)} className={`iss ${isError(i) ? 'error' : 'warn'}`} aria-current={selection.includes(i.layer)} onClick={() => show(i)}>
                   <Icon name={isError(i) ? 'error' : 'warn'} />
                   <span className="iss-m" title={`${problem(i, editor)} · ${i.name}`}>
                     <strong>{problem(i, editor)}</strong>
@@ -184,32 +191,30 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
         </Section>
         {colorMode === 'cmyk' && (
           <>
-          <Section title="Proof">
-            <p className="pf-note">Simulates print, {profile}</p>
-            <Check label="Mark colors outside the gamut" value={inks.gamut} set={(gamut) => set({ gamut })} />
-          </Section>
-          <Section title="Separations">
-            <div className="plates">
-              {PLATES.map(([name, cls], bit) => plate(bit, name, cls))}
-              {(previewed?.spots ?? swatches.filter((s) => s.spot).map((s) => s.name)).map((name, i) => plate(4 + i, name, 'spot'))}
-            </div>
-          </Section>
-          <Section title="Ink coverage">
-            <div className="grid">
-              <Field label="Limit" title="Ink limit" unit="%" int min={200} max={400} reset={300} value={limit} onCommit={(inkLimit) => editor.apply({ type: 'setDocument', inkLimit })} />
-              <Check label="Mark above limit" value={inks.over} set={(over) => set({ over })} />
-            </div>
-            <div className="kv">
-              <span>Highest</span>
-              <strong className={highest > limit + 0.5 ? 'bad' : ''}>
-                {previewed ? `${Math.round(highest)} %` : '–'}
-              </strong>
-            </div>
-            <div className="kv">
-              <span>Under pointer</span>
-              <strong title={pointerInk === null ? 'Point at a color' : undefined}>{pointerInk === null ? '–' : `${pointerInk} %`}</strong>
-            </div>
-          </Section>
+            <Section title="Proof">
+              <p className="pf-note">Simulates print, {profile}</p>
+              <Check label="Mark colors outside the gamut" value={inks.gamut} set={(gamut) => set({ gamut })} />
+            </Section>
+            <Section title="Separations">
+              <div className="plates">
+                {PLATES.map(([name, cls], bit) => plate(bit, name, cls))}
+                {(previewed?.spots ?? swatches.filter((s) => s.spot).map((s) => s.name)).map((name, i) => plate(4 + i, name, 'spot'))}
+              </div>
+            </Section>
+            <Section title="Ink coverage">
+              <div className="grid">
+                <Field label="Limit" title="Ink limit" unit="%" int min={200} max={400} reset={300} value={limit} onCommit={(inkLimit) => editor.apply({ type: 'setDocument', inkLimit })} />
+                <Check label="Mark above limit" value={inks.over} set={(over) => set({ over })} />
+              </div>
+              <div className="kv">
+                <span>Highest</span>
+                <strong className={highest > limit + 0.5 ? 'bad' : ''}>{previewed ? `${Math.round(highest)} %` : '–'}</strong>
+              </div>
+              <div className="kv">
+                <span>Under pointer</span>
+                <strong title={pointerInk === null ? 'Point at a color' : undefined}>{pointerInk === null ? '–' : `${pointerInk} %`}</strong>
+              </div>
+            </Section>
           </>
         )}
         <Section title="Output" actions={(format === 'pdf' || format === 'zip') && advancedButton}>
@@ -225,16 +230,16 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
               />
               {advanced && (
                 <>
-                {preset !== 'screen' && (
-                  <>
-                    <Check label="Crop marks" value={cropMarks} set={(cropMarks) => editor.apply({ type: 'setDocument', cropMarks })} />
-                    <Check label={`Include ${length(pages[0]?.bleed ?? 0)} bleed`} value={includeBleed} set={(includeBleed) => editor.apply({ type: 'setDocument', includeBleed })} />
-                  </>
-                )}
-                <div className="grid">
-                  <Select label="Image resolution" prefix="Images" value={String(imagePpi)} options={options([72, 150, 300], 'ppi', 'Keep', imagePpi)} onChange={(v) => editor.apply({ type: 'setDocument', imagePpi: Number(v) })} />
-                  <Select label="JPEG quality" prefix="JPEG" value={String(jpegQuality)} options={options([90, 75], '%', 'Lossless', jpegQuality)} onChange={(v) => editor.apply({ type: 'setDocument', jpegQuality: Number(v) })} />
-                </div>
+                  {preset !== 'screen' && (
+                    <>
+                      <Check label="Crop marks" value={cropMarks} set={(cropMarks) => editor.apply({ type: 'setDocument', cropMarks })} />
+                      <Check label={`Include ${length(pages[0]?.bleed ?? 0)} bleed`} value={includeBleed} set={(includeBleed) => editor.apply({ type: 'setDocument', includeBleed })} />
+                    </>
+                  )}
+                  <div className="grid">
+                    <Select label="Image resolution" prefix="Images" value={String(imagePpi)} options={options([72, 150, 300], 'ppi', 'Keep', imagePpi)} onChange={(v) => editor.apply({ type: 'setDocument', imagePpi: Number(v) })} />
+                    <Select label="JPEG quality" prefix="JPEG" value={String(jpegQuality)} options={options([90, 75], '%', 'Lossless', jpegQuality)} onChange={(v) => editor.apply({ type: 'setDocument', jpegQuality: Number(v) })} />
+                  </div>
                 </>
               )}
             </>
@@ -242,15 +247,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
           <div className="grid">
             <label className="field">
               <span className="field-label">Pages</span>
-              <input
-                name="pages"
-                aria-label="Pages to export"
-                aria-invalid={typeof chosen === 'string'}
-                autoComplete="off"
-                placeholder="All"
-                value={range}
-                onChange={(e) => setRange(e.currentTarget.value)}
-              />
+              <input name="pages" aria-label="Pages to export" aria-invalid={typeof chosen === 'string'} autoComplete="off" placeholder="All" value={range} onChange={(e) => setRange(e.currentTarget.value)} />
             </label>
             {(format === 'png' || format === 'jpeg' || preset !== 'screen') && (
               <Field label="Resolution" title="Resolution" unit="ppi" min={72} max={1200} reset={300} value={rasterPpi} onCommit={(rasterPpi) => editor.apply({ type: 'setDocument', rasterPpi })} />

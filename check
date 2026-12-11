@@ -12,8 +12,9 @@ if run rust; then
   cargo clippy -p engine --no-default-features -- -D warnings
   cargo test
 fi
+wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
 if run web; then
-  key=$(find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16)
+  key=$(wasm_key)
   wasm=${XDG_CACHE_HOME:-$HOME/.cache}/satz/wasm-$key.tar
   if [ -f "$wasm" ]; then
     tar -xf "$wasm" -C web/src
@@ -26,6 +27,7 @@ if run web; then
     mv "$wasm.$$" "$wasm"
     find "${wasm%/*}" -name 'wasm-*.tar' -mtime +7 -delete
   fi
+  echo "$key" > web/src/engine/key
   for f in engine/engine_bg:9820000 engine-io/engine_io_bg:13140000; do
     size=$(stat -c %s "web/src/${f%:*}.wasm")
     [ "$size" -le "${f#*:}" ] || { echo "${f%:*}.wasm is $size bytes, over the budget of ${f#*:}" >&2; exit 1; }
@@ -38,10 +40,18 @@ cd web
 if run web; then
   tsc --noEmit
   pnpm lint
+  pnpm exec jscpd --silent
+  pnpm exec vp fmt --check
+  pnpm exec knip
   pnpm test
   pnpm build
 fi
 if run e2e; then
+  [ -f dist/index.html ] || { echo "web/dist is missing; run ./check build first" >&2; exit 1; }
+  if [ -z "${CI-}" ] && [ -n "$(find src index.html public sw.js vite.config.ts package.json -newer dist/index.html -type f -print -quit)" ]; then
+    [ "$(cat src/engine/key 2>/dev/null)" = "$(cd .. && wasm_key)" ] || { echo "web/dist is older than the sources and the engine changed since its wasm was built; run ./check build first" >&2; exit 1; }
+    pnpm build
+  fi
   export PORT=${PORT:-$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})")}
   pnpm e2e "${@:2}"
 fi

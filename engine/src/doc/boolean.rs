@@ -63,7 +63,7 @@ pub(crate) fn path(b: &BezPath) -> Vec<f32> {
                 out.extend([[CUBIC].as_slice(), &xy(a), &xy(b), &xy(p)].concat());
             }
             PathEl::CurveTo(a, b, p) => {
-                out.extend([[CUBIC].as_slice(), &xy(a), &xy(b), &xy(p)].concat())
+                out.extend([[CUBIC].as_slice(), &xy(a), &xy(b), &xy(p)].concat());
             }
             PathEl::ClosePath => out.push(CLOSE),
         }
@@ -270,8 +270,8 @@ impl Doc {
         }))
     }
 
-    pub(super) fn fill_area(&self, id: String, x: f64, y: f64) -> Res<Vec<String>> {
-        let id = self.layer(&id)?;
+    pub(super) fn fill_area(&self, id: &str, x: f64, y: f64) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
         let m = self.meta(id);
         if value(&m, "shape") != Some("path".into()) {
             return Err(Error::AreaNotPath);
@@ -343,8 +343,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn boolean(&self, ids: Vec<String>, op: BooleanOp) -> Res<Vec<String>> {
-        let ids = self.sorted(&ids)?;
+    pub(super) fn boolean(&self, ids: &[String], op: BooleanOp) -> Res<Vec<String>> {
+        let ids = self.sorted(ids)?;
         let [bottom, rest @ ..] = &ids[..] else {
             return Err(Error::NothingToCombine);
         };
@@ -391,7 +391,7 @@ impl Doc {
             geom::apply(back, [x.into(), y.into()]).map(|v| v as f32)
         });
         self.make_path(*bottom, &out)?;
-        self.delete(rest.iter().map(|id| id.to_string()).collect())?;
+        self.delete(&rest.iter().map(ToString::to_string).collect::<Vec<_>>())?;
         Ok(vec![bottom.to_string()])
     }
 }
@@ -494,7 +494,7 @@ mod tests {
                 page_ops(&d)
                     .iter()
                     .filter_map(|o| match o {
-                        Op::FillPath { path, .. } => Some(bounds(path).map(|v| v.round())),
+                        Op::FillPath { path, .. } => Some(bounds(path).map(f32::round)),
                         _ => None,
                     })
                     .collect::<Vec<_>>(),
@@ -616,7 +616,7 @@ mod tests {
             page_ops(d)
                 .iter()
                 .filter_map(|o| match o {
-                    Op::FillPath { path, .. } => Some(bounds(path).map(|v| v.round())),
+                    Op::FillPath { path, .. } => Some(bounds(path).map(f32::round)),
                     _ => None,
                 })
                 .collect::<Vec<_>>()

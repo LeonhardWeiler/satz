@@ -134,8 +134,8 @@ impl Doc {
         ))
     }
 
-    pub(super) fn table_insert(&self, id: String, column: bool, at: usize) -> Res<Vec<String>> {
-        let (n, old) = self.table_of(&id)?;
+    pub(super) fn table_insert(&self, id: &str, column: bool, at: usize) -> Res<Vec<String>> {
+        let (n, old) = self.table_of(id)?;
         let mut t = old.clone();
         let a = usize::from(!column);
         let sizes = if column { &mut t.columns } else { &mut t.rows };
@@ -177,8 +177,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn table_delete(&self, id: String, column: bool, at: usize) -> Res<Vec<String>> {
-        let (n, old) = self.table_of(&id)?;
+    pub(super) fn table_delete(&self, id: &str, column: bool, at: usize) -> Res<Vec<String>> {
+        let (n, old) = self.table_of(id)?;
         let mut t = old.clone();
         let a = usize::from(!column);
         let sizes = if column { &mut t.columns } else { &mut t.rows };
@@ -205,11 +205,11 @@ impl Doc {
         self.put_table(n, &t).map(|()| vec![])
     }
 
-    pub(super) fn merge_cells(&self, ids: Vec<String>) -> Res<Vec<String>> {
+    pub(super) fn merge_cells(&self, ids: &[String]) -> Res<Vec<String>> {
         let (n, t) = self.table_of(ids.first().ok_or(Error::NoCells)?)?;
         let cells = self.cells(n, &t);
         let mut chosen = Vec::new();
-        for id in &ids {
+        for id in ids {
             let c = self.layer(id)?;
             let cell = cells
                 .iter()
@@ -281,15 +281,15 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn size_table(&self, id: String, t: Table) -> Res<Vec<String>> {
-        let (n, old) = self.table_of(&id)?;
+    pub(super) fn size_table(&self, id: &str, t: &Table) -> Res<Vec<String>> {
+        let (n, old) = self.table_of(id)?;
         if t.columns.len() != old.columns.len() || t.rows.len() != old.rows.len() {
             return Err(Error::TableSizeCount);
         }
         if !t.sound() {
             return Err(Error::TableSizeValue);
         }
-        self.put_table(n, &t).map(|()| vec![])
+        self.put_table(n, t).map(|()| vec![])
     }
 
     fn row_heights(&self, id: TreeID, t: &Table) -> Res<Vec<f64>> {
@@ -327,15 +327,15 @@ impl Doc {
         self.meta(id).insert(TABLE, loro(&t)?).map_err(err)
     }
 
-    pub(super) fn lay_out_table(&self, id: TreeID, t: Table) -> Res<()> {
+    pub(super) fn lay_out_table(&self, id: TreeID, t: &Table) -> Res<()> {
         let [x, y, ..] = self.bounds(id);
-        let (xs, ys) = (ends(&t.columns), ends(&self.row_heights(id, &t)?));
+        let (xs, ys) = (ends(&t.columns), ends(&self.row_heights(id, t)?));
         let apart = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).any(|(a, b)| (a - b).abs() > 1e-9);
         let frame = [x, y, xs[xs.len() - 1], ys[ys.len() - 1]];
         if apart(frame, self.bounds(id)) {
             self.set_frame(id, frame)?;
         }
-        for (c, [i, j, cw, ch]) in self.cells(id, &t) {
+        for (c, [i, j, cw, ch]) in self.cells(id, t) {
             let f = [x + xs[i], y + ys[j], xs[i + cw] - xs[i], ys[j + ch] - ys[j]];
             if apart(f, self.bounds(c)) {
                 self.set_frame(c, f)?;
@@ -428,7 +428,7 @@ mod tests {
         set_text(&mut d, &c, "below");
         let merge = |d: &mut Doc, ids: &[&String]| {
             d.apply(Command::MergeCells {
-                ids: ids.iter().map(|s| s.to_string()).collect(),
+                ids: ids.iter().map(|s| (*s).clone()).collect(),
             })
         };
         assert_eq!(

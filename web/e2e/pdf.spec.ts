@@ -86,9 +86,7 @@ async function expectCanvasMatchesPdf(page: Page, n = 1, spread: readonly number
       const cy = py + BLOCK / 2
       if (edge(cx, 0, w - 1) || edge(cy, 0, h - 1) || edge(cx, t, w - 1 - t) || edge(cy, t, h - 1 - t)) continue
       const inBleed = cx < t || cy < t || cx > w - 1 - t || cy > h - 1 - t
-      const d = Math.max(
-        ...[0, 1, 2].map((c) => Math.abs(sample(shot, px, py, c, inBleed) - sample(ref, px, py, c, false))),
-      )
+      const d = Math.max(...[0, 1, 2].map((c) => Math.abs(sample(shot, px, py, c, inBleed) - sample(ref, px, py, c, false))))
       compared++
       if (d > MAX_DIFF) differing++
     }
@@ -124,7 +122,10 @@ test('a placed image exports as the canvas shows it', async ({ page }) => {
   const go = await exportButton(page)
   const region = page.getByRole('region', { name: 'Preflight' })
   await region.getByRole('button', { name: 'Advanced output' }).click()
-  for (const [name, value] of [['Image resolution', '72 ppi'], ['JPEG quality', '75 %']] as const) {
+  for (const [name, value] of [
+    ['Image resolution', '72 ppi'],
+    ['JPEG quality', '75 %'],
+  ] as const) {
     await region.getByRole('combobox', { name }).click()
     await page.getByRole('menuitemradio', { name: value }).click()
   }
@@ -340,8 +341,15 @@ test('an auto layout frame with a color variable in a second mode matches the ca
 test('formatted text matches the canvas', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
-  for (const [name, value] of [['W in mm', '110'], ['Font size in pt', '13'], ['Line height in pt', '21']] as const) {
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
+  for (const [name, value] of [
+    ['W in mm', '110'],
+    ['Font size in pt', '13'],
+    ['Line height in pt', '21'],
+  ] as const) {
     await panel.getByRole('textbox', { name }).fill(value)
     await panel.getByRole('textbox', { name }).press('Enter')
   }
@@ -359,7 +367,12 @@ test('formatted text matches the canvas', async ({ page }) => {
   await page.keyboard.press('Escape')
   await panel.getByRole('region', { name: 'Text frame' }).getByRole('button', { name: 'Frame options' }).click()
   await panel.getByRole('button', { name: 'Inset of each side' }).click()
-  for (const [name, value] of [['Top inset in mm', '3'], ['Columns', '2'], ['Gutter in mm', '4'], ['Baseline grid in pt', '21']] as const) {
+  for (const [name, value] of [
+    ['Top inset in mm', '3'],
+    ['Columns', '2'],
+    ['Gutter in mm', '4'],
+    ['Baseline grid in pt', '21'],
+  ] as const) {
     await panel.getByRole('textbox', { name }).fill(value)
     await panel.getByRole('textbox', { name }).press('Enter')
   }
@@ -375,7 +388,11 @@ test('every page is exported and the second one matches the canvas', async ({ pa
   await open(page)
   await addPage(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  for (const [name, value] of [['W in mm', '120'], ['H in mm', '160'], ['Bleed in mm', '5']] as const) {
+  for (const [name, value] of [
+    ['W in mm', '120'],
+    ['H in mm', '160'],
+    ['Bleed in mm', '5'],
+  ] as const) {
     await panel.getByRole('textbox', { name }).fill(value)
     await panel.getByRole('textbox', { name }).press('Enter')
   }
@@ -386,7 +403,11 @@ test('every page is exported and the second one matches the canvas', async ({ pa
   await page.keyboard.press('Escape')
   await page.mouse.move(1, 1)
   const pdf = await expectCanvasMatchesPdf(page, 2)
-  expect(execFileSync('mutool', ['pages', pdf]).toString().match(/<page /g)).toHaveLength(2)
+  expect(
+    execFileSync('mutool', ['pages', pdf])
+      .toString()
+      .match(/<page /g),
+  ).toHaveLength(2)
 })
 
 test('a master drawn under a page matches the canvas', async ({ page }) => {
@@ -461,7 +482,11 @@ test('the example poster exports as the canvas shows it', async ({ page }) => {
 test('every page of the example booklet exports as the canvas shows it', async ({ page }) => {
   await openExample(page, 'booklet.satz')
   const pdf = await exportPdf(page)
-  expect(execFileSync('mutool', ['pages', pdf]).toString().match(/<page /g)).toHaveLength(8)
+  expect(
+    execFileSync('mutool', ['pages', pdf])
+      .toString()
+      .match(/<page /g),
+  ).toHaveLength(8)
   for (const spread of [[1], [2, 3], [4, 5], [6, 7], [8]] as const) {
     await showPage(page, spread[0])
     await page.mouse.move(1, 1)

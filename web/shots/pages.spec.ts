@@ -22,7 +22,10 @@ test('overview', async ({ page }) => {
   await rest(page)
   await shot(page, G, '10 page overview', 'Page overview (.) with masters and spreads')
   const pages = ov(page).getByRole('listbox', { name: 'Pages' })
-  await pages.getByRole('option', { name: 'Page 3', exact: true }).click({ modifiers: ['Control'] }).catch(() => {})
+  await pages
+    .getByRole('option', { name: 'Page 3', exact: true })
+    .click({ modifiers: ['Control'] })
+    .catch(() => {})
   await pages.getByRole('option', { name: 'Page 4', exact: true }).click({ modifiers: ['Shift'] })
   await rest(page)
   await shot(page, G, '11 page overview, selection', 'Pages selected in the overview')
@@ -48,7 +51,10 @@ test('overview', async ({ page }) => {
   await page.mouse.move(ob.x + ob.width - 300, ob.y + ob.height - 400, { steps: 6 })
   await shot(page, G, '15 overview marquee', 'Marquee band in the page overview')
   await page.mouse.up()
-  await ov(page).getByRole('spinbutton', { name: 'Columns' }).or(ov(page).getByRole('textbox', { name: 'Columns' })).fill('3')
+  await ov(page)
+    .getByRole('spinbutton', { name: 'Columns' })
+    .or(ov(page).getByRole('textbox', { name: 'Columns' }))
+    .fill('3')
   await page.keyboard.press('Enter')
   await rest(page)
   await shot(page, G, '16 overview, 3 columns', 'Page overview with 3 columns of spreads')
@@ -90,14 +96,26 @@ test('layers', async ({ page }) => {
   await select(page, 'Arrow', 'Blurred tile')
   await shot(page, L, '03 hidden, locked, multi selection', 'Hidden layer (Triangle), locked layer (Sun), several selected', ['left'])
   await shot(page, '04 Canvas', '70 hidden and locked layers', 'Canvas with a hidden and a locked layer')
-  await layers(page).locator('.layer-name').filter({ hasText: /^Arrow$/ }).dblclick()
+  await layers(page)
+    .locator('.layer-name')
+    .filter({ hasText: /^Arrow$/ })
+    .dblclick()
   await shot(page, L, '04 layer rename', 'Layer being renamed', ['left'])
   await page.keyboard.press('Escape')
-  await layers(page).locator('.layer-name').filter({ hasText: /^Arrow$/ }).focus()
+  await layers(page)
+    .locator('.layer-name')
+    .filter({ hasText: /^Arrow$/ })
+    .focus()
   await page.keyboard.press('ArrowDown')
   await shot(page, L, '05b keyboard focus', 'Keyboard focus on a layer row', ['left'])
-  const from = (await layers(page).locator('.layer-name').filter({ hasText: /^Star$/ }).boundingBox())!
-  const to = (await layers(page).locator('.layer-name').filter({ hasText: /^Frame$/ }).boundingBox())!
+  const from = (await layers(page)
+    .locator('.layer-name')
+    .filter({ hasText: /^Star$/ })
+    .boundingBox())!
+  const to = (await layers(page)
+    .locator('.layer-name')
+    .filter({ hasText: /^Frame$/ })
+    .boundingBox())!
   await page.mouse.move(from.x + 10, from.y + 5)
   await page.mouse.down()
   await page.mouse.move(to.x + 10, to.y + 2, { steps: 6 })
@@ -110,7 +128,10 @@ test('layers', async ({ page }) => {
   await layers(page).getByRole('button', { name: 'Collapse' }).first().click()
   await rest(page)
   await shot(page, L, '09 collapsed group', 'Collapsed group', ['left'])
-  await layers(page).locator('.layer-name').filter({ hasText: /^Frame$/ }).click({ button: 'right' })
+  await layers(page)
+    .locator('.layer-name')
+    .filter({ hasText: /^Frame$/ })
+    .click({ button: 'right' })
   await shot(page, L, '10 layer context menu', 'Context menu on a layer row', ['left', page.getByRole('menu')], 0)
 })
 
@@ -131,9 +152,16 @@ test('preflight rgb', async ({ page }) => {
   await shot(page, F, '02 preflight panel, no issues', 'Preflight panel without issues', ['right'])
   await opened(page, F, '03 format select', 'Export format select', pf.getByRole('combobox', { name: 'Format' }))
   await opened(page, F, '04 preset select', 'Preset select in an RGB document (X-1a disabled)', pf.getByRole('combobox', { name: 'Preset' }))
-  for (const [i, f] of [['05', 'PNG'], ['06', 'JPEG'], ['07', 'Package']] as const) {
+  for (const [i, f] of [
+    ['05', 'PNG'],
+    ['06', 'JPEG'],
+    ['07', 'Package'],
+  ] as const) {
     await pf.getByRole('combobox', { name: 'Format' }).click()
-    await page.getByRole('menu').getByRole('menuitemradio', { name: new RegExp(`^${f}`) }).click()
+    await page
+      .getByRole('menu')
+      .getByRole('menuitemradio', { name: new RegExp(`^${f}`) })
+      .click()
     await rest(page)
     await shot(page, F, `${i} export as ${f}`, `Export section for ${f}`, [pf.getByRole('region', { name: 'Output' })], 8)
   }
@@ -144,7 +172,11 @@ test('preflight rgb', async ({ page }) => {
   await select(page, 'Satz sets type…')
   await props(page).getByRole('textbox', { name: /^H\b/ }).first().fill('15')
   await page.keyboard.press('Enter')
-  await place(page, png('small.png', 20, 20, (x, y) => [x * 10, y * 10, 80]), [74, 150])
+  await place(
+    page,
+    png('small.png', 20, 20, (x, y) => [x * 10, y * 10, 80]),
+    [74, 150],
+  )
   await props(page).getByRole('textbox', { name: /^W\b/ }).first().fill('80')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
@@ -235,7 +267,11 @@ test('page properties', async ({ page }) => {
   await page.keyboard.press('Enter')
   await rest(page)
   await shot(page, G, '19 overview, auto columns', 'Page overview with Columns Auto')
-  await ov(page).getByRole('listbox', { name: 'Masters' }).getByRole('option').first().click({ modifiers: ['Control'] })
+  await ov(page)
+    .getByRole('listbox', { name: 'Masters' })
+    .getByRole('option')
+    .first()
+    .click({ modifiers: ['Control'] })
   await rest(page)
   await shot(page, G, '27 master selected in the overview', 'A master selected in the overview', [ov(page)], 0)
 })
@@ -281,7 +317,10 @@ test('preflight more', async ({ page }) => {
   await rest(page)
   await shot(page, F, '09 screen preset', 'PDF screen preset: bleed and marks off', [pf.getByRole('region', { name: 'Output' })], 8)
   await pf.getByRole('combobox', { name: 'Preset' }).click()
-  await page.getByRole('menu').getByRole('menuitemradio', { name: /^PDF\/X-4/ }).click()
+  await page
+    .getByRole('menu')
+    .getByRole('menuitemradio', { name: /^PDF\/X-4/ })
+    .click()
   await pf.getByRole('button', { name: 'Advanced output' }).click()
   await opened(page, F, '14 image resolution select', 'Image resolution select', pf.getByRole('combobox', { name: 'Image resolution' }))
   await opened(page, F, '15 JPEG quality select', 'JPEG quality select', pf.getByRole('combobox', { name: 'JPEG quality' }))

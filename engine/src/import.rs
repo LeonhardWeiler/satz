@@ -204,8 +204,8 @@ pub(crate) fn rgba([r, g, b, a]: [u8; 4]) -> Color {
 pub(crate) fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<FillStop>) -> Fill {
     Fill {
         kind,
-        transform,
         stops,
+        transform,
         ..Fill::default()
     }
 }
@@ -291,12 +291,12 @@ fn svg_group(g: &usvg::Group, opacity: f32, out: &mut Vec<Item>) {
                         .into_iter()
                         .collect(),
                     weight: stroke.map_or(1.0, |s| s.width().get() * scale(t)),
-                    join: match stroke.map(|s| s.linejoin()) {
+                    join: match stroke.map(usvg::Stroke::linejoin) {
                         Some(usvg::LineJoin::Round) => Join::Round,
                         Some(usvg::LineJoin::Bevel) => Join::Bevel,
                         _ => Join::Miter,
                     },
-                    cap: match stroke.map(|s| s.linecap()) {
+                    cap: match stroke.map(usvg::Stroke::linecap) {
                         Some(usvg::LineCap::Round) => Cap::Round,
                         Some(usvg::LineCap::Square) => Cap::Square,
                         _ => Cap::None,
@@ -418,7 +418,10 @@ fn coeffs(t: Affine) -> [f32; 6] {
 }
 
 const BLENDS: [Blend; 16] = {
-    use Blend::*;
+    use Blend::{
+        Color, ColorBurn, ColorDodge, Darken, Difference, Exclusion, HardLight, Hue, Lighten,
+        Luminosity, Multiply, Normal, Overlay, Saturation, Screen, SoftLight,
+    };
     [
         Normal, Multiply, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight,
         SoftLight, Difference, Exclusion, Hue, Saturation, Color, Luminosity,
@@ -501,7 +504,7 @@ impl Sink {
                     Some(f) => f,
                     None => return,
                 },
-                _ => return,
+                hayro_interpret::pattern::Pattern::Tiling(_) => return,
             },
         };
         let (fill, stroke) = match mode {

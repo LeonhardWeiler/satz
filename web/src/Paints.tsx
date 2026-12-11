@@ -7,11 +7,20 @@ import type { Editor } from './editor'
 import { Dialog } from './Popover'
 import type { Effect, Fill, Scope, Snapshot } from './model'
 
-const TYPES = [['solid', 'Solid'], ['linear', 'Linear'], ['radial', 'Radial']] as const
+const TYPES = [
+  ['solid', 'Solid'],
+  ['linear', 'Linear'],
+  ['radial', 'Radial'],
+] as const
 const EFFECTS = { dropShadow: 'Drop shadow', blur: 'Layer blur' } as const
 const RADIAL = [0.5, 0, 0, 0.5, 0.5, 0.5]
 const shadow = (mode: ColorMode): Effect => ({
-  type: 'dropShadow', x: 0, y: 4, radius: 4, color: withAlpha(neutral('black', mode), 25), visible: true,
+  type: 'dropShadow',
+  x: 0,
+  y: 4,
+  radius: 4,
+  color: withAlpha(neutral('black', mode), 25),
+  visible: true,
 })
 const blur = (mode: ColorMode): Effect => ({ ...shadow(mode), type: 'blur', y: 0 })
 
@@ -26,13 +35,19 @@ const angle = ([x = 1, y = 0]: number[]) => (Math.atan2(y, x) * 180) / Math.PI
 function retype(p: Fill, type: Fill['type']): Fill {
   if (type === p.type) return p
   if (type === 'solid') return { ...p, type, color: p.stops[0]?.color ?? p.color }
-  const stops = p.stops.length > 1 ? p.stops : [{ at: 0, color: p.color }, { at: 1, color: withAlpha(p.color, 0) }]
+  const stops =
+    p.stops.length > 1
+      ? p.stops
+      : [
+          { at: 0, color: p.color },
+          { at: 1, color: withAlpha(p.color, 0) },
+        ]
   return { ...p, type, stops, transform: type === 'linear' ? linear(90) : RADIAL }
 }
 
 const update = <T,>(list: T[], i: number, f: (v: T) => T) => list.map((v, j) => (j === i ? f(v) : v))
 
-export function gradient(p: Fill, scope: Scope) {
+function gradient(p: Fill, scope: Scope) {
   const stops = p.stops.map((s) => `${css(s.color, scope)} ${s.at * 100}%`)
   const shape = p.type === 'linear' ? `linear-gradient(${angle(p.transform) + 90}deg` : 'radial-gradient(circle'
   return `${shape}, ${stops.join(', ')})`
@@ -58,9 +73,9 @@ export function PaintList({
   mode: ColorMode
   scope: Scope
   added: Fill
-  ppi?: number
+  ppi?: number | undefined
   images?: Snapshot['images']
-  image?: string
+  image?: string | undefined
   onChange: (paints: Fill[]) => void
   actions?: ReactNode
   children?: ReactNode
@@ -69,7 +84,11 @@ export function PaintList({
   const [keys, without, moved] = useRowKeys(paints ?? [])
   return (
     <Section title={title} actions={actions} onAdd={() => onChange([...(paints ?? []), added])}>
-      {!paints && <p className="empty" title="Adding one replaces them on all layers">Mixed</p>}
+      {!paints && (
+        <p className="empty" title="Adding one replaces them on all layers">
+          Mixed
+        </p>
+      )}
       {paints && paints.length > 0 && (
         <ul className="rows">
           {paints
@@ -98,18 +117,7 @@ export function PaintList({
                     if (paints[i + d]) onChange(moved(i, i + d))
                   }}
                 >
-                  <PaintRow
-                    editor={editor}
-                    title={title}
-                    paint={p}
-                    mode={mode}
-                    scope={scope}
-                    ppi={ppi}
-                    images={images}
-                    image={image}
-                    set={set}
-                    onRemove={() => onChange(without(i))}
-                  />
+                  <PaintRow editor={editor} title={title} paint={p} mode={mode} scope={scope} ppi={ppi} images={images} image={image} set={set} onRemove={() => onChange(without(i))} />
                 </li>
               )
             })}
@@ -137,9 +145,9 @@ function PaintRow({
   paint: Fill
   mode: ColorMode
   scope: Scope
-  ppi?: number
+  ppi?: number | undefined
   images: Snapshot['images']
-  image?: string
+  image?: string | undefined
   set: (p: Fill) => void
   onRemove: () => void
 }) {
@@ -158,9 +166,7 @@ function PaintRow({
       {text}
     </span>
   )
-  const opacity = (
-    <Field label={<Icon name="opacity" />} title={`${title} opacity`} unit="%" max={100} value={Math.round(alpha(c))} onCommit={(v) => set({ ...p, color: withAlpha(c, v) })} />
-  )
+  const opacity = <Field label={<Icon name="opacity" />} title={`${title} opacity`} unit="%" max={100} value={Math.round(alpha(c))} onCommit={(v) => set({ ...p, color: withAlpha(c, v) })} />
   const typed = (text: string) => {
     const n = parseColor(text, c, mode)
     if (n) set({ ...p, color: n })
@@ -171,38 +177,23 @@ function PaintRow({
   const [main, value] =
     p.type === 'image'
       ? [
-          <Select
-            label="Image fit"
-            value={fitOf(p) ?? 'custom'}
-            options={fits}
-            disabled={image ? ['custom'] : (Object.keys(fits) as (Fit | 'custom')[])}
-            onChange={(fit) => fit !== 'custom' && editor.apply({ type: 'fitImage', id: image!, fit })}
-          />,
+          <Select label="Image fit" value={fitOf(p) ?? 'custom'} options={fits} disabled={image ? ['custom'] : (Object.keys(fits) as (Fit | 'custom')[])} onChange={(fit) => fit !== 'custom' && editor.apply({ type: 'fitImage', id: image!, fit })} />,
           named(ppi === undefined ? '–' : `${Math.round(ppi)} ppi`, space === (mode === 'cmyk' ? 'RGB' : 'CMYK') ? `${space}, converted to ${mode.toUpperCase()}` : space),
         ]
       : bound
-        ? [
-            named(swatch ? swatch.name : 'Missing swatch'),
-            swatch?.spot ? (
-              <Field label="Tint" title={`${title} tint`} unit="%" max={100} value={bound.tint * 100} onCommit={(v) => set({ ...p, color: { ...bound, tint: v / 100 } })} />
-            ) : (
-              opacity
-            ),
-          ]
+        ? [named(swatch ? swatch.name : 'Missing swatch'), swatch?.spot ? <Field label="Tint" title={`${title} tint`} unit="%" max={100} value={bound.tint * 100} onCommit={(v) => set({ ...p, color: { ...bound, tint: v / 100 } })} /> : opacity]
         : boundVar
           ? [named(variable ? variable.name : 'Missing variable', undefined, <Icon name="drop" size={12} />), opacity]
           : solid
             ? [
-                <label className="field" title={mode === 'cmyk' ? 'C M Y K' : undefined}>
+                <div className="field" title={mode === 'cmyk' ? 'C M Y K' : undefined}>
                   <NameInput label={`${title} value`} value={colorText(c, scope)} onCommit={typed} />
-                </label>,
+                </div>,
                 opacity,
               ]
             : [
                 named(TYPES.find(([t]) => t === p.type)?.[1] ?? p.type),
-                p.type === 'linear' && (
-                  <Field label={<Icon name="angle" />} title={`${title} angle`} unit="°" min={-Infinity} reset={0} value={angle(p.transform)} onCommit={(v) => set({ ...p, transform: linear(v) })} />
-                ),
+                p.type === 'linear' && <Field label={<Icon name="angle" />} title={`${title} angle`} unit="°" min={-Infinity} reset={0} value={angle(p.transform)} onCommit={(v) => set({ ...p, transform: linear(v) })} />,
               ]
   return (
     <div className="row paint-row">
@@ -287,40 +278,25 @@ function Stops({ paint: p, at, scope, select, set }: { paint: Fill; at: number; 
       </div>
       <div className="row">
         <Field label="Position" title="Stop position" unit="%" max={100} value={(p.stops[at]?.at ?? 0) * 100} onCommit={(v) => put(at, v / 100)} />
-        {p.stops.length > 2 && (
-          <Button variant="icon" label="Remove stop" onClick={() => remove(at)} icon="minus" />
-        )}
+        {p.stops.length > 2 && <Button variant="icon" label="Remove stop" onClick={() => remove(at)} icon="minus" />}
       </div>
     </div>
   )
 }
 
-export function EffectList({
-  effects,
-  mode,
-  scope,
-  onChange,
-}: {
-  effects: Effect[] | null
-  mode: ColorMode
-  scope: Scope
-  onChange: (effects: Effect[]) => void
-}) {
+export function EffectList({ effects, mode, scope, onChange }: { effects: Effect[] | null; mode: ColorMode; scope: Scope; onChange: (effects: Effect[]) => void }) {
   const [keys, without] = useRowKeys(effects ?? [])
   return (
     <Section title="Effects" onAdd={() => onChange([...(effects ?? []), shadow(mode)])}>
-      {!effects && <p className="empty" title="Adding one replaces them on all layers">Mixed</p>}
+      {!effects && (
+        <p className="empty" title="Adding one replaces them on all layers">
+          Mixed
+        </p>
+      )}
       {effects && effects.length > 0 && (
         <ul className="rows">
           {effects.map((e, i) => (
-            <EffectRow
-              key={keys[i]}
-              effect={e}
-              mode={mode}
-              scope={scope}
-              set={(next) => onChange(update(effects, i, () => ({ ...e, ...next })))}
-              onRemove={() => onChange(without(i))}
-            />
+            <EffectRow key={keys[i]} effect={e} mode={mode} scope={scope} set={(next) => onChange(update(effects, i, () => ({ ...e, ...next })))} onRemove={() => onChange(without(i))} />
           ))}
         </ul>
       )}
@@ -381,7 +357,7 @@ function fitOf(p: Fill) {
 
 function ImageTools({ editor, id, paint: p, set, at, onClose }: { editor: Editor; id: string; paint: Fill; set: (p: Fill) => void; at: Element; onClose: () => void }) {
   const adjust = p.adjust ?? [0, 0, 0]
-  const change = (i: number, v: number) => set({ ...p, adjust: adjust.with(i, v / 100) as Fill['adjust'] })
+  const change = (i: number, v: number) => set({ ...p, adjust: adjust.with(i, v / 100) as [number, number, number] })
   return (
     <Dialog label="Image settings" at={at} onClose={onClose}>
       <div className="row">
@@ -401,7 +377,15 @@ function ImageTools({ editor, id, paint: p, set, at, onClose }: { editor: Editor
           return (
             <Fragment key={name}>
               <span>{name}</span>
-              <input type="range" aria-label={name} min={-100} max={100} value={Math.round(a * 100)} style={{ '--a': `${50 + Math.min(0, a) * 50}%`, '--b': `${50 + Math.max(0, a) * 50}%` } as CSSProperties} onChange={(e) => change(i, Number(e.currentTarget.value))} />
+              <input
+                type="range"
+                aria-label={name}
+                min={-100}
+                max={100}
+                value={Math.round(a * 100)}
+                style={{ '--a': `${50 + Math.min(0, a) * 50}%`, '--b': `${50 + Math.max(0, a) * 50}%` } as CSSProperties}
+                onChange={(e) => change(i, Number(e.currentTarget.value))}
+              />
               <Field label="" title={name} unit="%" min={-100} max={100} reset={0} value={Math.round(a * 100)} onCommit={(v) => change(i, v)} />
             </Fragment>
           )

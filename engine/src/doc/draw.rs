@@ -309,14 +309,12 @@ pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
             snap.ink_limit,
         )
     });
-    let was: HashMap<&str, (&Rc<Page>, [f64; 2])> = old
-        .map(|o| {
-            trims(o)
-                .into_iter()
-                .map(|(p, t)| (p.id.as_str(), (p, t)))
-                .collect()
-        })
-        .unwrap_or_default();
+    let was: HashMap<&str, (&Rc<Page>, [f64; 2])> = old.map_or_default(|o| {
+        trims(o)
+            .into_iter()
+            .map(|(p, t)| (p.id.as_str(), (p, t)))
+            .collect()
+    });
     let mut issues: HashMap<&str, Vec<&Issue>> = HashMap::new();
     for i in old.iter().flat_map(|o| &o.preflight) {
         issues.entry(i.page.as_str()).or_default().push(i);
@@ -567,7 +565,7 @@ pub(super) fn renumber(nodes: &mut [Rc<Node>], number: &str, flows: &HashMap<Tre
                 *placed = Rc::new(set_from(&story.text, &story.spans, bounds, frame, from).0);
             }
             Kind::Group { children } | Kind::Frame { children, .. } => {
-                renumber(children, number, flows)
+                renumber(children, number, flows);
             }
             Kind::Shape(_) => {}
         }
@@ -623,7 +621,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
             return;
         }
         let key = n.id.bytes().fold(0x811c9dc5u32, |h, b| {
-            (h ^ b as u32).wrapping_mul(0x01000193)
+            (h ^ u32::from(b)).wrapping_mul(0x01000193)
         });
         ops.push(Op::BeginItem { item: key });
         ops.extend(body);
@@ -645,7 +643,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
     match &n.kind {
         Kind::Shape(_) => {
             let fill = n.area.as_ref().unwrap_or(&n.outline);
-            item(ops, n.style.shape(fill, &n.outline, frame, s))
+            item(ops, n.style.shape(fill, &n.outline, frame, s));
         }
         Kind::Text {
             content,
@@ -663,7 +661,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
                 let [x, y, w, h] = frame;
                 body.extend(n.style.edges(&rect(x, y, w, h), frame, s));
             }
-            item(ops, body)
+            item(ops, body);
         }
         Kind::Group { children } => draw_all(children, ops, pal),
         Kind::Frame { clip, children, .. } => {
@@ -717,7 +715,11 @@ pub(super) fn hit(
         let found = match &n.kind {
             Kind::Group { children } => hit(children, x, y, tolerance, locks, path),
             Kind::Frame { children, clip, .. } => {
-                (inside || !clip) && hit(children, x, y, tolerance, locks, path) || inside
+                if inside || !clip {
+                    hit(children, x, y, tolerance, locks, path) || inside
+                } else {
+                    false
+                }
             }
             Kind::Shape(_) => {
                 let stroke = if n.style.strokes.iter().any(|f| f.visible) {
@@ -725,13 +727,13 @@ pub(super) fn hit(
                 } else {
                     0.0
                 };
-                near_by(tolerance + stroke as f64 + 1.0) && {
+                near_by(tolerance + f64::from(stroke) + 1.0) && {
                     let p = &n.outline;
                     let (x, y) = (x as f32, y as f32);
                     closed(p) && contains(p, x, y) || near(p, x, y, tolerance as f32 + stroke)
                 }
             }
-            _ => inside,
+            Kind::Text { .. } => inside,
         };
         if found {
             return true;
@@ -861,7 +863,7 @@ impl Doc {
         let mut missing_fonts: Vec<MissingFont> = Vec::new();
         for (id, story) in &stories {
             for font in story.spans.iter().filter_map(|s| s.attrs.font.as_ref()) {
-                if text::font_id(&Some(font.clone())) & text::MISSING == 0 {
+                if text::font_id(Some(font)) & text::MISSING == 0 {
                     continue;
                 }
                 match missing_fonts.iter_mut().find(|m| m.font.hash == font.hash) {
@@ -975,7 +977,9 @@ impl Doc {
         })?;
         for c in px.data_mut().chunks_mut(4) {
             let paper = 255 - c[3];
-            c.iter_mut().for_each(|v| *v += paper);
+            for v in c.iter_mut() {
+                *v += paper;
+            }
         }
         crate::image::encode(px.data(), (px.width(), px.height()))
     }
@@ -1019,7 +1023,12 @@ impl Doc {
         let fonts: std::collections::BTreeSet<u32> = self
             .flows()
             .values()
-            .flat_map(|f| f.story.spans.iter().map(|s| text::font_id(&s.attrs.font)))
+            .flat_map(|f| {
+                f.story
+                    .spans
+                    .iter()
+                    .map(|s| text::font_id(s.attrs.font.as_ref()))
+            })
             .filter(|id| id & text::MISSING == 0)
             .collect();
         for id in fonts {
@@ -1057,6 +1066,7 @@ impl Doc {
                 .rfind('.')
                 .filter(|&i| i > path.rfind('/').unwrap_or(0));
             let (stem, ext) = path.split_at(dot.unwrap_or(path.len()));
+            #[expect(clippy::maybe_infinite_iter, reason = "a free name is always found")]
             let unique = (1..)
                 .map(|n| match n {
                     1 => path.clone(),
@@ -1389,17 +1399,18 @@ impl Doc {
                 .collect()
         };
         let kind = match self.kind(id) {
-            Some(NodeKind::Text) => match flows.get(&id) {
-                Some(f) => Kind::Text {
-                    content: f.content.clone(),
-                    frame: Box::new(self.text_frame_of(id)),
-                    story: f.head.to_string(),
-                    prev: f.prev.map(|p| p.to_string()),
-                    next: f.next.map(|n| n.to_string()),
-                    overset: f.overset,
-                    placed: f.placed.clone(),
-                },
-                None => {
+            Some(NodeKind::Text) => {
+                if let Some(f) = flows.get(&id) {
+                    Kind::Text {
+                        content: f.content.clone(),
+                        frame: Box::new(self.text_frame_of(id)),
+                        story: f.head.to_string(),
+                        prev: f.prev.map(|p| p.to_string()),
+                        next: f.next.map(|n| n.to_string()),
+                        overset: f.overset,
+                        placed: f.placed.clone(),
+                    }
+                } else {
                     let v = serde_json::to_value(&v).unwrap_or_default();
                     let content = Story {
                         text: v["text"].as_str().unwrap_or_default().into(),
@@ -1425,7 +1436,7 @@ impl Doc {
                         placed: Rc::new(placed),
                     }
                 }
-            },
+            }
             Some(NodeKind::Group) => Kind::Group {
                 children: children(),
             },
@@ -1551,7 +1562,7 @@ impl Doc {
                 .clone()
         };
         let mut pieces: Vec<(String, Marks)> = Vec::new();
-        for d in self.text(id).map(|t| t.to_delta()).unwrap_or_default() {
+        for d in self.text(id).map_or_default(|t| t.to_delta()) {
             let TextDelta::Insert { insert, attributes } = d else {
                 continue;
             };
@@ -1610,7 +1621,7 @@ impl Doc {
         if out.is_empty() {
             out.push(Span {
                 len: 0,
-                attrs: resolve(Default::default()),
+                attrs: resolve(serde_json::Map::new()),
             });
         }
         out
@@ -1704,7 +1715,7 @@ mod tests {
         let b = create(&mut d, &p, NewKind::Rect, [5.0, 5.0, 10.0, 10.0]);
         assert_eq!(hits(&d, 7.0, 7.0, 0.0), [b]);
         assert_eq!(hits(&d, 2.0, 2.0, 0.0), [a]);
-        assert!(hits(&d, 20.0, 2.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 20.0, 2.0, 0.0), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -1729,7 +1740,7 @@ mod tests {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 10.0, 10.0]);
         let a = create(&mut d, &f, NewKind::Rect, [5.0, 5.0, 20.0, 20.0]);
-        assert!(hits(&d, 15.0, 15.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 15.0, 15.0, 0.0), [] as [std::string::String; 0]);
         assert_eq!(hits(&d, 8.0, 8.0, 0.0), [f.clone(), a.clone()]);
         d.apply(Command::Set {
             id: f.clone(),
@@ -1784,7 +1795,10 @@ mod tests {
             ops.iter()
                 .any(|o| matches!(o, Op::PushLayer { blur, .. } if *blur > 0.0))
         );
-        assert!(Doc::sample().render("9@9").is_empty());
+        assert_eq!(
+            Doc::sample().render("9@9"),
+            [] as [crate::display_list::Op; 0]
+        );
     }
 
     #[test]
@@ -1889,7 +1903,7 @@ mod tests {
             },
         );
         assert_eq!(hits(&d, 10.0, 10.0, 0.0), std::slice::from_ref(&r));
-        assert!(hits(&d, 18.0, 2.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 18.0, 2.0, 0.0), [] as [std::string::String; 0]);
         let ops = page_ops(&d);
         let Some(Op::PushTransform { transform }) =
             ops.iter().find(|o| matches!(o, Op::PushTransform { .. }))
@@ -1925,7 +1939,7 @@ mod tests {
         let (mut d, p) = empty();
         let e = create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), [e]);
-        assert!(hits(&d, 0.5, 0.5, 0.0).is_empty());
+        assert_eq!(hits(&d, 0.5, 0.5, 0.0), [] as [std::string::String; 0]);
 
         let l = create(&mut d, &p, NewKind::Line, [0.0; 4]);
         d.apply(Command::SetPath {
@@ -1939,8 +1953,8 @@ mod tests {
             ([10.0, 0.0, 10.0, 10.0], "Line")
         );
         assert_eq!(hits(&d, 15.0, 6.0, 0.5), [l]);
-        assert!(hits(&d, 12.0, 8.0, 0.5).is_empty());
-        assert!(hits(&d, 15.0, 6.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 12.0, 8.0, 0.5), [] as [std::string::String; 0]);
+        assert_eq!(hits(&d, 15.0, 6.0, 0.0), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -2029,7 +2043,7 @@ mod tests {
             .collect();
         let key = |id: &String| {
             id.bytes().fold(0x811c9dc5u32, |h, b| {
-                (h ^ b as u32).wrapping_mul(0x01000193)
+                (h ^ u32::from(b)).wrapping_mul(0x01000193)
             })
         };
         let item = |id| Op::BeginItem { item: key(id) };
@@ -2087,7 +2101,7 @@ mod tests {
         let m = create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
         d.apply(Command::Mask { ids: vec![m] }).unwrap();
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), [below]);
-        assert!(hits(&d, 0.5, 0.5, 0.0).is_empty());
+        assert_eq!(hits(&d, 0.5, 0.5, 0.0), [] as [std::string::String; 0]);
         let above = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         assert_eq!(hits(&d, 0.5, 0.5, 0.0), [above]);
     }
@@ -2420,8 +2434,8 @@ mod tests {
         assert_eq!(hits(&d, 5.0, 55.0, 0.0), std::slice::from_ref(&a));
         assert!(!problems(&d).iter().any(|i| i.0 == b));
         set(&mut d, &a, hide(true));
-        assert!(items(&page_ops(&d)).is_empty());
-        assert!(hits(&d, 5.0, 55.0, 0.0).is_empty());
+        assert_eq!(items(&page_ops(&d)), [] as [u32; 0]);
+        assert_eq!(hits(&d, 5.0, 55.0, 0.0), [] as [std::string::String; 0]);
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(page_ops(&d), before);
@@ -2446,7 +2460,7 @@ mod tests {
         assert_eq!(hits(&d, 2.0, 2.0, 0.0), std::slice::from_ref(&a));
         assert_eq!(page_ops(&d), before);
         set(&mut d, &a, lock(true));
-        assert!(hits(&d, 2.0, 2.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 2.0, 2.0, 0.0), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -2465,7 +2479,7 @@ mod tests {
         };
         set(&mut d, &m, props(false, true));
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), std::slice::from_ref(&a));
-        assert!(hits(&d, 15.0, 15.0, 0.0).is_empty());
+        assert_eq!(hits(&d, 15.0, 15.0, 0.0), [] as [std::string::String; 0]);
         set(&mut d, &m, props(true, false));
         assert_eq!(hits(&d, 15.0, 15.0, 0.0), [a]);
         assert!(!page_ops(&d).contains(&Op::BeginMask));

@@ -203,6 +203,10 @@ pub(super) fn frames(d: &Doc, id: &str) -> Vec<[f64; 4]> {
         .collect()
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it fills an optional field of a command"
+)]
 pub(super) fn sizing(horizontal: Size, vertical: Size) -> Option<Sizing> {
     Some(Sizing {
         horizontal,
@@ -629,7 +633,7 @@ fn texts(d: &Doc) -> Vec<(String, usize)> {
         for n in nodes {
             match &n.kind {
                 Kind::Text { content, .. } => {
-                    out.push((n.id.clone(), content.text.encode_utf16().count()))
+                    out.push((n.id.clone(), content.text.encode_utf16().count()));
                 }
                 Kind::Group { children } | Kind::Frame { children, .. } => walk(children, out),
                 Kind::Shape(_) => {}
@@ -799,7 +803,7 @@ pub(super) fn random_commands(seed: u64, n: usize, check: impl Fn(&Doc)) {
 
 #[test]
 fn the_kept_snapshot_is_the_one_built_afresh() {
-    random_commands(1, 200, |d| assert!(*d.snapshot() == d.build_snapshot()));
+    random_commands(1, 200, |d| assert_eq!(*d.snapshot(), d.build_snapshot()));
 }
 
 #[test]
@@ -1075,7 +1079,7 @@ fn move_reorders_and_reparents() {
     let f = create(&mut d, &p, NewKind::Frame, [0.0; 4]);
     let mv = |d: &mut Doc, ids: &[&String], parent: &str, index| {
         d.apply(Command::Move {
-            ids: ids.iter().map(|s| s.to_string()).collect(),
+            ids: ids.iter().map(|s| (*s).clone()).collect(),
             parent: parent.into(),
             index,
         })
@@ -1130,7 +1134,7 @@ fn order_changes_z_order_within_the_parent() {
     let ids_of = |d: &Doc| ids(&page(d).children);
     let order = |d: &mut Doc, ids: &[&String], to| {
         d.apply(Command::Order {
-            ids: ids.iter().map(|s| s.to_string()).collect(),
+            ids: ids.iter().map(|s| (*s).clone()).collect(),
             to,
         })
         .unwrap();
@@ -1184,7 +1188,7 @@ fn an_undo_group_is_undone_in_one_step() {
     for x in 1..4 {
         d.apply(Command::SetFrame {
             id: id.clone(),
-            x: x as f64,
+            x: f64::from(x),
             y: 0.0,
             w: 1.0,
             h: 1.0,
@@ -1615,7 +1619,7 @@ fn a_command_that_fails_leaves_the_document_as_it_was() {
             },
         )
     };
-    let bad = [
+    let bad = vec![
         (
             Command::SetDocument(Settings {
                 raster_ppi: Some(150.0),
@@ -2394,7 +2398,7 @@ fn each_booklet_page_colors_the_story_in_its_own_mode() {
                     _ => None,
                 })
                 .collect();
-        assert!(!colors.is_empty());
+        assert_ne!(colors, [] as [[f32; 4]; 0]);
         assert!(colors.iter().all(|c| c == ink), "{p}: {colors:?}");
     }
 }
@@ -2426,7 +2430,7 @@ fn deleting_a_master_whose_frame_heads_a_thread_takes_it_off_the_pages_until_und
     })
     .unwrap();
     let s = b.d.snapshot();
-    assert!(s.masters.is_empty());
+    assert_eq!(s.masters, [] as [std::rc::Rc<crate::doc::draw::Page>; 0]);
     assert!(s.pages.iter().all(|p| p.master.is_none()));
     assert!(!run_texts(&b.d.render(&b.pages[1])).contains(&"2".to_string()));
     b.d.apply(Command::Undo).unwrap();
@@ -2472,7 +2476,7 @@ fn an_uploaded_cmyk_profile_is_kept_undone_and_the_pdf_output_intent() {
     d.set_profile(Some(icc)).unwrap();
     assert_ne!(d.printed(&page), printed);
     let name = d.snapshot().profile.clone().unwrap();
-    assert!(!name.is_empty());
+    assert_ne!(name, "");
     let pdf =
         String::from_utf8_lossy(&d.pdf("T", "2026-09-28T12:00:00Z", &[0]).unwrap()).into_owned();
     assert_eq!(name, "FOGRA51 (Satz)");
@@ -2797,7 +2801,10 @@ fn images_go_into_the_saved_document_and_undo_leaves_them_there() {
     let (mut d, p) = empty();
     let (_, hash) = place(&mut d, &p, 60, 30);
     d.apply(Command::Undo).unwrap();
-    assert!(page(&d).children.is_empty());
+    assert_eq!(
+        page(&d).children,
+        [] as [std::rc::Rc<crate::doc::draw::Node>; 0]
+    );
     assert!(d.image(&hash).is_ok());
     d.apply(Command::Redo).unwrap();
     let saved = d.save();
@@ -2910,6 +2917,7 @@ fn image_fills_need_an_image_of_the_document_and_a_layer_other_than_text() {
 
 #[test]
 fn fixture_types() {
+    use std::fmt::Write;
     use ts_rs::{Config, TS, TypeVisitor};
     struct Decls(Config, BTreeMap<String, String>);
     impl TypeVisitor for Decls {
@@ -2938,9 +2946,13 @@ fn fixture_types() {
     d.visit::<crate::Scope>();
     d.visit::<crate::image::ImageInfo>();
     d.visit::<crate::error::Error>();
-    let mut ts: String = d.1.values().map(|v| format!("export {v}\n")).collect();
+    let mut ts = d.1.values().fold(String::new(), |mut s, v| {
+        let _ = writeln!(s, "export {v}");
+        s
+    });
     let list = |l: &[&str]| serde_json::to_string(l).unwrap();
-    ts += &format!(
+    let _ = write!(
+        ts,
         "export type Sheet = Omit<Page, \"children\"> & {{ children: Array<string | Node> }}\nexport type Changes = Omit<Snapshot, keyof Delta> & Delta\nexport type Process = Extract<Color, number | {{ cmyk: Array<number> }}>\nexport const MM = {MM}\nexport const PT_PER_IN = {PT_PER_IN}\nexport const MAX_PAGE = {MAX_PAGE}\nexport const FALLBACK = {{ family: \"{}\", style: \"{}\" }} as const\nexport const ANCHOR = \"{}\"\nexport const SELECTION = {:?}\nexport const STYLED = {} as const\nexport type Styled = (typeof STYLED)[number]\nexport const BINDABLE = {{{}}} as const\nexport type Bindable = keyof typeof BINDABLE | Styled\n",
         crate::text::FALLBACK[0],
         crate::text::FALLBACK[1],
@@ -2955,6 +2967,7 @@ fn fixture_types() {
 #[cfg(feature = "io")]
 #[test]
 fn damaged_files_fail_without_a_panic() {
+    type Entry<'a> = (&'a str, &'a [u8], Box<dyn Fn(&[u8]) -> bool + 'a>);
     let damaged = |bytes: &[u8]| {
         let n = bytes.len();
         let mut seed = 0x2545_f491_4f6c_dd1du64;
@@ -2995,7 +3008,6 @@ fn damaged_files_fail_without_a_panic() {
     let ycck = include_bytes!("../../testdata/ycck-cyan.jpg");
     let woff2 = include_bytes!("../../fonts/DMMono-Regular.woff2");
     let icc = include_bytes!("../../icc/FOGRA51.icc");
-    type Entry<'a> = (&'a str, &'a [u8], Box<dyn Fn(&[u8]) -> bool + 'a>);
     let entries: Vec<Entry> = vec![
         ("load", &saved, Box::new(|b| Doc::load(b).is_ok())),
         (

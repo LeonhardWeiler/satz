@@ -128,11 +128,6 @@ impl<'a> Tail<'a> {
     }
 
     fn keeps(&self, j: usize, start: usize, text: &str, spans: &[Span]) -> bool {
-        let (o, at) = (&self.old.story, self.old.out[j].1);
-        let Some(nl) = o.text[..at].rfind('\n') else {
-            return false;
-        };
-        let moved = |v: usize| v.wrapping_add_signed(self.bytes);
         fn tail(s: &[Span], from: usize) -> impl Iterator<Item = (usize, &Attrs)> {
             let mut end = 0;
             s.iter().filter_map(move |s| {
@@ -140,6 +135,11 @@ impl<'a> Tail<'a> {
                 (end > from).then(|| (end - from, &s.attrs))
             })
         }
+        let (o, at) = (&self.old.story, self.old.out[j].1);
+        let Some(nl) = o.text[..at].rfind('\n') else {
+            return false;
+        };
+        let moved = |v: usize| v.wrapping_add_signed(self.bytes);
         j >= self.frames
             && start == moved(at)
             && nl >= o.text.len() - self.q
@@ -401,9 +401,10 @@ impl Doc {
     pub fn text_index(&self, id: &str, x: f64, y: f64) -> Res<usize> {
         let n = self.node(id)?;
         let (story, lines) = self.frame_lines(n)?;
-        let at = match lines.is_empty() {
-            true => self.flows()[&n].start,
-            false => text::index_at(&lines, x as f32, y as f32),
+        let at = if lines.is_empty() {
+            self.flows()[&n].start
+        } else {
+            text::index_at(&lines, x as f32, y as f32)
         };
         Ok(utf16_of(&story.text, at))
     }
@@ -633,7 +634,7 @@ impl Doc {
     pub(super) fn detach(
         &self,
         id: TreeID,
-        range: Option<Range<usize>>,
+        range: Option<&Range<usize>>,
         only: impl Fn(&str) -> bool,
     ) -> Res<()> {
         let t = self.text(id)?;
@@ -647,8 +648,7 @@ impl Doc {
         let find = |id: &str| palette.text_styles.iter().find(|t| t.id == id && only(id));
         let own = value(&m, "textStyle")
             .and_then(|v| v.into_string().ok())
-            .map(|s| s.to_string())
-            .unwrap_or_default();
+            .map_or_default(|s| s.to_string());
         if range.is_none()
             && let Some(st) = find(&own)
         {
@@ -657,7 +657,7 @@ impl Doc {
             }
             m.insert("textStyle", "").map_err(err)?;
         }
-        let r = range.clone().unwrap_or(0..t.len_utf16());
+        let r = range.cloned().unwrap_or(0..t.len_utf16());
         let mut at = 0;
         for d in t.to_delta() {
             let TextDelta::Insert { insert, attributes } = d else {
@@ -731,27 +731,24 @@ impl Doc {
                 .then_some(f.size)
         });
         let measure = || text::measure(&story.text, &story.spans, &tf, fw, from);
-        Ok(match kept {
-            Some(size) => {
-                debug_assert_eq!(
-                    size,
-                    measure(),
-                    "a kept fit differs from one measured again"
-                );
-                size
-            }
-            None => {
-                let size = measure();
-                let fit = Measured {
-                    story: story.clone(),
-                    frame: tf.clone(),
-                    w: fw,
-                    from,
-                    size,
-                };
-                self.fits.borrow_mut().insert(id, fit);
-                size
-            }
+        Ok(if let Some(size) = kept {
+            debug_assert_eq!(
+                size,
+                measure(),
+                "a kept fit differs from one measured again"
+            );
+            size
+        } else {
+            let size = measure();
+            let fit = Measured {
+                story: story.clone(),
+                frame: tf.clone(),
+                w: fw,
+                from,
+                size,
+            };
+            self.fits.borrow_mut().insert(id, fit);
+            size
         })
     }
 
@@ -845,24 +842,21 @@ impl Doc {
     pub(super) fn flow_all(&self, reach: Option<&Reach>) -> HashMap<TreeID, Flow> {
         let mut out = HashMap::new();
         let mut gone = HashMap::new();
-        let heads = match reach {
-            Some(r) => {
-                self.flows.take();
-                let old = std::mem::take(&mut self.sheets.borrow_mut().0);
-                out = Rc::try_unwrap(old).unwrap_or_else(|o| (*o).clone());
-                gone = (r.texts.iter())
-                    .filter_map(|t| Some((*t, out.remove(t)?)))
-                    .collect();
-                self.sets
-                    .borrow_mut()
-                    .retain(|h, _| r.heads.contains(h) || !r.texts.contains(h));
-                r.heads.clone()
-            }
-            None => {
-                let heads = self.heads();
-                self.sets.borrow_mut().retain(|h, _| heads.contains(h));
-                heads
-            }
+        let heads = if let Some(r) = reach {
+            self.flows.take();
+            let old = std::mem::take(&mut self.sheets.borrow_mut().0);
+            out = Rc::try_unwrap(old).unwrap_or_else(|o| (*o).clone());
+            gone = (r.texts.iter())
+                .filter_map(|t| Some((*t, out.remove(t)?)))
+                .collect();
+            self.sets
+                .borrow_mut()
+                .retain(|h, _| r.heads.contains(h) || !r.texts.contains(h));
+            r.heads.clone()
+        } else {
+            let heads = self.heads();
+            self.sets.borrow_mut().retain(|h, _| heads.contains(h));
+            heads
         };
         let sheets = self.sheets.borrow();
         let mut reflowed = HashSet::new();
@@ -912,21 +906,16 @@ impl Doc {
         out
     }
 
-    pub(super) fn set_text(&self, id: String, text: String) -> Res<Vec<String>> {
-        self.text(self.node(&id)?)?
-            .update(&text, UpdateOptions::default())
+    pub(super) fn set_text(&self, id: &str, text: &str) -> Res<Vec<String>> {
+        self.text(self.node(id)?)?
+            .update(text, UpdateOptions::default())
             .map_err(|e| err(format!("{e:?}")))?;
         Ok(vec![])
     }
 
-    pub(super) fn edit_text(
-        &self,
-        id: String,
-        range: [usize; 2],
-        text: String,
-    ) -> Res<Vec<String>> {
+    pub(super) fn edit_text(&self, id: &str, range: [usize; 2], text: &str) -> Res<Vec<String>> {
         let [a, b] = range;
-        let t = self.text(self.node(&id)?)?;
+        let t = self.text(self.node(id)?)?;
         if !(a <= b && b <= t.len_utf16()) {
             return Err(Error::RangeOutsideText);
         }
@@ -934,7 +923,7 @@ impl Doc {
             t.delete_utf16(a, b - a).map_err(err)?;
         }
         if !text.is_empty() {
-            t.insert_utf16(a, &text).map_err(err)?;
+            t.insert_utf16(a, text).map_err(err)?;
         }
         Ok(vec![])
     }
@@ -973,18 +962,18 @@ impl Doc {
 
     pub(super) fn scale_text(&self, n: TreeID, by: f64) -> Res<()> {
         for (range, props) in self.scaled(n, by)? {
-            self.format(self.story(n).to_string(), range, props)?;
+            self.format(&self.story(n).to_string(), range, &props)?;
         }
         Ok(())
     }
 
     pub(super) fn format(
         &self,
-        id: String,
+        id: &str,
         range: Option<[usize; 2]>,
-        props: TextProps,
+        props: &TextProps,
     ) -> Res<Vec<String>> {
-        let n = self.story(self.node(&id)?);
+        let n = self.story(self.node(id)?);
         let t = self.text(n)?;
         props.check()?;
         let len = t.len_utf16();
@@ -1002,7 +991,7 @@ impl Doc {
                 return Err(Error::ConditionNotBoolean);
             }
         }
-        let serde_json::Value::Object(set) = serde_json::to_value(&props).map_err(err)? else {
+        let serde_json::Value::Object(set) = serde_json::to_value(props).map_err(err)? else {
             return Err(Error::PropsNotAMap);
         };
         let set: Vec<_> = set
@@ -1088,12 +1077,12 @@ impl Doc {
 
     pub(super) fn set_text_style(
         &self,
-        id: String,
+        id: &str,
         name: Option<String>,
         grep: Option<Vec<Grep>>,
         props: TextProps,
     ) -> Res<Vec<String>> {
-        let (i, mut s) = self.find::<TextStyle>("textStyles", &id)?;
+        let (i, mut s) = self.find::<TextStyle>("textStyles", id)?;
         for g in grep.iter().flatten() {
             if g.pattern.is_empty() || regex::Regex::new(&g.pattern).is_err() {
                 return Err(Error::NotARegex {
@@ -1112,16 +1101,17 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_text_style(&self, id: String) -> Res<Vec<String>> {
-        let (i, _) = self.find::<TextStyle>("textStyles", &id)?;
+    pub(super) fn delete_text_style(&self, id: &str) -> Res<Vec<String>> {
+        let (i, _) = self.find::<TextStyle>("textStyles", id)?;
         self.each(|n, _| match self.kind(n) {
             Some(NodeKind::Text) if self.story(n) == n => {
                 let mut toc = self.text_frame_of(n).toc;
-                if toc.contains(&id) {
-                    toc.retain(|s| *s != id);
-                    match toc.is_empty() {
-                        true => self.meta(n).delete(TOC),
-                        false => self.meta(n).insert(TOC, loro(&toc)?),
+                if toc.iter().any(|s| s == id) {
+                    toc.retain(|s| s != id);
+                    if toc.is_empty() {
+                        self.meta(n).delete(TOC)
+                    } else {
+                        self.meta(n).insert(TOC, loro(&toc)?)
                     }
                     .map_err(err)?;
                 }
@@ -1156,13 +1146,13 @@ impl Doc {
         Ok((a, b))
     }
 
-    pub(super) fn thread_after(&self, from: String, to: String) -> Res<Vec<String>> {
-        let (a, b) = self.threadable(&from, &to)?;
+    pub(super) fn thread_after(&self, from: &str, to: &str) -> Res<Vec<String>> {
+        let (a, b) = self.threadable(from, to)?;
         self.link(a, b, false)
     }
 
-    pub(super) fn thread_before(&self, id: String, to: String) -> Res<Vec<String>> {
-        let (a, b) = self.threadable(&id, &to)?;
+    pub(super) fn thread_before(&self, id: &str, to: &str) -> Res<Vec<String>> {
+        let (a, b) = self.threadable(id, to)?;
         match self.prev_of(a) {
             Some(p) => self.link(p, b, false),
             None => self.link(a, b, true),
@@ -1175,12 +1165,13 @@ impl Doc {
             let story = self.text(a)?;
             let at = if head { 0 } else { story.len_utf16() };
             story.insert_utf16(at, "\n").map_err(err)?;
-            let mut delta = match head {
-                true => vec![],
-                false => vec![TextDelta::Retain {
+            let mut delta = if head {
+                vec![]
+            } else {
+                vec![TextDelta::Retain {
                     retain: at + 1,
                     attributes: None,
-                }],
+                }]
             };
             delta.extend(own.to_delta());
             story.apply_delta(&delta).map_err(err)?;
@@ -1221,8 +1212,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn unthread(&self, id: String) -> Res<Vec<String>> {
-        let a = self.node(&id)?;
+    pub(super) fn unthread(&self, id: &str) -> Res<Vec<String>> {
+        let a = self.node(id)?;
         if self.next_of(a).is_some() {
             self.set_next(a, None)?;
         }
@@ -1437,7 +1428,9 @@ mod tests {
         );
         assert_eq!(
             d.apply(grep("", &num)).err(),
-            Some(Error::NotARegex { pattern: "".into() })
+            Some(Error::NotARegex {
+                pattern: String::new()
+            })
         );
         assert_eq!(
             d.apply(grep(r"\d+", &body)).err(),
@@ -1458,7 +1451,10 @@ mod tests {
         assert_eq!(lens_and(&d, |a| a.size)[1..3], [(1, 5.0), (1, 20.0)]);
 
         d.apply(Command::DeleteTextStyle { id: num }).unwrap();
-        assert!(d.snapshot().palette.text_styles[0].grep.is_empty());
+        assert_eq!(
+            d.snapshot().palette.text_styles[0].grep,
+            [] as [text::Grep; 0]
+        );
         assert_eq!(lens_and(&d, |a| a.size)[1], (1, 5.0));
         assert_eq!(lens_and(&d, |a| a.size)[2], (11, 10.0));
     }
@@ -1554,7 +1550,7 @@ mod tests {
                 (6, 12.0, String::new())
             ]
         );
-        assert!(d.snapshot().palette.text_styles.is_empty());
+        assert_eq!(d.snapshot().palette.text_styles, [] as [text::TextStyle; 0]);
     }
 
     #[test]
@@ -2021,7 +2017,7 @@ mod tests {
                 ..Props::default()
             },
         );
-        assert!(d.notes().is_empty());
+        assert_eq!(d.notes(), [] as [std::string::String; 0]);
         set(
             &mut d,
             &r,
@@ -2037,7 +2033,7 @@ mod tests {
             d.notes(),
             [format!("Height of {name} set to fixed: its layers fill it")]
         );
-        assert!(d.notes().is_empty());
+        assert_eq!(d.notes(), [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -2519,7 +2515,7 @@ mod tests {
         );
         let woff2 = text::add_font(include_bytes!("../../fonts/DMMono-Regular.woff2")).unwrap();
         assert_eq!(woff2.name, face.name);
-        let id = text::font_id(&Some(woff2));
+        let id = text::font_id(Some(&woff2));
         assert!(text::typeface(&text::font_bytes(id)).is_ok());
     }
 
@@ -2542,7 +2538,10 @@ mod tests {
             "{steps:?}"
         );
         assert_eq!(r[1].0, 0);
-        assert!(d.snapshot().missing_fonts.is_empty());
+        assert_eq!(
+            d.snapshot().missing_fonts,
+            [] as [crate::doc::draw::MissingFont; 0]
+        );
         assert!(
             String::from_utf8_lossy(&pdf(&d))
                 .matches("/FontFile")
@@ -2598,7 +2597,10 @@ mod tests {
         assert_eq!(d.snapshot().missing_fonts[0].font, face);
         assert_eq!(d.snapshot().fonts.len(), 4);
         d.add_font(MONO).unwrap();
-        assert!(d.snapshot().missing_fonts.is_empty());
+        assert_eq!(
+            d.snapshot().missing_fonts,
+            [] as [crate::doc::draw::MissingFont; 0]
+        );
         assert_eq!(text::fonts_added(), 6);
     }
 
@@ -2671,8 +2673,11 @@ mod tests {
         format(&mut d, &t, None, in_font(mono.clone())).unwrap();
         assert_eq!(runs(&d)[0].0, text::MISSING);
         assert_eq!(d.add_font(MONO).unwrap(), mono);
-        assert!(runs(&d)[0].0 & text::MISSING == 0);
-        assert!(d.snapshot().missing_fonts.is_empty());
+        assert_eq!(runs(&d)[0].0 & text::MISSING, 0);
+        assert_eq!(
+            d.snapshot().missing_fonts,
+            [] as [crate::doc::draw::MissingFont; 0]
+        );
     }
 
     #[test]
@@ -2689,7 +2694,7 @@ mod tests {
         let fallback = page(&d).children[0].w;
         let version = d.version();
         d.add_font(MONO).unwrap();
-        assert!(page(&d).children[0].w != fallback);
+        assert_ne!(page(&d).children[0].w, fallback);
         assert_eq!(d.version(), version);
         d.apply(Command::Undo).unwrap();
         assert_eq!(spans(&d)[0].attrs.font, None);

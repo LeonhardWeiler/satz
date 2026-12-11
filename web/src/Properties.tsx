@@ -24,16 +24,36 @@ const turnOf = (n: Node): number | null => {
   return sameOf(n.children, turnOf)
 }
 const WRAPS: Record<Wrap, string> = { none: 'None', around: 'Around', jump: 'Jump' }
-const ANCHORINGS = [['inline', 'Inline'], ['custom', 'Custom']] as const satisfies readonly (readonly [Anchoring, string])[]
+const ANCHORINGS = [
+  ['inline', 'Inline'],
+  ['custom', 'Custom'],
+] as const satisfies readonly (readonly [Anchoring, string])[]
 const BLENDS: Record<Blend, string> = {
-  normal: 'Normal', darken: 'Darken', multiply: 'Multiply', colorBurn: 'Color burn',
-  lighten: 'Lighten', screen: 'Screen', colorDodge: 'Color dodge',
-  overlay: 'Overlay', softLight: 'Soft light', hardLight: 'Hard light',
-  difference: 'Difference', exclusion: 'Exclusion',
-  hue: 'Hue', saturation: 'Saturation', color: 'Color', luminosity: 'Luminosity',
+  normal: 'Normal',
+  darken: 'Darken',
+  multiply: 'Multiply',
+  colorBurn: 'Color burn',
+  lighten: 'Lighten',
+  screen: 'Screen',
+  colorDodge: 'Color dodge',
+  overlay: 'Overlay',
+  softLight: 'Soft light',
+  hardLight: 'Hard light',
+  difference: 'Difference',
+  exclusion: 'Exclusion',
+  hue: 'Hue',
+  saturation: 'Saturation',
+  color: 'Color',
+  luminosity: 'Luminosity',
 }
 const BLEND_GROUPS: Blend[] = ['normal', 'colorBurn', 'colorDodge', 'hardLight', 'exclusion']
-const DASHES: Record<LineStyle, string> = { solid: 'M1 4h22', dashed: 'M1 4h5M10 4h5M19 4h4', dotted: 'M2 4h.01M7 4h.01M12 4h.01M17 4h.01M22 4h.01', wavy: 'M1 4q2.75-3 5.5 0t5.5 0 5.5 0 5.5 0', zigzag: 'M1 5.5l2.75-3 2.75 3 2.75-3 2.75 3 2.75-3 2.75 3 2.75-3 2.75 3' }
+const DASHES: Record<LineStyle, string> = {
+  solid: 'M1 4h22',
+  dashed: 'M1 4h5M10 4h5M19 4h4',
+  dotted: 'M2 4h.01M7 4h.01M12 4h.01M17 4h.01M22 4h.01',
+  wavy: 'M1 4q2.75-3 5.5 0t5.5 0 5.5 0 5.5 0',
+  zigzag: 'M1 5.5l2.75-3 2.75 3 2.75-3 2.75 3 2.75-3 2.75 3 2.75-3 2.75 3',
+}
 const dash = (d: string) => (
   <svg className="dash" viewBox="0 0 24 8" aria-hidden="true">
     <path d={d} />
@@ -42,7 +62,7 @@ const dash = (d: string) => (
 const LINE_STYLES = Object.fromEntries(Object.keys(DASHES).map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])) as Record<LineStyle, string>
 const LINE_FIGURES = { ...(Object.fromEntries(Object.entries(DASHES).map(([k, d]) => [k, dash(d)])) as Record<LineStyle, ReactNode>), only: true }
 const ENDS = { none: 'None', arrow: 'Arrow' }
-export const ARROWS = {
+const ARROWS = {
   start: { none: dash('M1 4h22'), arrow: dash('M23 4H2M5 1 2 4l3 3') },
   end: { none: dash('M1 4h22'), arrow: dash('M1 4h22M19 1l3 3-3 3') },
 }
@@ -131,7 +151,11 @@ export function Properties({ editor }: { editor: Editor }) {
   const canWrap = wrapped || [...editor.nodes.values()].some((e) => e.page?.id === page.id && e.node.kind === 'text' && !selection.includes(e.node.id))
   const open = nodes.length > 0 && nodes.every(isOpen)
   const [sectionMore, sectionButton] = useMore('Page options', 'Section numbering', page.section !== null)
-  const [joinMore, joinButton] = useMore('Stroke options', open ? 'Cap and join' : 'Align and join', nodes.some((n) => n.join !== 'miter' || (open && n.cap !== 'none')))
+  const [joinMore, joinButton] = useMore(
+    'Stroke options',
+    open ? 'Cap and join' : 'Align and join',
+    nodes.some((n) => n.join !== 'miter' || (open && n.cap !== 'none')),
+  )
   const painted = nodes.some((n) => n.kind !== 'group')
   const paint = (props: Props) => each((n) => (n.kind === 'group' ? undefined : { type: 'set', id: n.id, ...props }))
   const sided = nodes.length > 0 && nodes.every(rounded)
@@ -162,24 +186,23 @@ export function Properties({ editor }: { editor: Editor }) {
       added={solid(neutral(texts ? 'black' : 'gray', mode))}
       mode={mode}
       scope={scope}
-      onChange={(fills) => paint({ fills })}>
-      {mode === 'cmyk' && !!fills?.length && (
-        <Check label="Overprint fill" value={same((n) => n.overprintFill)} set={(overprintFill) => set({ overprintFill })} />
-      )}
+      onChange={(fills) => paint({ fills })}
+    >
+      {mode === 'cmyk' && !!fills?.length && <Check label="Overprint fill" value={same((n) => n.overprintFill)} set={(overprintFill) => set({ overprintFill })} />}
     </PaintList>
   )
 
   const heading = cropping === one?.id ? 'Crop' : one ? one.name : nodes.length ? `${nodes.length} ${cells ? 'cells' : 'layers'}` : overview ? 'Pages' : 'Document'
   return (
-    <aside
-      className="panel properties"
-      aria-label="Properties"
-      onPointerDown={editor.gesture}
-    >
+    <aside className="panel properties" aria-label="Properties" onPointerDown={editor.gesture}>
       <header className="panel-header">
         {one ? <KindIcon node={one} /> : <Icon name={cells ? 'table' : nodes.length ? 'layers' : 'doc'} />}
         <h2 title={heading}>{heading}</h2>
-        {one && cropping === one.id && <Button variant="secondary" onClick={() => editor.set({ cropping: null })}>Done</Button>}
+        {one && cropping === one.id && (
+          <Button variant="secondary" onClick={() => editor.set({ cropping: null })}>
+            Done
+          </Button>
+        )}
         {one?.overrideOf && (
           <>
             <span className="override-note">Overrides master</span>
@@ -192,17 +215,22 @@ export function Properties({ editor }: { editor: Editor }) {
       {!box && <DocumentSection editor={editor} pagesOnly={!!overview} />}
       {!box && (
         <Section
-          title={isPage ? (targets.length > 1 ? `Pages ${numbers.toSorted((a, b) => a - b).map((n) => snapshot.labels[n - 1]).join(', ')}` : pageName(snapshot, page.id)!) : 'Master'}
+          title={
+            isPage
+              ? targets.length > 1
+                ? `Pages ${numbers
+                    .toSorted((a, b) => a - b)
+                    .map((n) => snapshot.labels[n - 1])
+                    .join(', ')}`
+                : pageName(snapshot, page.id)!
+              : 'Master'
+          }
           actions={
             <>
-              {isPage && page.detached.length > 0 && (
-                <Button variant="icon" action="resetToMaster" onClick={() => ACTIONS.resetToMaster.run(editor)} icon="reset" />
+              {isPage && page.detached.length > 0 && <Button variant="icon" action="resetToMaster" onClick={() => ACTIONS.resetToMaster.run(editor)} icon="reset" />}
+              {isPage && targets.length === 1 && snapshot.pages.some((p) => p.width !== page.width || p.height !== page.height || p.bleed !== page.bleed) && (
+                <Button variant="icon" action="applySizeToAllPages" onClick={() => ACTIONS.applySizeToAllPages.run(editor)} icon="pages" />
               )}
-              {isPage &&
-                targets.length === 1 &&
-                snapshot.pages.some((p) => p.width !== page.width || p.height !== page.height || p.bleed !== page.bleed) && (
-                  <Button variant="icon" action="applySizeToAllPages" onClick={() => ACTIONS.applySizeToAllPages.run(editor)} icon="pages" />
-                )}
               {isPage && targets.length === 1 && sectionButton}
             </>
           }
@@ -231,9 +259,8 @@ export function Properties({ editor }: { editor: Editor }) {
             )}
             <ModeSelects editor={editor} id={page.id} own={page.modes} inherited={{}} />
           </div>
-          {isPage && targets.length === 1 && (
-            sectionMore && (
-              <>
+          {isPage && targets.length === 1 && sectionMore && (
+            <>
               <Check label="Start section" value={page.section !== null} set={(on) => editor.apply({ type: 'setSection', id: page.id, section: on ? { start: numbers[0] ?? 1, style: 'arabic', prefix: '' } : null })} />
               {page.section && (
                 <div className="grid">
@@ -245,28 +272,15 @@ export function Properties({ editor }: { editor: Editor }) {
                   </label>
                 </div>
               )}
-              </>
-            )
+            </>
           )}
         </Section>
       )}
       {!box && <GridSection editor={editor} sheets={sheets} all={isPage && targets.length === 1 && targets[0] === page.id ? snapshot.pages : []} />}
       {box && !cells && (
-        <Section
-          title="Layout"
-        >
+        <Section title="Layout">
           {!nodes.every((n) => flows(editor, n)) && (
-            <AlignBar editor={editor}>
-              {row && (
-                <Field
-                  label="Gap"
-                  title={row.axis === 'x' ? 'Horizontal spacing' : 'Vertical spacing'}
-                  unit="length"
-                  value={rowGap}
-                  onCommit={(v) => setGap(editor, row, v)}
-                />
-              )}
-            </AlignBar>
+            <AlignBar editor={editor}>{row && <Field label="Gap" title={row.axis === 'x' ? 'Horizontal spacing' : 'Vertical spacing'} unit="length" value={rowGap} onCommit={(v) => setGap(editor, row, v)} />}</AlignBar>
           )}
           <div className="grid">
             <Field label="X" min={-Infinity} value={box.x} unit="length" onCommit={frame('x')} />
@@ -304,27 +318,18 @@ export function Properties({ editor }: { editor: Editor }) {
                 />
               </>
             )}
-            {sided && !table && (
+            {sided &&
+              !table &&
               bindable(
                 'radius',
                 'Corner radius',
                 'R',
-                <Field
-                  label={<Icon name="radius" />}
-                  title="Corner radius"
-                  unit="length"
-                  reset={0}
-                  value={same((n) => (rounded(n) ? (radiusOf(n) ?? undefined) : 0))}
-                  onCommit={(radius) => set({ radius, corners: [] })}
-                />,
-              )
-            )}
+                <Field label={<Icon name="radius" />} title="Corner radius" unit="length" reset={0} value={same((n) => (rounded(n) ? (radiusOf(n) ?? undefined) : 0))} onCommit={(radius) => set({ radius, corners: [] })} />,
+              )}
           </div>
           {one?.kind === 'frame' && !table && <Check label="Clip content" value={one.clip} set={(clip) => set({ clip })} />}
           {one && <Sizing editor={editor} node={one} set={set} />}
-          {one && parent?.kind === 'frame' && parent.direction !== 'none' && (
-            <Check label="Absolute position" value={one.absolute} set={(absolute) => set({ absolute })} />
-          )}
+          {one && parent?.kind === 'frame' && parent.direction !== 'none' && <Check label="Absolute position" value={one.absolute} set={(absolute) => set({ absolute })} />}
           {one && parent?.kind === 'frame' && !flows(editor, one) && (
             <Group title="Constraints">
               {(['horizontal', 'vertical'] as const).map((axis) => (
@@ -346,12 +351,8 @@ export function Properties({ editor }: { editor: Editor }) {
       {one?.kind === 'shape' && (one.shape === 'ellipse' || one.shape === 'polygon' || one.shape === 'star') && (
         <Section title="Shape">
           <div className="grid">
-            {(one.shape === 'polygon' || one.shape === 'star') && (
-              <Field label="Points" title="Points" unit="" int min={3} max={60} value={one.count} onCommit={(count) => set({ count })} />
-            )}
-            {one.shape === 'star' && (
-              <Field label="Inner" title="Inner radius" unit="%" digits={1} min={1} max={100} value={one.ratio * 100} onCommit={(v) => set({ ratio: v / 100 })} />
-            )}
+            {(one.shape === 'polygon' || one.shape === 'star') && <Field label="Points" title="Points" unit="" int min={3} max={60} value={one.count} onCommit={(count) => set({ count })} />}
+            {one.shape === 'star' && <Field label="Inner" title="Inner radius" unit="%" digits={1} min={1} max={100} value={one.ratio * 100} onCommit={(v) => set({ ratio: v / 100 })} />}
             {one.shape === 'ellipse' && (
               <>
                 <Field label="Start" title="Arc start" unit="°" min={-Infinity} reset={0} value={one.start} onCommit={(v) => set({ start: ((v % 360) + 360) % 360 })} />
@@ -368,17 +369,9 @@ export function Properties({ editor }: { editor: Editor }) {
       {texts && one && !cells && <ContentsSection editor={editor} node={one as TextNode} />}
       {one?.kind === 'frame' && !table && <AutoLayout editor={editor} node={one} set={set} />}
       {box && (
-        <Section
-          title="Layer"
-          actions={canWrap && layerButton}
-        >
+        <Section title="Layer" actions={canWrap && layerButton}>
           <div className="grid">
-            {bindable(
-              'opacity',
-              'Opacity',
-              'Opacity',
-              <Field label={<Icon name="opacity" />} title="Opacity" unit="%" digits={1} max={100} value={same((n) => n.opacity * 100)} onCommit={(v) => set({ opacity: v / 100 })} />,
-            )}
+            {bindable('opacity', 'Opacity', 'Opacity', <Field label={<Icon name="opacity" />} title="Opacity" unit="%" digits={1} max={100} value={same((n) => n.opacity * 100)} onCommit={(v) => set({ opacity: v / 100 })} />)}
             <Select label="Blend mode" value={same((n) => n.blend)} options={BLENDS} breaks={BLEND_GROUPS} onChange={(blend) => set({ blend })} />
             {one?.anchored && (
               <>
@@ -388,22 +381,14 @@ export function Properties({ editor }: { editor: Editor }) {
                 </Button>
               </>
             )}
-            {one?.kind === 'frame' && (
-              <ModeSelects editor={editor} id={one.id} own={one.modes} inherited={editor.nodes.get(one.id)?.parent?.activeModes ?? page.modes} />
-            )}
+            {one?.kind === 'frame' && <ModeSelects editor={editor} id={one.id} own={one.modes} inherited={editor.nodes.get(one.id)?.parent?.activeModes ?? page.modes} />}
           </div>
           {layerMore && canWrap && (
             <>
               <div className="grid">
                 <Select label="Text wrap" prefix="Wrap" value={same((n) => n.wrap)} options={WRAPS} onChange={(wrap) => set({ wrap })} />
                 {wrapped && (
-                  <Field
-                    label="Offset"
-                    title="Text wrap offset"
-                    unit="length"
-                    value={same((n) => (n.wrapOffsetX === n.wrapOffsetY ? n.wrapOffsetX : undefined))}
-                    onCommit={(v) => set({ wrapOffsetX: Math.max(0, v), wrapOffsetY: Math.max(0, v) })}
-                  />
+                  <Field label="Offset" title="Text wrap offset" unit="length" value={same((n) => (n.wrapOffsetX === n.wrapOffsetY ? n.wrapOffsetX : undefined))} onCommit={(v) => set({ wrapOffsetX: Math.max(0, v), wrapOffsetY: Math.max(0, v) })} />
                 )}
               </div>
               {nodes.some((n) => n.wrap !== 'none' && !textBelow(editor, n)) && <p className="empty">Only text frames below it in the layers wrap around it</p>}
@@ -419,62 +404,44 @@ export function Properties({ editor }: { editor: Editor }) {
           actions={
             !!strokes?.length && (
               <>
-                {sided && (
-                  <SidesToggle
-                    what="stroke"
-                    pressed={same((n) => !!n.strokeSides.length)}
-                    onClick={() => set({ strokeSides: same((n) => !!n.strokeSides.length) ? [] : Array(4).fill(one?.strokeWeight ?? 1) })}
-                  />
-                )}
+                {sided && <SidesToggle what="stroke" pressed={same((n) => !!n.strokeSides.length)} onClick={() => set({ strokeSides: same((n) => !!n.strokeSides.length) ? [] : Array.from({ length: 4 }, () => one?.strokeWeight ?? 1) })} />}
                 {joinButton}
               </>
             )
           }
-          paints={strokes} added={solid(neutral('black', mode))} mode={mode} scope={scope} onChange={(strokes) => paint({ strokes })}>
+          paints={strokes}
+          added={solid(neutral('black', mode))}
+          mode={mode}
+          scope={scope}
+          onChange={(strokes) => paint({ strokes })}
+        >
           {!!strokes?.length && (
             <div className="grid">
-              {bindable(
-                'strokeWeight',
-                'Stroke weight',
-                'Weight',
-                <Field label={<Icon name="strokeWeight" />} title="Stroke weight" unit="pt" value={same((n) => n.strokeWeight)} onCommit={(v) => set({ strokeWeight: v })} />,
-              )}
-              {nodes.every((n) => n.kind !== 'text') ? (
-                <Select label="Line style" value={same((n) => n.lineStyle)} options={LINE_STYLES} figures={LINE_FIGURES} onChange={(lineStyle) => set({ lineStyle })} />
-              ) : (
-                <span />
-              )}
+              {bindable('strokeWeight', 'Stroke weight', 'Weight', <Field label={<Icon name="strokeWeight" />} title="Stroke weight" unit="pt" value={same((n) => n.strokeWeight)} onCommit={(v) => set({ strokeWeight: v })} />)}
+              {nodes.every((n) => n.kind !== 'text') ? <Select label="Line style" value={same((n) => n.lineStyle)} options={LINE_STYLES} figures={LINE_FIGURES} onChange={(lineStyle) => set({ lineStyle })} /> : <span />}
               {open && (
                 <>
                   <Select label="Start point" prefix="Start" value={same((n) => (n.arrowStart ? 'arrow' : 'none'))} options={ENDS} figures={ARROWS.start} onChange={(v) => set({ arrowStart: v === 'arrow' })} />
                   <Select label="End point" prefix="End" value={same((n) => (n.arrowEnd ? 'arrow' : 'none'))} options={ENDS} figures={ARROWS.end} onChange={(v) => set({ arrowEnd: v === 'arrow' })} />
                 </>
               )}
-              {sided && one?.strokeSides.length === 4 &&
+              {sided &&
+                one?.strokeSides.length === 4 &&
                 SIDES.map(([side, icon], i) => (
-                  <Field
-                    key={side}
-                    label={<Icon name={icon} />}
-                    title={`${side} stroke`}
-                    unit="pt"
-                    value={one.strokeSides[i] ?? null}
-                    onCommit={(v) => set({ strokeSides: one.strokeSides.map((w, j) => (j === i ? v : w)) })}
-                  />
+                  <Field key={side} label={<Icon name={icon} />} title={`${side} stroke`} unit="pt" value={one.strokeSides[i] ?? null} onCommit={(v) => set({ strokeSides: one.strokeSides.map((w, j) => (j === i ? v : w)) })} />
                 ))}
               {mode === 'cmyk' && <Check label="Overprint stroke" value={same((n) => n.overprintStroke)} set={(overprintStroke) => set({ overprintStroke })} />}
             </div>
           )}
-          {!!strokes?.length && (
-            joinMore && (
-              <div className="grid">
-                {open ? (
-                  <Segmented label="Stroke cap" value={same((n) => n.cap)} options={CAPS} onChange={(cap) => set({ cap })} />
-                ) : (
-                  !nodes.some(isOpen) && <Segmented label="Stroke position" value={same((n) => n.strokeAlign)} options={STROKE_ALIGNS} onChange={(strokeAlign) => set({ strokeAlign })} />
-                )}
-                <Segmented label="Stroke join" value={same((n) => n.join)} options={JOINS} onChange={(join) => set({ join })} />
-              </div>
-            )
+          {!!strokes?.length && joinMore && (
+            <div className="grid">
+              {open ? (
+                <Segmented label="Stroke cap" value={same((n) => n.cap)} options={CAPS} onChange={(cap) => set({ cap })} />
+              ) : (
+                !nodes.some(isOpen) && <Segmented label="Stroke position" value={same((n) => n.strokeAlign)} options={STROKE_ALIGNS} onChange={(strokeAlign) => set({ strokeAlign })} />
+              )}
+              <Segmented label="Stroke join" value={same((n) => n.join)} options={JOINS} onChange={(join) => set({ join })} />
+            </div>
           )}
         </PaintList>
       )}
@@ -542,10 +509,14 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
         null,
         ...saved.map((p) => ({ label: p.name, run: () => add(p.grids) })),
         ...(saved.length ? [null] : []),
-        { label: 'Save grids as preset', run: () => {
+        {
+          label: 'Save grids as preset',
+          run: () => {
             const name = describe(grids!)
             setSettings({ gridPresets: [...saved.filter((p) => p.name !== name), { name, grids: grids! }] })
-          }, disabled: !grids?.length },
+          },
+          disabled: !grids?.length,
+        },
         ...(saved.length ? [{ label: 'Delete preset', run: () => setTimeout(() => setPresets({ ...presets!, remove: true })), keys: '›' }] : []),
       ]
   return (
@@ -554,24 +525,16 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
       onAdd={(e) => setPresets({ at: e.currentTarget.getBoundingClientRect() })}
       actions={
         <>
-          {grids && all.some((p) => key(p) !== shared) && (
-            <Button variant="icon" action="applyGridsToAllPages" onClick={() => ACTIONS.applyGridsToAllPages.run(editor)} icon="pages" />
-          )}
-          {presets &&
-            createPortal(
-              <ContextMenu
-                anchor={() => presets.at}
-                side="bottom"
-                label={presets.remove ? 'Delete preset' : 'Add layout grid'}
-                onClose={() => setPresets(null)}
-                items={items}
-              />,
-              document.body,
-            )}
+          {grids && all.some((p) => key(p) !== shared) && <Button variant="icon" action="applyGridsToAllPages" onClick={() => ACTIONS.applyGridsToAllPages.run(editor)} icon="pages" />}
+          {presets && createPortal(<ContextMenu anchor={() => presets.at} side="bottom" label={presets.remove ? 'Delete preset' : 'Add layout grid'} onClose={() => setPresets(null)} items={items} />, document.body)}
         </>
       }
     >
-      {!grids && <p className="empty" title="Adding one replaces them on all pages">Mixed</p>}
+      {!grids && (
+        <p className="empty" title="Adding one replaces them on all pages">
+          Mixed
+        </p>
+      )}
       {grids && grids.length > 0 && (
         <ul className="rows">
           {grids.map((g, i) => {
@@ -582,13 +545,7 @@ function GridSection({ editor, sheets, all }: { editor: Editor; sheets: Page[]; 
                   <Select label="Grid type" value={g.kind} options={GRIDS} onChange={(kind) => set({ kind })} />
                   <Button variant="icon" label="Remove grid" onClick={() => setGrids(without(i))} icon="minus" />
                 </div>
-                <div className="grid">
-                  {g.kind === 'grid' ? (
-                    <Field label="Size" title="Cell size" unit="length" min={1} value={g.size} onCommit={(size) => set({ size })} />
-                  ) : (
-                    <GridFields what={GRIDS[g.kind]} named g={g} set={set} />
-                  )}
-                </div>
+                <div className="grid">{g.kind === 'grid' ? <Field label="Size" title="Cell size" unit="length" min={1} value={g.size} onCommit={(size) => set({ size })} /> : <GridFields what={GRIDS[g.kind]} named g={g} set={set} />}</div>
               </li>
             )
           })}
@@ -604,15 +561,24 @@ const GRID_PRESETS: [string | null, [Grid['kind'], number][]][] = [
   ['3 columns', [['columns', 3]]],
   ['4 columns', [['columns', 4]]],
   ['12 columns', [['columns', 12]]],
-  ['3 × 3 modules', [['columns', 3], ['rows', 3]]],
-  ['6 × 6 modules', [['columns', 6], ['rows', 6]]],
+  [
+    '3 × 3 modules',
+    [
+      ['columns', 3],
+      ['rows', 3],
+    ],
+  ],
+  [
+    '6 × 6 modules',
+    [
+      ['columns', 6],
+      ['rows', 6],
+    ],
+  ],
   [null, [['grid', 1]]],
 ]
 
-const describe = (grids: Grid[]) =>
-  grids
-    .map((g) => (g.kind === 'grid' ? `${length(g.size)} grid` : `${g.count} ${g.count === 1 ? g.kind.slice(0, -1) : g.kind}, ${length(g.gutter)} gutter, ${length(g.margin)} margin`))
-    .join(' + ')
+const describe = (grids: Grid[]) => grids.map((g) => (g.kind === 'grid' ? `${length(g.size)} grid` : `${g.count} ${g.count === 1 ? g.kind.slice(0, -1) : g.kind}, ${length(g.gutter)} gutter, ${length(g.margin)} margin`)).join(' + ')
 
 type PageProps = (p: Page) => Partial<Pick<Page, 'width' | 'height' | 'bleed'>> & { scale?: boolean }
 
@@ -620,30 +586,24 @@ function FormatRow({ sheets, each }: { sheets: Page[]; each: (props: PageProps) 
   const w = sameOf(sheets, (p) => p.width)
   const h = sameOf(sheets, (p) => p.height)
   const landscape = w !== null && h !== null ? w > h : null
-  const format =
-    w !== null && h !== null ? formatOf(w, h) : 'Custom'
+  const format = w !== null && h !== null ? formatOf(w, h) : 'Custom'
   const orient = (wide: boolean) => each((p) => (p.width > p.height === wide ? {} : { width: p.height, height: p.width }))
   return (
-      <div className="grid">
-        <Select
-          label="Format"
-          prefix="Format"
-          value={format}
-          options={Object.fromEntries([...FORMATS.map(([n]) => [n, n] as const), ...(format === 'Custom' ? [['Custom', 'Custom'] as const] : [])])}
-          onChange={(n) => {
-            const [, a, b] = FORMATS.find(([f]) => f === n) ?? []
-            if (!a || !b) return
-            const [width, height] = landscape ? [b, a] : [a, b]
-            each(() => ({ width: width * MM, height: height * MM, scale: true }))
-          }}
-        />
-        <Segmented
-          label="Orientation"
-          value={landscape === null ? null : landscape ? 'landscape' : 'portrait'}
-          options={ORIENTATIONS}
-          onChange={(o) => orient(o === 'landscape')}
-        />
-      </div>
+    <div className="grid">
+      <Select
+        label="Format"
+        prefix="Format"
+        value={format}
+        options={Object.fromEntries([...FORMATS.map(([n]) => [n, n] as const), ...(format === 'Custom' ? [['Custom', 'Custom'] as const] : [])])}
+        onChange={(n) => {
+          const [, a, b] = FORMATS.find(([f]) => f === n) ?? []
+          if (!a || !b) return
+          const [width, height] = landscape ? [b, a] : [a, b]
+          each(() => ({ width: width * MM, height: height * MM, scale: true }))
+        }}
+      />
+      <Segmented label="Orientation" value={landscape === null ? null : landscape ? 'landscape' : 'portrait'} options={ORIENTATIONS} onChange={(o) => orient(o === 'landscape')} />
+    </div>
   )
 }
 

@@ -13,7 +13,7 @@ const words = new Intl.Segmenter(undefined, { granularity: 'word' })
 const graphemes = new Intl.Segmenter()
 export const MAC = /Mac|iP/.test(navigator.platform)
 
-export function textOf(editor: Editor) {
+function textOf(editor: Editor) {
   const n = editor.editing && editor.nodes.get(editor.editing.id)?.node
   return n?.kind === 'text' ? editor.storyOf(n).text : ''
 }
@@ -65,16 +65,19 @@ export function select(editor: Editor, anchor: number, focus: number) {
   editor.set({ editing: { id: e.id, anchor, focus } })
 }
 
-const LOREM =
-  'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat'.split(' ')
+const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat'.split(
+  ' ',
+)
 
-const lorem = (n: number) => `L${Array.from({ length: n }, (_, i) => LOREM[i % LOREM.length]).join(' ').slice(1)}.`
+const lorem = (n: number) =>
+  `L${Array.from({ length: n }, (_, i) => LOREM[i % LOREM.length])
+    .join(' ')
+    .slice(1)}.`
 
 function move(editor: Editor, to: number, extend: boolean) {
   const e = editor.editing!
   select(editor, extend ? e.anchor : to, to)
 }
-
 
 export function within(spans: Span[], r: [number, number]) {
   let at = 0

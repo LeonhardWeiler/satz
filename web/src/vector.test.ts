@@ -9,7 +9,12 @@ test('a path parses into knots and back, a closed one without its closing knot',
   const cs = contours(square)
   expect(cs).toHaveLength(1)
   expect(cs[0]?.closed).toBe(true)
-  expect(cs[0]?.knots.map((k) => [k.x, k.y])).toEqual([[0, 0], [10, 0], [10, 10], [0, 10]])
+  expect(cs[0]?.knots.map((k) => [k.x, k.y])).toEqual([
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ])
   expect(toPath(cs)).toEqual(square)
   expect(toPath(contours(arc))).toEqual(arc)
 })

@@ -67,7 +67,10 @@ test('a font variable sets the font of a text in the mode of its page', async ({
   await choose(panel.getByRole('combobox', { name: 'Mode', exact: true }), 'Mode 2')
 
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await panel.getByRole('button', { name: 'Apply variable to Font', exact: true }).click()
   await page.getByRole('listbox', { name: 'Font variables' }).getByRole('option', { name: 'Font 1' }).click()
   await expect(panel.getByRole('button', { name: 'Font: Font 1' })).toBeVisible()
@@ -78,7 +81,10 @@ test('a font variable sets the font of a text in the mode of its page', async ({
 async function theme(page: Page) {
   const dialog = await addVariable(page, 'Color')
   await dialog.getByRole('button', { name: 'Add mode' }).click()
-  for (const [mode, hex] of [['Mode 1', 'ff0000'], ['Mode 2', '0000ff']] as const) {
+  for (const [mode, hex] of [
+    ['Mode 1', 'ff0000'],
+    ['Mode 2', '0000ff'],
+  ] as const) {
     await dialog.getByRole('button', { name: `Color 1 in ${mode}` }).click()
     const hexField = page.getByRole('dialog', { name: `Color 1 in ${mode}` }).getByRole('textbox', { name: 'Hex' })
     await hexField.fill(hex)
@@ -132,7 +138,10 @@ test('a number variable binds to width and detaches with the value of the curren
   await open(page)
   const dialog = await addVariable(page, 'Number')
   await dialog.getByRole('button', { name: 'Add mode' }).click()
-  for (const [mode, v] of [['Mode 1', '10'], ['Mode 2', '20']] as const) {
+  for (const [mode, v] of [
+    ['Mode 1', '10'],
+    ['Mode 2', '20'],
+  ] as const) {
     await dialog.getByRole('textbox', { name: `Number 1 in ${mode}` }).fill(v)
     await dialog.getByRole('textbox', { name: `Number 1 in ${mode}` }).press('Enter')
   }

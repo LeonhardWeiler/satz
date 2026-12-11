@@ -16,7 +16,7 @@ import { STYLED, type Attrs, type Grep, type Modes, type Props, type Span, type 
 import { Bindable, kindOf } from './Variables'
 import namesUrl from './unicode-names.txt?url'
 
-export const ALIGNS = [
+const ALIGNS = [
   ['left', 'Align left', 'alignLeft'],
   ['center', 'Align center', 'alignCenter'],
   ['right', 'Align right', 'alignRight'],
@@ -34,10 +34,15 @@ const RESIZING = [
   ['fixedSize', 'Fixed size', 'fixedSize'],
 ] as const
 const LANGS = { en: 'English', de: 'German', fr: 'French', it: 'Italian', es: 'Spanish', nl: 'Dutch' } as const
-const METRICS: ['size' | 'lineHeight', string, IconName, string, number, number, string?][] = [
+type Metric = ['size' | 'lineHeight', string, IconName, string, number, number, (string | undefined)?]
+const METRICS: Metric[] = [
   ['size', 'Font size', 'fontSize', 'pt', 0.1, 5000],
   ['lineHeight', 'Line height', 'lineHeight', 'pt', 0, MAX_LENGTH, 'Auto'],
 ]
+
+function MetricField({ metric: [prop, title, label, unit, min, max, zero], value, onCommit }: { metric: Metric; value: number | null; onCommit: (v: number) => void }) {
+  return <Field label={<Icon name={label} />} title={title} unit={unit} min={min} max={max} zero={zero} reset={prop === 'size' ? undefined : 0} value={value} onCommit={onCommit} />
+}
 
 const CASES = { original: 'As typed', upper: 'Upper case', lower: 'Lower case', title: 'Title case' } as const
 const DECORATIONS = { none: 'None', underline: 'Underline', strikethrough: 'Strikethrough' } as const
@@ -46,12 +51,41 @@ const POSITIONS = { normal: 'Normal', superscript: 'Superscript', subscript: 'Su
 const CASE_TAGS = { smcp: 'Small caps', 'smcp c2sc': 'All small caps', c2sc: 'Capitals to small caps' }
 const POSITION_TAGS = { sups: 'Superscript glyphs', subs: 'Subscript glyphs' }
 const FEATURES: [string, [string, string, boolean?][]][] = [
-  ['Ligatures & kerning', [['kern', 'Kerning', true], ['liga', 'Ligatures', true], ['dlig', 'Discretionary ligatures']]],
-  ['Numbers & forms', [['frac', 'Fractions'], ['zero', 'Slashed zero'], ['ordn', 'Ordinals'], ['case', 'Case-sensitive forms']]],
+  [
+    'Ligatures & kerning',
+    [
+      ['kern', 'Kerning', true],
+      ['liga', 'Ligatures', true],
+      ['dlig', 'Discretionary ligatures'],
+    ],
+  ],
+  [
+    'Numbers & forms',
+    [
+      ['frac', 'Fractions'],
+      ['zero', 'Slashed zero'],
+      ['ordn', 'Ordinals'],
+      ['case', 'Case-sensitive forms'],
+    ],
+  ],
 ]
 const FIGURES: [string, string, [string, string][]][] = [
-  ['Figures', 'Figures', [['lnum', 'Lining'], ['onum', 'Oldstyle']]],
-  ['Figure spacing', 'Width', [['pnum', 'Proportional'], ['tnum', 'Tabular']]],
+  [
+    'Figures',
+    'Figures',
+    [
+      ['lnum', 'Lining'],
+      ['onum', 'Oldstyle'],
+    ],
+  ],
+  [
+    'Figure spacing',
+    'Width',
+    [
+      ['pnum', 'Proportional'],
+      ['tnum', 'Tabular'],
+    ],
+  ],
 ]
 
 const specimen = (s?: TextStyle) => (s ? { fontSize: Math.min(Math.max(s.size * 0.95, 9), 18), fontFamily: 'var(--doc-font)' } : undefined)
@@ -62,7 +96,7 @@ export function sameOf<A, T>(spans: A[], get: (a: A) => T): T | null {
   return first !== undefined && rest.every((v) => v === first) ? first : null
 }
 
-export function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; format: (p: TextProps) => void }) {
+function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; format: (p: TextProps) => void }) {
   const styles = useEditor(editor, (e) => e.snapshot.textStyles)
   const style = sameOf(spans, (a) => a.textStyle)
   const current = styles.find((s) => s.id === style)
@@ -71,29 +105,23 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
   const [first] = spans
   const changed = first && current && spans.some((a) => STYLED.some((k) => !(k in current.bindings) && current[k] !== null && JSON.stringify(a[k]) !== JSON.stringify(current[k])))
   const overrides: Parameters<typeof ContextMenu>[0]['items'] = changed
-    ? [
-        null,
-        { label: 'Reset to style', run: () => format({ textStyle: current.id }) },
-        { label: 'Update style', run: () => void editor.apply({ type: 'setTextStyle', id: current.id, ...own(first, current.bindings) }) },
-      ]
+    ? [null, { label: 'Reset to style', run: () => format({ textStyle: current.id }) }, { label: 'Update style', run: () => void editor.apply({ type: 'setTextStyle', id: current.id, ...own(first, current.bindings) }) }]
     : []
   const create = () => {
     if (!first) return
     const [id] = editor.apply({
       type: 'addTextStyle',
-      name: nextName('Text style', styles.map((s) => s.name)),
+      name: nextName(
+        'Text style',
+        styles.map((s) => s.name),
+      ),
       ...own(first),
     })
-    format({ textStyle: id })
+    if (id) format({ textStyle: id })
   }
   return (
     <>
-      <Button
-        className={`specimen${style === '' ? ' none' : ''}`}
-        label="Text style"
-        aria-haspopup="menu"
-        onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
-      >
+      <Button className={`specimen${style === '' ? ' none' : ''}`} label="Text style" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}>
         <span style={specimen(current)}>{style === null ? 'Mixed' : current ? `${current.name}${changed ? '*' : ''}` : 'No style'}</span>
         {current && <span className="specimen-size">{sizeOf(current)}</span>}
         <Icon name="chevron" />
@@ -124,22 +152,24 @@ export function Specimen({ editor, spans, format }: { editor: Editor; spans: Att
   )
 }
 
-export const eachOf = (editor: Editor, id: string, spans: Span[], r: [number, number] | null): Each => (key, f) => {
-  const [a, b] = r ?? [0, Infinity]
-  let at = 0
-  const runs = spans.flatMap((s) => {
-    const from = Math.max(at, a)
-    at += s.len
-    return from < Math.min(at, b) ? [{ range: [from, Math.min(at, b)] as [number, number], [key]: f(s[key]) }] : []
-  })
-  const [s] = spans
-  if (!s) return
-  const all = runs[0]?.[key] ?? f(s[key])
-  editor.batch(() => {
-    editor.apply({ type: 'format', id, range: r, [key]: all })
-    runs.filter((x) => JSON.stringify(x[key]) !== JSON.stringify(all)).forEach((x) => editor.apply({ type: 'format', id, ...x }))
-  })
-}
+export const eachOf =
+  (editor: Editor, id: string, spans: Span[], r: [number, number] | null): Each =>
+  (key, f) => {
+    const [a, b] = r ?? [0, Infinity]
+    let at = 0
+    const runs = spans.flatMap((s) => {
+      const from = Math.max(at, a)
+      at += s.len
+      return from < Math.min(at, b) ? [{ range: [from, Math.min(at, b)] as [number, number], [key]: f(s[key]) }] : []
+    })
+    const [s] = spans
+    if (!s) return
+    const all = runs[0]?.[key] ?? f(s[key])
+    editor.batch(() => {
+      editor.apply({ type: 'format', id, range: r, [key]: all })
+      runs.filter((x) => JSON.stringify(x[key]) !== JSON.stringify(all)).forEach((x) => editor.apply({ type: 'format', id, ...x }))
+    })
+  }
 
 type Each = <K extends 'features' | 'axes' | 'size'>(key: K, f: (old: Attrs[K]) => Attrs[K]) => void
 
@@ -161,7 +191,7 @@ const typeOptionsUsed = (spans: Pick<Attrs, Styled>[]) =>
     .filter(([, on]) => spans.some(on))
     .map(([name]) => name)
 
-export function TypeOptions({ editor, spans, set, each, paragraph }: { editor: Editor; spans: Pick<Attrs, Styled>[]; set: (p: TextProps) => void; each: Each; paragraph?: ReactNode }) {
+function TypeOptions({ editor, spans, set, each, paragraph }: { editor: Editor; spans: Pick<Attrs, Styled>[]; set: (p: TextProps) => void; each: Each; paragraph?: ReactNode }) {
   const [at, setAt] = useState<Element | null>(null)
   const [chosen, setTab] = useState<'Character' | 'Paragraph' | 'Tabs' | 'Variable'>('Character')
   const axes = useEditor(editor, (e) => e.snapshot.axes[sameOf(spans, (a) => a.font?.hash) ?? ''])
@@ -179,11 +209,13 @@ export function TypeOptions({ editor, spans, set, each, paragraph }: { editor: E
         prefix={label}
         value={same((a) => tagged(a) || a[key])}
         options={{ ...options, ...tags }}
-        onChange={(v) => editor.batch(() => {
-          const tag = v in tags
-          if (same((a) => a[key]) !== (tag ? plain : v)) set({ [key]: tag ? plain : v })
-          if (same(tagged) !== (tag ? v : '')) put(known, tag ? v.split(' ') : [])
-        })}
+        onChange={(v) =>
+          editor.batch(() => {
+            const tag = v in tags
+            if (same((a) => a[key]) !== (tag ? plain : v)) set({ [key]: tag ? plain : v })
+            if (same(tagged) !== (tag ? v : '')) put(known, tag ? v.split(' ') : [])
+          })
+        }
       />
     )
   }
@@ -201,70 +233,75 @@ export function TypeOptions({ editor, spans, set, each, paragraph }: { editor: E
         icon="more"
       />
       {at && (
-            <Dialog label="Type options" at={at} onClose={() => setAt(null)}>
-              <Tabs label="Type options" tabs={['Character', 'Paragraph', 'Tabs', ...(axes ? ['Variable' as const] : [])] as const} value={tab} onChange={setTab} />
-              {tab === 'Character' && (
-                <>
-                  <Group title="Spacing">
-                    <Field label={<Icon name="letterSpacing" />} title="Letter spacing" unit="%" min={-100} max={10000} reset={0} value={same((a) => a.letterSpacing)} onCommit={(letterSpacing) => set({ letterSpacing })} />
-                  </Group>
-                  <Group title="Case & position">
-                    {fold('textCase', CASES, CASE_TAGS, 'original')}
-                    <Select label="Decoration" prefix="Decoration" value={same((a) => a.textDecoration)} options={DECORATIONS} onChange={(textDecoration) => set({ textDecoration })} />
-                    {fold('position', POSITIONS, POSITION_TAGS, 'normal')}
-                    <Field label="Shift" title="Baseline shift" unit="pt" min={-Infinity} reset={0} value={same((a) => a.baselineShift)} onCommit={(baselineShift) => set({ baselineShift })} />
-                  </Group>
-                  {FEATURES.map(([group, list]) => (
-                    <Group key={group} title={group}>
-                      {group === 'Numbers & forms' &&
-                        FIGURES.map(([title, prefix, tags]) => (
-                          <Select
-                            key={title}
-                            label={title}
-                            prefix={prefix}
-                            value={same((a) => tags.find(([t]) => a.features.includes(t))?.[0] ?? '')}
-                            options={Object.fromEntries([['', 'Default'], ...tags])}
-                            onChange={(tag) => put(tags.map(([t]) => t), tag ? [tag] : [])}
-                          />
-                        ))}
-                      {list.map(([tag, title, dflt]) => (
-                        <Check key={tag} label={title} value={same(on(tag, dflt))} set={(c) => put([tag], dflt ? (c ? [] : [`${tag}=0`]) : c ? [tag] : [])} />
-                      ))}
-                    </Group>
-                  ))}
-                </>
-              )}
-              {tab === 'Paragraph' && (
-                <>
-                  {paragraph && <Group title="Hyphenation & shading">{paragraph}</Group>}
-                  <Group title="Indents & spacing">
-                    <Field label="Left" title="Left indent" unit="length" reset={0} value={same((a) => a.indentLeft)} onCommit={(indentLeft) => set({ indentLeft })} />
-                    <Field label="Right" title="Right indent" unit="length" reset={0} value={same((a) => a.indentRight)} onCommit={(indentRight) => set({ indentRight })} />
-                    <Field label="Before" title="Space before" unit="pt" reset={0} value={same((a) => a.spaceBefore)} onCommit={(spaceBefore) => set({ spaceBefore })} />
-                    <Field label="After" title="Space after" unit="pt" reset={0} value={same((a) => a.paragraphSpacing)} onCommit={(paragraphSpacing) => set({ paragraphSpacing })} />
-                    <Field label="First line" title="First line indent" unit="length" reset={0} value={same((a) => a.paragraphIndent)} onCommit={(paragraphIndent) => set({ paragraphIndent })} />
-                  </Group>
-                  <Group title="Lists & breaks">
-                    <Select label="List" prefix="List" value={same((a) => a.list)} options={LISTS} onChange={(list) => set({ list })} />
-                    <Field label="Min lines" title="Lines kept together at start and end" unit="" int min={1} max={20} reset={1} value={same((a) => a.keepLines)} onCommit={(keepLines) => set({ keepLines })} />
-                    <Check label="Keep together" value={same((a) => a.keepTogether)} set={(keepTogether) => set({ keepTogether })} />
-                    <Check label="Keep with next" value={same((a) => a.keepNext)} set={(keepNext) => set({ keepNext })} />
-                  </Group>
-                  <Group title="Drop cap">
-                    <Field label="Lines" title="Drop cap lines" unit="" int min={0} max={20} reset={0} value={same((a) => a.dropLines)} onCommit={(dropLines) => set({ dropLines })} />
-                    {same((a) => a.dropLines) !== 0 && <Field label="Characters" title="Drop cap characters" unit="" int min={1} max={20} reset={1} value={same((a) => a.dropChars)} onCommit={(dropChars) => set({ dropChars })} />}
-                  </Group>
-                </>
-              )}
-              {tab === 'Tabs' && <TabStops tabs={same((a) => JSON.stringify(a.tabs))} set={(tabs) => set({ tabs })} />}
-              {tab === 'Variable' && axes && (
-                <Group title="Axes">
-                  {axes.map((x) => (
-                    <Field key={x.tag} label={x.name} title={x.name} unit="" min={x.min} max={x.max} reset={x.default} value={same((a) => a.axes[x.tag] ?? x.default)} onCommit={(v) => each('axes', (old) => ({ ...old, [x.tag]: v }))} />
+        <Dialog label="Type options" at={at} onClose={() => setAt(null)}>
+          <Tabs label="Type options" tabs={['Character', 'Paragraph', 'Tabs', ...(axes ? ['Variable' as const] : [])] as const} value={tab} onChange={setTab} />
+          {tab === 'Character' && (
+            <>
+              <Group title="Spacing">
+                <Field label={<Icon name="letterSpacing" />} title="Letter spacing" unit="%" min={-100} max={10000} reset={0} value={same((a) => a.letterSpacing)} onCommit={(letterSpacing) => set({ letterSpacing })} />
+              </Group>
+              <Group title="Case & position">
+                {fold('textCase', CASES, CASE_TAGS, 'original')}
+                <Select label="Decoration" prefix="Decoration" value={same((a) => a.textDecoration)} options={DECORATIONS} onChange={(textDecoration) => set({ textDecoration })} />
+                {fold('position', POSITIONS, POSITION_TAGS, 'normal')}
+                <Field label="Shift" title="Baseline shift" unit="pt" min={-Infinity} reset={0} value={same((a) => a.baselineShift)} onCommit={(baselineShift) => set({ baselineShift })} />
+              </Group>
+              {FEATURES.map(([group, list]) => (
+                <Group key={group} title={group}>
+                  {group === 'Numbers & forms' &&
+                    FIGURES.map(([title, prefix, tags]) => (
+                      <Select
+                        key={title}
+                        label={title}
+                        prefix={prefix}
+                        value={same((a) => tags.find(([t]) => a.features.includes(t))?.[0] ?? '')}
+                        options={Object.fromEntries([['', 'Default'], ...tags])}
+                        onChange={(tag) =>
+                          put(
+                            tags.map(([t]) => t),
+                            tag ? [tag] : [],
+                          )
+                        }
+                      />
+                    ))}
+                  {list.map(([tag, title, dflt]) => (
+                    <Check key={tag} label={title} value={same(on(tag, dflt))} set={(c) => put([tag], dflt ? (c ? [] : [`${tag}=0`]) : c ? [tag] : [])} />
                   ))}
                 </Group>
-              )}
-            </Dialog>
+              ))}
+            </>
+          )}
+          {tab === 'Paragraph' && (
+            <>
+              {paragraph && <Group title="Hyphenation & shading">{paragraph}</Group>}
+              <Group title="Indents & spacing">
+                <Field label="Left" title="Left indent" unit="length" reset={0} value={same((a) => a.indentLeft)} onCommit={(indentLeft) => set({ indentLeft })} />
+                <Field label="Right" title="Right indent" unit="length" reset={0} value={same((a) => a.indentRight)} onCommit={(indentRight) => set({ indentRight })} />
+                <Field label="Before" title="Space before" unit="pt" reset={0} value={same((a) => a.spaceBefore)} onCommit={(spaceBefore) => set({ spaceBefore })} />
+                <Field label="After" title="Space after" unit="pt" reset={0} value={same((a) => a.paragraphSpacing)} onCommit={(paragraphSpacing) => set({ paragraphSpacing })} />
+                <Field label="First line" title="First line indent" unit="length" reset={0} value={same((a) => a.paragraphIndent)} onCommit={(paragraphIndent) => set({ paragraphIndent })} />
+              </Group>
+              <Group title="Lists & breaks">
+                <Select label="List" prefix="List" value={same((a) => a.list)} options={LISTS} onChange={(list) => set({ list })} />
+                <Field label="Min lines" title="Lines kept together at start and end" unit="" int min={1} max={20} reset={1} value={same((a) => a.keepLines)} onCommit={(keepLines) => set({ keepLines })} />
+                <Check label="Keep together" value={same((a) => a.keepTogether)} set={(keepTogether) => set({ keepTogether })} />
+                <Check label="Keep with next" value={same((a) => a.keepNext)} set={(keepNext) => set({ keepNext })} />
+              </Group>
+              <Group title="Drop cap">
+                <Field label="Lines" title="Drop cap lines" unit="" int min={0} max={20} reset={0} value={same((a) => a.dropLines)} onCommit={(dropLines) => set({ dropLines })} />
+                {same((a) => a.dropLines) !== 0 && <Field label="Characters" title="Drop cap characters" unit="" int min={1} max={20} reset={1} value={same((a) => a.dropChars)} onCommit={(dropChars) => set({ dropChars })} />}
+              </Group>
+            </>
+          )}
+          {tab === 'Tabs' && <TabStops tabs={same((a) => JSON.stringify(a.tabs))} set={(tabs) => set({ tabs })} />}
+          {tab === 'Variable' && axes && (
+            <Group title="Axes">
+              {axes.map((x) => (
+                <Field key={x.tag} label={x.name} title={x.name} unit="" min={x.min} max={x.max} reset={x.default} value={same((a) => a.axes[x.tag] ?? x.default)} onCommit={(v) => each('axes', (old) => ({ ...old, [x.tag]: v }))} />
+              ))}
+            </Group>
+          )}
+        </Dialog>
       )}
     </>
   )
@@ -278,12 +315,7 @@ function TabStops({ tabs, set }: { tabs: string | null; set: (tabs: Tab[]) => vo
   const [keys, without] = useRowKeys(list)
   return (
     <div className="tab-stops">
-      <Group
-        title="Tab stops"
-        action={
-          <Button variant="icon" label="Add tab stop" onClick={() => set([...list, { at: (list.at(-1)?.at ?? 0) + 36, align: 'left', leader: '' }])} icon="plus" />
-        }
-      />
+      <Group title="Tab stops" action={<Button variant="icon" label="Add tab stop" onClick={() => set([...list, { at: (list.at(-1)?.at ?? 0) + 36, align: 'left', leader: '' }])} icon="plus" />} />
       {!list.length && <p className="pf-note">No tab stops. Tabs go to every {length(36)}.</p>}
       {list.map((t, i) => (
         <div key={keys[i]} className="row">
@@ -321,7 +353,7 @@ const CHARACTERS = [
   ['Multiplication', '\u00d7'],
 ] as const
 
-function Characters({ editor, node, font }: { editor: Editor; node: TextNode; font?: string }) {
+function Characters({ editor, node, font }: { editor: Editor; node: TextNode; font?: string | undefined }) {
   const [at, setAt] = useState<Element | null>(null)
   const [all, setAll] = useState<Element | null>(null)
   const put = (c: string) => {
@@ -331,14 +363,7 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
   }
   return (
     <>
-      <Button
-        variant="icon"
-        label="Insert character"
-        aria-haspopup="menu"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => setAt(e.currentTarget)}
-        icon="omega"
-      />
+      <Button variant="icon" label="Insert character" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => setAt(e.currentTarget)} icon="omega" />
       {at &&
         createPortal(
           <ContextMenu
@@ -365,10 +390,18 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
 const loadNames = once(() =>
   fetch(namesUrl)
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`character names: ${r.status}`))))
-    .then((t) => new Map(t.split('\n').filter(Boolean).map((l) => [parseInt(l, 16), l.slice(l.indexOf(' ') + 1)]))),
+    .then(
+      (t) =>
+        new Map(
+          t
+            .split('\n')
+            .filter(Boolean)
+            .map((l) => [parseInt(l, 16), l.slice(l.indexOf(' ') + 1)]),
+        ),
+    ),
 )
 
-function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: string; at: Element; put: (c: string) => void; onClose: () => void }) {
+function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: string | undefined; at: Element; put: (c: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState('')
   const [[id, codes]] = useState(() => editor.engine.characters(font))
@@ -385,23 +418,23 @@ function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: str
   const shown = chars.filter(([c, name]) => !q || name.toLowerCase().includes(q) || String.fromCodePoint(c) === query.trim() || c.toString(16) === q.replace(/^u\+/, ''))
   return (
     <Dialog label="All characters" at={at} className="glyphs" onClose={onClose}>
-        <input className="help-search" aria-label="Search characters" placeholder="Search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="glyph-grid" style={{ fontFamily: family }}>
-          {shown.map(([c, name]) => {
-            const code = `U+${c.toString(16).toUpperCase().padStart(4, '0')}`
-            return (
-              <Button key={c} tip={`${name} ${code}`.trim()} label={name || code} onMouseEnter={() => setHover(`${name} ${code}`.trim())} onMouseDown={(e) => e.preventDefault()} onClick={() => put(String.fromCodePoint(c))}>
-                {String.fromCodePoint(c)}
-              </Button>
-            )
-          })}
-        </div>
-        <div className="glyph-name">{hover || `${shown.length} characters`}</div>
-      </Dialog>
+      <input className="help-search" aria-label="Search characters" placeholder="Search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="glyph-grid" style={{ fontFamily: family }}>
+        {shown.map(([c, name]) => {
+          const code = `U+${c.toString(16).toUpperCase().padStart(4, '0')}`
+          return (
+            <Button key={c} tip={`${name} ${code}`.trim()} label={name || code} onMouseEnter={() => setHover(`${name} ${code}`.trim())} onMouseDown={(e) => e.preventDefault()} onClick={() => put(String.fromCodePoint(c))}>
+              {String.fromCodePoint(c)}
+            </Button>
+          )
+        })}
+      </div>
+      <div className="glyph-name">{hover || `${shown.length} characters`}</div>
+    </Dialog>
   )
 }
 
-export function Font({ editor, id, fonts, set }: { editor: Editor; id?: string; fonts: (Typeface | null)[]; set: (f: Typeface) => void }) {
+function Font({ editor, id, fonts, set }: { editor: Editor; id?: string | undefined; fonts: (Typeface | null)[]; set: (f: Typeface) => void }) {
   const added = useEditor(editor, (e) => e.snapshot.fonts)
   const missing = useEditor(editor, (e) => e.snapshot.missingFonts).map((m) => m.font)
   const locals = useLocalFonts().filter((l) => !added.some((f) => f.name === l.fullName))
@@ -462,20 +495,8 @@ export function TextSection({ editor, nodes }: { editor: Editor; nodes: TextNode
             paragraph={
               <>
                 <Check label="Hyphenate" value={hyphenate} set={(hyphenate) => format({ hyphenate })} />
-                <Select
-                  label="Hyphenation language"
-                  prefix="Language"
-                  value={lang ?? 'mixed'}
-                  options={langs}
-                  onChange={(l) => l !== 'mixed' && format({ lang: l })}
-                />
-                <ColorCheck
-                  editor={editor}
-                  modes={nodes[0]?.activeModes}
-                  label="Shading"
-                  color={shading === null ? undefined : (JSON.parse(shading) as Color)}
-                  set={(c) => format({ shading: c })}
-                />
+                <Select label="Hyphenation language" prefix="Language" value={lang ?? 'mixed'} options={langs} onChange={(l) => l !== 'mixed' && format({ lang: l })} />
+                <ColorCheck editor={editor} modes={nodes[0]?.activeModes} label="Shading" color={shading === null ? undefined : (JSON.parse(shading) as Color)} set={(c) => format({ shading: c })} />
               </>
             }
           />
@@ -486,19 +507,7 @@ export function TextSection({ editor, nodes }: { editor: Editor; nodes: TextNode
       <Font editor={editor} id={one?.id} fonts={spans.map((a) => a.font)} set={(font) => format({ font })} />
       <div className="grid">
         {METRICS.map(([prop, title, label, unit, min, max, zero]) => {
-          const field = (
-            <Field
-              label={<Icon name={label} />}
-              title={title}
-              unit={unit}
-              min={min}
-              max={max}
-              zero={zero}
-              reset={prop === 'size' ? undefined : 0}
-              value={same((a) => a[prop])}
-              onCommit={(v) => format({ [prop]: v })}
-            />
-          )
+          const field = <MetricField metric={[prop, title, label, unit, min, max, zero]} value={same((a) => a[prop])} onCommit={(v) => format({ [prop]: v })} />
           return prop === 'size' && one ? (
             <Bindable key={prop} editor={editor} id={one.id} prop={prop} title={title} label={<Icon name={label} />}>
               {field}
@@ -509,9 +518,7 @@ export function TextSection({ editor, nodes }: { editor: Editor; nodes: TextNode
         })}
       </div>
       <Segmented label="Text align" value={align} options={ALIGNS} onChange={(textAlign) => format({ textAlign })} />
-      {Object.keys(conditions).length > 1 && (
-        <Select label="Condition" prefix="Shown" value={same((a) => a.condition)} options={conditions} wide onChange={(condition) => format({ condition })} />
-      )}
+      {Object.keys(conditions).length > 1 && <Select label="Condition" prefix="Shown" value={same((a) => a.condition)} options={conditions} wide onChange={(condition) => format({ condition })} />}
     </Section>
   )
 }
@@ -519,7 +526,18 @@ export function TextSection({ editor, nodes }: { editor: Editor; nodes: TextNode
 export function TextStyles({ editor }: { editor: Editor }) {
   const styles = useEditor(editor, (e) => e.snapshot.textStyles)
   return (
-    <Section title="Text styles" onAdd={() => editor.apply({ type: 'addTextStyle', name: nextName('Text style', styles.map((s) => s.name)) })}>
+    <Section
+      title="Text styles"
+      onAdd={() =>
+        editor.apply({
+          type: 'addTextStyle',
+          name: nextName(
+            'Text style',
+            styles.map((s) => s.name),
+          ),
+        })
+      }
+    >
       {styles.map((s) => (
         <StyleRow key={s.id} editor={editor} style={s} />
       ))}
@@ -535,13 +553,7 @@ function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
         <Button variant="icon" className="chevron" data-open={open || undefined} aria-expanded={open} label={`Edit ${style.name}`} tip={open ? 'Close' : 'Edit'} onClick={() => setOpen(!open)} icon="chevron" />
         <NameInput label="Text style name" value={style.name} onCommit={(name) => editor.apply({ type: 'setTextStyle', id: style.id, name })} />
         {open && <TypeOptions editor={editor} spans={[style]} set={(p) => editor.apply({ type: 'setTextStyle', id: style.id, ...p })} each={(key, f) => editor.apply({ type: 'setTextStyle', id: style.id, [key]: f(style[key]) })} />}
-        <Button
-          variant="icon"
-          label={`Delete text style ${style.name}`}
-          tip="Delete text style"
-          onClick={() => editor.apply({ type: 'deleteTextStyle', id: style.id })}
-          icon="minus"
-        />
+        <Button variant="icon" label={`Delete text style ${style.name}`} tip="Delete text style" onClick={() => editor.apply({ type: 'deleteTextStyle', id: style.id })} icon="minus" />
       </div>
       {!open && <small className="text-style-sum">{`${style.font?.family ?? FALLBACK.family} ${style.font?.style ?? FALLBACK.style} · ${sizeOf(style)}`}</small>}
       {open && (
@@ -550,17 +562,7 @@ function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
           <div className="grid">
             {METRICS.map(([prop, title, label, unit, min, max, zero]) => (
               <Bindable key={prop} editor={editor} id={style.id} prop={prop} title={title} label={<Icon name={label} />}>
-                <Field
-                  label={<Icon name={label} />}
-                  title={title}
-                  unit={unit}
-                  min={min}
-                  max={max}
-                  zero={zero}
-                  reset={prop === 'size' ? undefined : 0}
-                  value={style[prop]}
-                  onCommit={(v) => editor.apply({ type: 'setTextStyle', id: style.id, [prop]: v })}
-                />
+                <MetricField metric={[prop, title, label, unit, min, max, zero]} value={style[prop]} onCommit={(v) => editor.apply({ type: 'setTextStyle', id: style.id, [prop]: v })} />
               </Bindable>
             ))}
           </div>
@@ -580,14 +582,7 @@ function GrepStyles({ editor, style }: { editor: Editor; style: TextStyle }) {
   const first = Object.keys(others)[0]
   return (
     <div className="tab-stops">
-      <Group
-        title="GREP styles"
-        action={
-          first && (
-            <Button variant="icon" label="Add GREP style" onClick={() => set([...style.grep, { pattern: '\\d+', style: first }])} icon="plus" />
-          )
-        }
-      />
+      <Group title="GREP styles" action={first && <Button variant="icon" label="Add GREP style" onClick={() => set([...style.grep, { pattern: '\\d+', style: first }])} icon="plus" />} />
       {!first && <p className="pf-note">Add another text style to set what a pattern matches in it.</p>}
       {style.grep.map((g, i) => (
         <div key={keys[i]} className="row">
@@ -629,15 +624,7 @@ export function TextFrameSection({ editor, nodes, set }: { editor: Editor; nodes
       }
     >
       <div className="grid">
-        {!cell && (
-          <Segmented
-            label="Resizing"
-            value={resizing}
-            options={RESIZING}
-            disabled={(v) => nodes.some((n) => (v === 'autoWidth' && !!(n.prev ?? n.next)) || (v === 'autoHeight' && !!n.next))}
-            onChange={(mode) => editor.resize(nodes, mode)}
-          />
-        )}
+        {!cell && <Segmented label="Resizing" value={resizing} options={RESIZING} disabled={(v) => nodes.some((n) => (v === 'autoWidth' && !!(n.prev ?? n.next)) || (v === 'autoHeight' && !!n.next))} onChange={(mode) => editor.resize(nodes, mode)} />}
         <Segmented label="Vertical align" value={same((n) => n.verticalAlign)} options={VERTICAL} onChange={(verticalAlign) => set({ verticalAlign })} />
         {cell && inset}
       </div>
@@ -649,13 +636,7 @@ export function TextFrameSection({ editor, nodes, set }: { editor: Editor; nodes
             {columned && <Field label="Gutter" title="Gutter" unit="length" value={same((n) => n.gutter)} onCommit={(gutter) => set({ gutter })} />}
           </div>
           {columned && (
-            <ColorCheck
-              editor={editor}
-              modes={nodes[0]?.activeModes}
-              label="Column rule"
-              color={rule && rule.color}
-              set={(color) => set({ columnRule: color ? { weight: 1, color } : { ...rule!, weight: 0 } })}
-            >
+            <ColorCheck editor={editor} modes={nodes[0]?.activeModes} label="Column rule" color={rule && rule.color} set={(color) => set({ columnRule: color ? { weight: 1, color } : { ...rule!, weight: 0 } })}>
               {rule && <Field label={<Icon name="strokeWeight" />} title="Column rule weight" unit="pt" value={rule.weight} onCommit={(weight) => set({ columnRule: { ...rule, weight } })} />}
             </ColorCheck>
           )}
@@ -673,7 +654,7 @@ export function TextFrameSection({ editor, nodes, set }: { editor: Editor; nodes
   )
 }
 
-function ColorCheck({ editor, modes, label, color, set, children }: { editor: Editor; modes?: Modes; label: string; color: Color | null | undefined; set: (c: Color | null) => void; children?: ReactNode }) {
+function ColorCheck({ editor, modes, label, color, set, children }: { editor: Editor; modes?: Modes | undefined; label: string; color: Color | null | undefined; set: (c: Color | null) => void; children?: ReactNode }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   return (
     <div className="row">
@@ -693,13 +674,7 @@ export function ContentsSection({ editor, node }: { editor: Editor; node: TextNo
   return (
     <Section
       title="Table of contents"
-      actions={
-        toc.length ? (
-          <Button variant="icon" label="Update table of contents" onClick={() => run(toc)} icon="reset" />
-        ) : (
-          <Button variant="icon" label="Add table of contents" onClick={() => run([first.id])} icon="plus" />
-        )
-      }
+      actions={toc.length ? <Button variant="icon" label="Update table of contents" onClick={() => run(toc)} icon="reset" /> : <Button variant="icon" label="Add table of contents" onClick={() => run([first.id])} icon="plus" />}
     >
       {toc.length > 0 && (
         <>

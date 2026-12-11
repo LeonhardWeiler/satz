@@ -169,9 +169,7 @@ const ICONS = {
       <circle cx="8" cy="8" r="2" />
     </>
   ),
-  eyeOff: (
-    <path d="m2.5 2.5 11 11M6.2 4A6.5 6.5 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.8 2.3M10 11.9a5.6 5.6 0 0 1-2 .6C4 12.5 1.5 8 1.5 8a11 11 0 0 1 2.4-2.8" />
-  ),
+  eyeOff: <path d="m2.5 2.5 11 11M6.2 4A6.5 6.5 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.8 2.3M10 11.9a5.6 5.6 0 0 1-2 .6C4 12.5 1.5 8 1.5 8a11 11 0 0 1 2.4-2.8" />,
   lock: (
     <>
       <rect x="4" y="7" width="8" height="6" rx="1.5" />
@@ -316,18 +314,7 @@ export type IconName = keyof typeof ICONS
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return (
-    <svg
-      className="icon"
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
+    <svg className="icon" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {ICONS[name]}
     </svg>
   )
@@ -335,7 +322,13 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 
 export function KindIcon({ node }: { node: Node }) {
   const icon = <Icon name={iconOf(node)} />
-  return node.mask ? <span className="kind" title="Mask">{icon}</span> : icon
+  return node.mask ? (
+    <span className="kind" title="Mask">
+      {icon}
+    </span>
+  ) : (
+    icon
+  )
 }
 
 function iconOf(node: Node): IconName {

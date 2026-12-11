@@ -1,0 +1,9 @@
+{
+  "path": ["src"],
+  "format": ["typescript", "tsx"],
+  "minTokens": 40,
+  "threshold": 0,
+  "ignore": ["src/types.ts", "src/engine/**", "src/engine-io/**", "src/**/*.test.ts", "src/testdata/**"],
+  "reporters": ["console"],
+  "exitCode": 1
+}

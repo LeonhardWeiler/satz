@@ -26,10 +26,20 @@ test('sample elements', async ({ page }) => {
     await select(page, name)
     await both(page, String(i++).padStart(2, '0'), what)
   }
-  await page.getByRole('tree', { name: 'Layers' }).locator('.layer-name').filter({ hasText: /^Rectangle/ }).first().click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .locator('.layer-name')
+    .filter({ hasText: /^Rectangle/ })
+    .first()
+    .click()
   await rest(page)
   await both(page, '13', 'rectangle inside a frame (constraints)')
-  await page.getByRole('tree', { name: 'Layers' }).locator('.layer-name').filter({ hasText: /^Rectangle/ }).last().click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .locator('.layer-name')
+    .filter({ hasText: /^Rectangle/ })
+    .last()
+    .click()
   await rest(page)
   await both(page, '14', 'rectangle')
   await select(page, 'Star', 'Triangle')
@@ -44,14 +54,23 @@ test('sample elements', async ({ page }) => {
   await page.keyboard.press('Shift+a')
   await rest(page)
   await both(page, '18', 'frame with auto layout')
-  await page.getByRole('tree', { name: 'Layers' }).locator('.layer-name').filter({ hasText: /^Rectangle/ }).first().click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .locator('.layer-name')
+    .filter({ hasText: /^Rectangle/ })
+    .first()
+    .click()
   await rest(page)
   await both(page, '19', 'child of an auto layout frame')
 })
 
 test('image', async ({ page }) => {
   await start(page, { h: 2200 })
-  await place(page, png('photo.png', 200, 140, (x, y) => [x, y, 160]), [74, 150])
+  await place(
+    page,
+    png('photo.png', 200, 140, (x, y) => [x, y, 160]),
+    [74, 150],
+  )
   await rest(page)
   await both(page, '20', 'image')
   await page.getByRole('button', { name: 'Image settings' }).click()
@@ -82,7 +101,10 @@ test('property states', async ({ page }) => {
   await rest(page)
   await part(page, '51', 'several fills', 'Fill')
   await select(page, 'Sun')
-  await sec(page, 'Effects').getByRole('button', { name: /^Hide / }).first().click()
+  await sec(page, 'Effects')
+    .getByRole('button', { name: /^Hide / })
+    .first()
+    .click()
   await rest(page)
   await part(page, '52', 'hidden effect', 'Effects')
   await sec(page, 'Effects').getByRole('button', { name: 'Add effect' }).click()

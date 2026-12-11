@@ -13,6 +13,7 @@ use skrifa::MetadataProvider;
 use skrifa::string::StringId;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write;
 use std::hash::Hash;
 use std::rc::Rc;
 use std::thread::LocalKey;
@@ -144,7 +145,7 @@ pub fn add_font(bytes: &[u8]) -> Res<Typeface> {
     Ok(face)
 }
 
-pub fn font_id(face: &Option<Typeface>) -> u32 {
+pub fn font_id(face: Option<&Typeface>) -> u32 {
     let Some(face) = face else { return 0 };
     FONTS
         .with_borrow(|f| {
@@ -155,7 +156,7 @@ pub fn font_id(face: &Option<Typeface>) -> u32 {
 }
 
 pub fn font_of(a: &Attrs) -> u32 {
-    let id = font_id(&a.font);
+    let id = font_id(a.font.as_ref());
     if id & MISSING != 0 || a.axes.is_empty() {
         return id;
     }
@@ -253,7 +254,7 @@ pub fn missing_glyph(text: &str, spans: &[Span]) -> Option<char> {
         let id = font_of(&s.attrs);
         let bytes = font_bytes(id);
         let font = skrifa::FontRef::new(&bytes).ok();
-        let map = font.as_ref().map(|f| f.charmap());
+        let map = font.as_ref().map(skrifa::MetadataProvider::charmap);
         let mut found = None;
         let mut n = 0;
         while n < s.len {
@@ -283,7 +284,7 @@ pub fn remove_font(hash: &str) {
 }
 
 pub fn fonts_added() -> usize {
-    FONTS.with_borrow(|f| f.len())
+    FONTS.with_borrow(std::vec::Vec::len)
 }
 
 pub fn fonts() -> Vec<Typeface> {
@@ -921,7 +922,7 @@ pub fn outline(id: u32, size: f32, glyphs: &[u16], positions: &[f32]) -> Vec<f32
         at: [0.0; 2],
     };
     for (g, p) in glyphs.iter().zip(positions.chunks(2)) {
-        if let Some(o) = outlines.get(skrifa::GlyphId::new(*g as u32)) {
+        if let Some(o) = outlines.get(skrifa::GlyphId::new(u32::from(*g))) {
             pen.origin = [p[0], p[1]];
             let size = skrifa::instance::Size::new(size);
             let settings = skrifa::outline::DrawSettings::unhinted(size, &location);
@@ -980,7 +981,7 @@ impl skrifa::outline::OutlinePen for Pen {
 fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
     let bytes = font_bytes(id);
     let f = FontRef::new(&bytes).ok()?;
-    let upem = f.head().ok()?.units_per_em() as f32;
+    let upem = f32::from(f.head().ok()?.units_per_em());
     let [at, thick] = match decoration {
         TextDecoration::None => return None,
         TextDecoration::Underline => f.post().ok().map_or([-100, 50], |p| {
@@ -993,7 +994,7 @@ fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
             [o.y_strikeout_position(), o.y_strikeout_size()]
         }),
     }
-    .map(|v| v as f32 / upem);
+    .map(|v| f32::from(v) / upem);
     Some([at, thick.max(0.02)])
 }
 
@@ -1160,7 +1161,7 @@ fn wrapped(
     loop {
         let rows = rows(text, spans, Some(cw), from, tf, room, &insets).0;
         let starts: Vec<usize> = rows.iter().map(|r| r.stops[0].0).collect();
-        let placed = place(rows, inner, cw, tf);
+        let placed = place(&rows, inner, cw, tf);
         tries += 1;
         if tf.wrap.is_empty() || placed.insets == insets || tries == 8 {
             return (placed, starts);
@@ -1189,20 +1190,17 @@ pub fn measure(
     } else {
         Vec::new()
     };
-    let (rows, cw, w) = match w {
-        Some(w) => {
-            let (_, cw) = columns([0.0, 0.0, w, 0.0], tf);
-            (
-                rows(text, spans, Some(cw), from, tf, f32::INFINITY, &[]).0,
-                cw,
-                w,
-            )
-        }
-        None => {
-            let (rows, natural) = rows(text, spans, None, from, tf, f32::INFINITY, &[]);
-            let cw = ceil(natural);
-            (rows, cw, n * cw + (n - 1.0) * tf.gutter as f32 + h_in)
-        }
+    let (rows, cw, w) = if let Some(w) = w {
+        let (_, cw) = columns([0.0, 0.0, w, 0.0], tf);
+        (
+            rows(text, spans, Some(cw), from, tf, f32::INFINITY, &[]).0,
+            cw,
+            w,
+        )
+    } else {
+        let (rows, natural) = rows(text, spans, None, from, tf, f32::INFINITY, &[]);
+        let cw = ceil(natural);
+        (rows, cw, n * cw + (n - 1.0) * tf.gutter as f32 + h_in)
     };
     let top = tf.inset_top as f32;
     let fit = |ih: f32, columns: u32| {
@@ -1214,7 +1212,7 @@ pub fn measure(
         };
         let inner = [tf.inset_left as f32, top, cw, ih];
         if wrap.is_empty() {
-            let placed = place(rows.clone(), inner, cw, &tf);
+            let placed = place(&rows.clone(), inner, cw, &tf);
             let all = placed.placed == rows.len();
             (placed, all)
         } else {
@@ -1229,7 +1227,7 @@ pub fn measure(
     } else {
         let (mut lo, mut hi) = (0.0, one);
         for _ in 0..30 {
-            let mid = (lo + hi) / 2.0;
+            let mid = f32::midpoint(lo, hi);
             if fit(mid, tf.columns).1 {
                 hi = mid;
             } else {
@@ -1275,7 +1273,7 @@ fn face(id: u32) -> Rc<Face> {
             let instance =
                 ShaperInstance::from_variations(&font, at.iter().map(|(t, v)| (t.as_str(), *v)));
             let shaper = data.shaper(&font).instance(Some(&instance)).build();
-            let upem = font.head().unwrap().units_per_em() as f32;
+            let upem = f32::from(font.head().unwrap().units_per_em());
             let hhea = font.hhea().unwrap();
             let mut buf = UnicodeBuffer::new();
             buf.push_str("-");
@@ -1287,10 +1285,10 @@ fn face(id: u32) -> Rc<Face> {
                     .os2()
                     .ok()
                     .and_then(|o| o.s_cap_height())
-                    .map_or(0.7, |c| c as f32 / upem),
-                ascent: hhea.ascender().to_i16() as f32 / upem,
-                descent: -hhea.descender().to_i16() as f32 / upem,
-                gap: hhea.line_gap().to_i16() as f32 / upem,
+                    .map_or(0.7, |c| f32::from(c) / upem),
+                ascent: f32::from(hhea.ascender().to_i16()) / upem,
+                descent: f32::from(-hhea.descender().to_i16()) / upem,
+                gap: f32::from(hhea.line_gap().to_i16()) / upem,
                 hyphen: dash.glyph_infos()[0].glyph_id as u16,
                 hyphen_adv: dash.glyph_positions()[0].x_advance as f32 / upem,
             };
@@ -1661,8 +1659,10 @@ fn rows(
         let shown: String = [PAGE_NUMBER, DATE]
             .into_iter()
             .filter(|&m| para.contains(m))
-            .map(|m| format!("{m}{}", tf.marker(m)))
-            .collect();
+            .fold(String::new(), |mut s, m| {
+                let _ = write!(s, "{m}{}", tf.marker(m));
+                s
+            });
         let shaped = kept(&SHAPED, (para.to_string(), shown, runs), || {
             shape_para(para, start)
         });
@@ -1708,9 +1708,10 @@ fn rows(
                 continue;
             }
             let (size, rise) = (a.drawn(), a.rise());
-            let adv = match a.object.is_empty() {
-                true => adv * size + size * (a.letter_spacing / 100.0) as f32,
-                false => a.object_size[0] as f32,
+            let adv = if a.object.is_empty() {
+                adv * size + size * (a.letter_spacing / 100.0) as f32
+            } else {
+                a.object_size[0] as f32
             };
             if breaks.binary_search(&at).is_ok() {
                 items.push(Item::Penalty {
@@ -1772,8 +1773,12 @@ fn rows(
                 };
                 let (mut mark, w) = shape(&marker, first_span, start);
                 let hang = (first.drawn() * 1.5).max(w + first.drawn() / 4.0);
-                marks.iter_mut().for_each(|g| g.x += hang);
-                lead.iter_mut().for_each(|s| s.1 += hang);
+                for g in &mut marks {
+                    g.x += hang;
+                }
+                for s in &mut lead {
+                    s.1 += hang;
+                }
                 if from <= start {
                     mark.append(&mut marks);
                     marks = mark;
@@ -1818,8 +1823,12 @@ fn rows(
         widest = widest.max(natural);
         let mut left = vec![indent + dw + hang; if dw > 0.0 { lines } else { 1 }];
         left.push(indent + hang);
-        marks.iter_mut().for_each(|g| g.x += indent);
-        lead.iter_mut().for_each(|s| s.1 += indent);
+        for g in &mut marks {
+            g.x += indent;
+        }
+        for s in &mut lead {
+            s.1 += indent;
+        }
         let para = Para {
             items,
             glyphs,
@@ -1878,7 +1887,7 @@ fn rows(
     (rows, widest)
 }
 
-fn place(rows: Vec<Row>, [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Placed {
+fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Placed {
     let (ox, oy) = (ix - tf.inset_left as f32, iy - tf.inset_top as f32);
     let areas: Vec<([f32; 4], bool)> = tf
         .wrap

@@ -67,7 +67,11 @@ test('the overview lists masters beside vertical spreads, assigns a master and r
   await region.getByRole('textbox', { name: 'Columns' }).fill('3')
   await region.getByRole('textbox', { name: 'Columns' }).press('Enter')
   await option(page, 6).dragTo(option(page, 2), { targetPosition: { x: 20, y: 2 } })
-  for (const [n, b] of [[3, false], [4, true], [5, true]] as const) {
+  for (const [n, b] of [
+    [3, false],
+    [4, true],
+    [5, true],
+  ] as const) {
     await overview(page)
     await option(page, n).click()
     await expect(region).toHaveCount(0)
@@ -125,6 +129,7 @@ test('f6 and shift f6 cycle the focus through the bar, the panels and the canvas
   await page.keyboard.press('Shift+F6')
   expect(await inside('.canvas')).toBe(true)
   await page.keyboard.press('.')
+  await expect(page.getByRole('region', { name: 'Page overview' })).toBeVisible()
   for (const s of ['.bar', '.left', '.overview', '.bar']) {
     await page.keyboard.press('F6')
     expect(await inside(s)).toBe(true)

@@ -50,7 +50,12 @@ test('missing fonts are found among the fonts of this computer, past one that ca
   await page.addInitScript((font) => {
     const bytes = Uint8Array.from(atob(font), (c) => c.charCodeAt(0))
     const dm = { fullName: 'DM Mono Regular', family: 'DM Mono', style: 'Regular', postscriptName: 'DMMono-Regular' }
-    Object.assign(window, { queryLocalFonts: async () => [{ ...dm, blob: () => Promise.reject(new Error('unreadable')) }, { ...dm, blob: async () => new Blob([bytes]) }] })
+    Object.assign(window, {
+      queryLocalFonts: async () => [
+        { ...dm, blob: () => Promise.reject(new Error('unreadable')) },
+        { ...dm, blob: async () => new Blob([bytes]) },
+      ],
+    })
   }, font)
   await open(page)
   await assets(page)
@@ -60,7 +65,10 @@ test('missing fonts are found among the fonts of this computer, past one that ca
   await page.getByRole('menuitem', { name: 'Font files…' }).click()
   await (await chooser).setFiles(new URL('../../engine/fonts/DMMono-Regular.ttf', import.meta.url).pathname)
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await choose(page.getByRole('complementary', { name: 'Properties' }).getByRole('combobox', { name: 'Font', exact: true }), 'DM Mono')
   await page.keyboard.press('Escape')
   await assets(page)
@@ -86,7 +94,10 @@ test('missing fonts are found by themselves once Satz may read the fonts of this
   await fonts.getByRole('button', { name: 'Add font' }).click()
   await (await chooser).setFiles(new URL('../../engine/fonts/DMMono-Regular.ttf', import.meta.url).pathname)
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await choose(page.getByRole('complementary', { name: 'Properties' }).getByRole('combobox', { name: 'Font', exact: true }), 'DM Mono')
   await page.keyboard.press('Escape')
   await assets(page)
@@ -112,7 +123,10 @@ test('the fonts of this computer are listed and picked like added ones', async (
   await fonts.getByRole('button', { name: 'Add font' }).click()
   await page.getByRole('menuitem', { name: 'Use local fonts' }).click()
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const select = page.getByRole('complementary', { name: 'Properties' }).getByRole('combobox', { name: 'Font', exact: true })
   await select.click()
   await page.keyboard.press('d')

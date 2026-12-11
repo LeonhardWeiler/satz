@@ -4,8 +4,7 @@ export type { Color, ColorMode, Process } from './types'
 
 export type Hsv = [h: number, s: number, v: number]
 
-export const resolve = (c: Color, scope: Scope): Process =>
-  typeof c === 'object' && !('cmyk' in c) ? engineResolve(c, scope) : c
+export const resolve = (c: Color, scope: Scope): Process => (typeof c === 'object' && !('cmyk' in c) ? engineResolve(c, scope) : c)
 
 export function rgb(c: Color, scope: Scope) {
   const p = resolve(c, scope)
@@ -23,7 +22,9 @@ export function withAlpha(c: Color, percent: number): Color {
 
 export function css(c: Color, scope: Scope) {
   const p = resolve(c, scope)
-  return `#${rgb(p, scope).toString(16).padStart(6, '0')}${Math.round(alpha(p) * 2.55).toString(16).padStart(2, '0')}`
+  return `#${rgb(p, scope).toString(16).padStart(6, '0')}${Math.round(alpha(p) * 2.55)
+    .toString(16)
+    .padStart(2, '0')}`
 }
 
 export function colorText(c: Color, scope: Scope) {
@@ -60,7 +61,10 @@ export const neutral = (name: 'black' | 'white' | 'gray', mode: ColorMode) => en
 export const cmykText = (cmyk: number[]) => cmyk.map((v) => Math.round(v * 1000) / 10).join(' ')
 
 export function parseCmyk(text: string): number[] | null {
-  const parts = text.trim().replace(/:\s*/g, '').split(/\s*[\s,/]\s*/)
+  const parts = text
+    .trim()
+    .replace(/:\s*/g, '')
+    .split(/\s*[\s,/]\s*/)
   const values = parts.map((p, i) => {
     const m = /^([cmyk]?)(\d+(?:\.\d+)?)%?$/i.exec(p)
     return m && (!m[1] || m[1].toUpperCase() === 'CMYK'[i]) && Number(m[2]) <= 100 ? Number(m[2]) / 100 : NaN

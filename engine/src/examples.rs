@@ -48,10 +48,18 @@ fn photo_black(alpha: f32) -> Color {
     cmyk(c, m, y, k, alpha)
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it fills an optional field of Props"
+)]
 fn solid(c: Color) -> Option<Vec<Fill>> {
     Some(vec![Fill::solid(c)])
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it fills an optional field of Props"
+)]
 fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<(f32, Color)>) -> Option<Vec<Fill>> {
     Some(vec![Fill {
         kind,
@@ -696,7 +704,7 @@ fn the_booklet_is_eight_a5_pages_whose_contents_list_its_headings() {
             })
             .collect();
         assert!(
-            text.concat().contains(&title.replace(" ", "")),
+            text.concat().contains(&title.replace(' ', "")),
             "{title} is not on page {page}: {text:?}"
         );
     }
@@ -754,7 +762,10 @@ pub(crate) fn heavy(n: usize) -> Doc {
         );
     }
     for i in 0..20 {
-        let (x, y) = ((i % 5) as f64 * 38.0 + 10.0, (i / 5) as f64 * 8.0 + 140.0);
+        let (x, y) = (
+            f64::from(i % 5) * 38.0 + 10.0,
+            f64::from(i / 5) * 8.0 + 140.0,
+        );
         b.text(
             p,
             [x, y, 36.0, 0.0],
@@ -837,7 +848,7 @@ beyond the orbit of the Earth. Frank Borman, James Lovell and William Anders wer
 way to the Moon, a journey of almost three days.";
 
 #[test]
-#[ignore]
+#[ignore = "slow; writes large documents for profiling"]
 fn heavy_documents() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/perf");
     std::fs::create_dir_all(dir).unwrap();

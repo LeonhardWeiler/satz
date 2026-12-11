@@ -265,9 +265,7 @@ impl Cms {
         let fail = |_| Error::ProfileConversion;
         let name = match &p.description {
             Some(ProfileText::PlainString(s)) => s.clone(),
-            Some(ProfileText::Localizable(l)) => {
-                l.first().map(|l| l.value.clone()).unwrap_or_default()
-            }
+            Some(ProfileText::Localizable(l)) => l.first().map_or_default(|l| l.value.clone()),
             Some(ProfileText::Description(d)) => d.ascii_string.clone(),
             None => String::new(),
         };
@@ -467,7 +465,9 @@ mod tests {
         let rgb = preview_pixels(&cmyk.map(byte));
         let one = to_rgb(cmyk).map(|v| i32::from(byte(v)));
         assert!(
-            rgb.iter().zip(one).all(|(&a, b)| (a as i32 - b).abs() <= 2),
+            rgb.iter()
+                .zip(one)
+                .all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
             "{rgb:?} vs {one:?}"
         );
     }
@@ -480,7 +480,7 @@ mod tests {
             cmyk[..4]
                 .iter()
                 .zip(red)
-                .all(|(&a, b)| (a as i32 - b).abs() <= 2),
+                .all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
             "{cmyk:?} vs {red:?}"
         );
         assert!(cmyk[7] > 200);

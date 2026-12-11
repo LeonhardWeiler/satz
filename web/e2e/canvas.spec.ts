@@ -1,6 +1,5 @@
 import { expect, test, autosaved, choose, colors, drag, drawn, MM, near, open, pixels, screen, steady } from './util'
 
-
 test('moving a gradient layer leaves the page and the handles alone', async ({ page }) => {
   await open(page)
   const sun = await screen(page, 23, 37)
@@ -373,7 +372,11 @@ test('the centre of one of several selected layers dragged onto another swaps th
   await drag(page, await screen(page, 20, 20), await screen(page, 40, 40))
   await page.keyboard.press('r')
   await drag(page, await screen(page, 60, 30), await screen(page, 80, 60))
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle' }).nth(1).click({ modifiers: ['Control'] })
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: 'Rectangle' })
+    .nth(1)
+    .click({ modifiers: ['Control'] })
   await drag(page, await screen(page, 70, 45), await screen(page, 30, 30))
   await page.keyboard.press('Escape')
   await page.mouse.click(...(await screen(page, 65, 35)))
@@ -389,7 +392,10 @@ test('the centre of a layer in a selected group dragged onto another in it swaps
   await drag(page, await screen(page, 20, 20), await screen(page, 40, 40))
   await page.keyboard.press('r')
   await drag(page, await screen(page, 60, 30), await screen(page, 80, 60))
-  await tree.getByRole('button', { name: 'Rectangle' }).nth(1).click({ modifiers: ['Control'] })
+  await tree
+    .getByRole('button', { name: 'Rectangle' })
+    .nth(1)
+    .click({ modifiers: ['Control'] })
   await page.keyboard.press('Control+g')
   await tree.getByRole('button', { name: 'Rectangle', exact: true }).first().click()
   const x = await panel.getByRole('textbox', { name: 'X in mm' }).inputValue()
@@ -465,7 +471,10 @@ test('hiding a panel fits a fitted page again and leaves a zoomed one where it i
   const before = await steady(() => sun(at))
   for (const key of ['Alt+1', 'Alt+2', 'Shift+R', 'Shift+W']) {
     await page.keyboard.press(key)
-    expect((await steady(() => sun(at))).every((p, i) => before[i] !== undefined && near(p, before[i])), key).toBe(true)
+    expect(
+      (await steady(() => sun(at))).every((p, i) => before[i] !== undefined && near(p, before[i])),
+      key,
+    ).toBe(true)
   }
 })
 
@@ -474,7 +483,10 @@ test('a guide dragged out of the ruler shows on the page, layers snap to it and 
   const ruler = (await page.locator('.ruler-x').boundingBox())!
   const [x, y] = await screen(page, 100, 50)
   const blue = async () => {
-    const shown = await colors(page, [-1, 0, 1].map((d) => [x, Math.round(y) + d] as const))
+    const shown = await colors(
+      page,
+      [-1, 0, 1].map((d) => [x, Math.round(y) + d] as const),
+    )
     return shown.some(([r, , b]) => b > r)
   }
   expect(await blue()).toBe(false)
@@ -516,7 +528,10 @@ test('a guide runs across the canvas, is picked and dragged beside the page and 
   const [x, y] = await screen(page, 100, 50)
   const [ox] = await screen(page, -10, 50)
   const blue = async (at: number, by = y) => {
-    const shown = await colors(page, [-1, 0, 1].map((d) => [at, Math.round(by) + d] as const))
+    const shown = await colors(
+      page,
+      [-1, 0, 1].map((d) => [at, Math.round(by) + d] as const),
+    )
     return shown.some(([r, , b]) => b > r)
   }
   await drag(page, [x, ruler.y + ruler.height / 2], [x, y])
@@ -575,7 +590,10 @@ test('a layer on the pasteboard is drawn', async ({ page }) => {
   const layout = page.getByRole('region', { name: 'Layout' })
   const value = async (t: string) => Number(await layout.getByTitle(`${t} in mm`).getByRole('textbox').inputValue())
   const [y, w, h] = [await value('Y'), await value('W'), await value('H')]
-  await layout.getByTitle('X in mm').getByRole('textbox').fill(String(-w / 2 - 8))
+  await layout
+    .getByTitle('X in mm')
+    .getByRole('textbox')
+    .fill(String(-w / 2 - 8))
   await page.keyboard.press('Enter')
   const [sun, board] = await colors(page, [await screen(page, -8, y + h / 2), await screen(page, -8, y - 10)])
   expect(near(sun, board)).toBe(false)

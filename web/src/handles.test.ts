@@ -28,7 +28,10 @@ test('a box without height has no top or bottom handles', () => {
 })
 
 test('the ends of a line are grabbed within half a handle, and turned beyond them', () => {
-  const line: [{ x: number; y: number }, { x: number; y: number }] = [{ x: -10, y: 0 }, { x: 10, y: 0 }]
+  const line: [{ x: number; y: number }, { x: number; y: number }] = [
+    { x: -10, y: 0 },
+    { x: 10, y: 0 },
+  ]
   expect(handleAt(view, 84, 50, { line })).toBe('end0')
   expect(handleAt(view, 124, 53, { line })).toBe('end1')
   expect(handleAt(view, 100, 50, { line })).toBeUndefined()
@@ -45,7 +48,10 @@ test('the ports sit inside the frame edges, closer to the middle of a low frame 
   expect(portAt(ports, 110, 110)).toBeUndefined()
   expect(portsOf(view, { ...box, h: 4 }).in.y).toBe(72)
   const turned = portsOf(view, { ...box, rotation: 180 })
-  expect([turned.in, turned.out].map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([[160, 130], [60, 90]])
+  expect([turned.in, turned.out].map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([
+    [160, 130],
+    [60, 90],
+  ])
 })
 
 test('dragging a handle scales the frames in the box on both pages of the spread', () => {

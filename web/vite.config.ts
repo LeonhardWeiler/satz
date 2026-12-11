@@ -4,6 +4,7 @@ import { defineConfig } from 'vite-plus'
 import react from '@vitejs/plugin-react'
 
 const base = '/'
+const CHUNK_BUDGET = 600
 
 export default defineConfig({
   base,
@@ -35,6 +36,13 @@ export default defineConfig({
       ],
     },
     {
+      name: 'chunk-budget',
+      apply: 'build',
+      writeBundle(_, bundle) {
+        for (const f of Object.values(bundle)) if (f.type === 'chunk' && f.code.length > CHUNK_BUDGET * 1000) this.error(`${f.fileName} is ${Math.round(f.code.length / 1000)} kB, over the budget of ${CHUNK_BUDGET} kB`)
+      },
+    },
+    {
       name: 'service-worker',
       apply: 'build',
       generateBundle(_, bundle) {
@@ -50,7 +58,7 @@ export default defineConfig({
     },
   ],
   build: {
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: CHUNK_BUDGET,
     rolldownOptions: {
       onLog: (level, log, handler) => {
         if (!/^Module "node:fs" has been externalized .*\/canvaskit\.js"/.test(log.message)) handler(level, log)
@@ -58,16 +66,20 @@ export default defineConfig({
     },
   },
   server: { fs: { allow: ['..'] } },
+  fmt: { printWidth: 250, semi: false, singleQuote: true, ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'src/testdata', 'test-results', 'playwright-report', 'pnpm-lock.yaml'] },
   test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'] },
   lint: {
     ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'test-results', 'playwright-report'],
-    plugins: ['eslint', 'oxc', 'react', 'unicorn', 'typescript'],
+    plugins: ['eslint', 'oxc', 'react', 'unicorn', 'typescript', 'jsx-a11y'],
     jsPlugins: ['./lint/index.ts'],
     categories: { correctness: 'error', suspicious: 'error', perf: 'error' },
     options: { typeAware: true },
     env: { browser: true },
     rules: {
       'react/jsx-key': 'off',
+      'jsx-a11y/no-autofocus': 'off',
+      'jsx-a11y/prefer-tag-over-role': 'off',
+      'jsx-a11y/label-has-associated-control': ['error', { controlComponents: ['NameInput'] }],
       'eslint/no-control-regex': 'off',
       'eslint/no-shadow': 'off',
       'eslint/no-await-in-loop': 'off',
@@ -83,7 +95,25 @@ export default defineConfig({
       'react/rules-of-hooks': 'error',
       'react/exhaustive-deps': 'warn',
       ...Object.fromEntries(
-        ['capitalized-calls', 'error-boundaries', 'exhaustive-effect-dependencies', 'globals', 'immutability', 'incompatible-library', 'memo-dependencies', 'no-array-index-key', 'no-unstable-nested-components', 'preserve-manual-memoization', 'purity', 'refs', 'set-state-in-effect', 'set-state-in-render', 'static-components', 'unsupported-syntax', 'use-memo'].map((r) => [`react/${r}`, 'error']),
+        [
+          'capitalized-calls',
+          'error-boundaries',
+          'exhaustive-effect-dependencies',
+          'globals',
+          'immutability',
+          'incompatible-library',
+          'memo-dependencies',
+          'no-array-index-key',
+          'no-unstable-nested-components',
+          'preserve-manual-memoization',
+          'purity',
+          'refs',
+          'set-state-in-effect',
+          'set-state-in-render',
+          'static-components',
+          'unsupported-syntax',
+          'use-memo',
+        ].map((r) => [`react/${r}`, 'error']),
       ),
       'oxc/no-accumulating-spread': 'error',
       'typescript/no-extraneous-class': 'error',
@@ -106,15 +136,48 @@ export default defineConfig({
       'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
       'typescript/prefer-nullish-coalescing': ['error', { ignorePrimitives: { boolean: true } }],
       ...Object.fromEntries(
-        ['no-floating-promises', 'no-misused-promises', 'no-unnecessary-type-assertion', 'use-unknown-in-catch-callback-variable', 'no-duplicate-type-constituents', 'prefer-promise-reject-errors', 'restrict-plus-operands', 'prefer-optional-chain', 'prefer-includes', 'prefer-string-starts-ends-with', 'prefer-regexp-exec', 'no-unnecessary-type-parameters', 'unbound-method', 'no-unsafe-argument', 'no-unsafe-assignment', 'no-unsafe-call', 'no-unsafe-member-access', 'no-unsafe-return'].map((r) => [`typescript/${r}`, 'error']),
+        [
+          'no-floating-promises',
+          'no-misused-promises',
+          'no-unnecessary-type-assertion',
+          'use-unknown-in-catch-callback-variable',
+          'no-duplicate-type-constituents',
+          'prefer-promise-reject-errors',
+          'restrict-plus-operands',
+          'prefer-optional-chain',
+          'prefer-includes',
+          'prefer-string-starts-ends-with',
+          'prefer-regexp-exec',
+          'no-unnecessary-type-parameters',
+          'unbound-method',
+          'no-unsafe-argument',
+          'no-unsafe-assignment',
+          'no-unsafe-call',
+          'no-unsafe-member-access',
+          'no-unsafe-return',
+        ].map((r) => [`typescript/${r}`, 'error']),
       ),
     },
     overrides: [
-      { files: ['src/**'], excludeFiles: ['src/editor.ts', 'src/editor.test.ts'], rules: { 'eslint/no-restricted-properties': ['error', { object: 'WebAssembly', property: 'RuntimeError', message: 'A trap reaches stop() through onTrap in editor.ts.' }, { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
+      {
+        files: ['src/**'],
+        excludeFiles: ['src/editor.ts', 'src/editor.test.ts'],
+        rules: {
+          'eslint/no-restricted-properties': [
+            'error',
+            { object: 'WebAssembly', property: 'RuntimeError', message: 'A trap reaches stop() through onTrap in editor.ts.' },
+            { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' },
+          ],
+        },
+      },
       { files: ['src/editor.ts', 'src/editor.test.ts'], rules: { 'eslint/no-restricted-properties': ['error', { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
       { files: ['src/**'], excludeFiles: ['src/settings.ts'], rules: { 'eslint/no-restricted-globals': ['error', { name: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
-      { files: ['src/ContextMenu.tsx'], rules: { 'react/no-array-index-key': 'off', 'typescript/no-base-to-string': 'off' } },
-      { files: ['e2e/**', 'shots/**', 'src/**/*.test.ts', 'lint/**/*.test.ts'], excludeFiles: ['**/playwright.config.ts'], rules: { 'satz/no-test-timing': 'error' } },
+      { files: ['src/ContextMenu.tsx'], rules: { 'react/no-array-index-key': 'off' } },
+      {
+        files: ['src/controls.tsx', 'src/Popover.tsx', 'src/Find.tsx', 'src/Paints.tsx', 'src/Overview.tsx'],
+        rules: Object.fromEntries(['no-noninteractive-element-interactions', 'no-static-element-interactions', 'click-events-have-key-events', 'interactive-supports-focus'].map((r) => [`jsx-a11y/${r}`, 'off'])),
+      },
+      { files: ['e2e/**', 'shots/**', 'src/**/*.test.ts', 'lint/**/*.test.ts', 'playwright.config.ts', 'shots/playwright.config.ts'], rules: { 'satz/no-test-timing': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/ColorPicker.tsx', 'src/Canvas.tsx'], rules: { 'satz/no-hex-color': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/controls.tsx'], rules: { 'satz/primitives': 'error' } },
       { files: ['src/**'], rules: { 'satz/message-period': 'error', 'satz/no-engine-literal': 'error', 'satz/no-cached-rejection': 'error', 'satz/no-shortcut-in-title': 'error' } },

@@ -111,7 +111,8 @@ impl Inks {
     }
 
     fn totals(&self) -> impl Iterator<Item = f32> + '_ {
-        (0..self.gamut.len()).map(|i| self.plates.iter().map(|p| p[i] as f32).sum::<f32>() / 2.55)
+        (0..self.gamut.len())
+            .map(|i| self.plates.iter().map(|p| f32::from(p[i])).sum::<f32>() / 2.55)
     }
 }
 
@@ -138,7 +139,7 @@ impl Inks {
     pub fn max(&self) -> Vec<f32> {
         self.plates
             .iter()
-            .map(|p| p.iter().copied().max().unwrap_or(0) as f32 / 2.55)
+            .map(|p| f32::from(p.iter().copied().max().unwrap_or(0)) / 2.55)
             .collect()
     }
 

@@ -23,7 +23,9 @@ test('selection marks', async ({ page }) => {
   await select(page, 'Arrow')
   await shot(page, K, '05 line ends', 'Line with its end handles', [view()], 0)
   await select(page, 'Triangle')
-  await props(page).getByRole('textbox', { name: /^Rotation/ }).fill('20')
+  await props(page)
+    .getByRole('textbox', { name: /^Rotation/ })
+    .fill('20')
   await page.keyboard.press('Enter')
   await rest(page)
   await shot(page, K, '06 rotated selection', 'Rotated layer selection', [top()], 0)
@@ -38,7 +40,10 @@ test('selection marks', async ({ page }) => {
   await page.mouse.up()
   await page.keyboard.press('Control+z')
   await page.keyboard.press('Escape')
-  await page.locator('.layer-name').filter({ hasText: /^Shapes$/ }).click()
+  await page
+    .locator('.layer-name')
+    .filter({ hasText: /^Shapes$/ })
+    .click()
   await rest(page)
   await shot(page, K, '09 group selection', 'Group selected, swap circles of its children', [top()], 0)
   await page.keyboard.press('Escape')
@@ -80,7 +85,15 @@ test('snapping and measuring', async ({ page }) => {
 test('drawing tools', async ({ page }) => {
   await start(page)
   const tools = page.getByRole('toolbar', { name: 'Tools' })
-  for (const [k, n] of [['f', 'frame'], ['r', 'rectangle'], ['l', 'line'], ['o', 'ellipse'], ['p', 'pen'], ['t', 'text'], ['i', 'eyedropper']] as const) {
+  for (const [k, n] of [
+    ['f', 'frame'],
+    ['r', 'rectangle'],
+    ['l', 'line'],
+    ['o', 'ellipse'],
+    ['p', 'pen'],
+    ['t', 'text'],
+    ['i', 'eyedropper'],
+  ] as const) {
     await page.keyboard.press(k)
     await rest(page)
     await shot(page, B, `0${['f', 'r', 'l', 'o', 'p', 't', 'i'].indexOf(k) + 2} ${n} tool`, `Toolbar with the ${n} tool active`, [tools], 6)
@@ -151,7 +164,13 @@ test('text marks', async ({ page }) => {
   await page.keyboard.press('Enter')
   await rest(page)
   await shot(page, K, '34 overset text', 'Overset text frame: red out-port', [view()], 0)
-  const v = async (n: string) => Number(await props(page).getByRole('textbox', { name: new RegExp(`^${n}\\b`) }).first().inputValue())
+  const v = async (n: string) =>
+    Number(
+      await props(page)
+        .getByRole('textbox', { name: new RegExp(`^${n}\\b`) })
+        .first()
+        .inputValue(),
+    )
   const [x, y, w, h] = [await v('X'), await v('Y'), await v('W'), await v('H')]
   await page.mouse.click(...(await port(page, [x, y, x + w, y + h], true)))
   await page.mouse.move(800, 700)

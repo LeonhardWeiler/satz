@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { drawn, png, screen, drag } from '../e2e/util'
 
-export { expect, png, screen, drag, drawn }
+export { expect, png, screen, drag }
 export const OUT = process.env.SHOTS ?? '/tmp/satz-shots'
 export const test = base.extend({})
 
@@ -52,7 +52,10 @@ export async function opened(page: Page, cat: string, name: string, caption: str
 export async function select(page: Page, ...names: string[]) {
   await page.getByRole('tab', { name: 'Layers' }).click()
   for (const [i, n] of names.entries()) {
-    const row = layers(page).locator('.layer-name').filter({ hasText: new RegExp(`^${n.endsWith('…') ? n.slice(0, -1) : n + '$'}`) }).first()
+    const row = layers(page)
+      .locator('.layer-name')
+      .filter({ hasText: new RegExp(`^${n.endsWith('…') ? n.slice(0, -1) : n + '$'}`) })
+      .first()
     await row.click({ modifiers: i ? ['Shift'] : [] })
   }
   await rest(page)
@@ -76,7 +79,14 @@ async function rectOf(page: Page, t: Target): Promise<Rect | null> {
 
 export async function shot(page: Page, cat: string, name: string, caption: string, targets: Target[] = [], pad = 12) {
   await drawn(page)
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)))
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished),
+    ),
+  )
   const v = page.viewportSize()!
   let clip: Rect | undefined
   if (targets.length) {
@@ -91,7 +101,7 @@ export async function shot(page: Page, cat: string, name: string, caption: strin
   const out = join(OUT, test.info().project.name)
   mkdirSync(join(out, cat), { recursive: true })
   const file = join(out, cat, `${name}.png`)
-  await page.screenshot({ path: file, clip })
+  await page.screenshot({ path: file, ...(clip && { clip }) })
   appendFileSync(join(out, 'manifest.jsonl'), JSON.stringify({ cat, name, caption, file }) + '\n')
 }
 

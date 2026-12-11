@@ -2,7 +2,12 @@ import { type Page } from '@playwright/test'
 import { expect, test, addMaster, drag, open, screen } from './util'
 
 const layout = (page: Page) => page.getByRole('complementary', { name: 'Properties' }).getByRole('region', { name: 'Layout' })
-const value = async (page: Page, name: string) => Number(await layout(page).getByRole('textbox', { name: `${name} in mm` }).inputValue())
+const value = async (page: Page, name: string) =>
+  Number(
+    await layout(page)
+      .getByRole('textbox', { name: `${name} in mm` })
+      .inputValue(),
+  )
 const labels = (page: Page) => page.locator('.marks text')
 
 test('drawing and moving snap to the page and other layers unless ctrl is held', async ({ page }) => {
@@ -70,7 +75,11 @@ test('alt on the left page of a facing master measures to its own edges', async 
 test('distance labels never cover each other', async ({ page }) => {
   await open(page)
   await addMaster(page)
-  for (const [x, y, w, h] of [[20, 50, 10, 2], [20, 53, 10, 2], [40, 50, 10, 5]] as const) {
+  for (const [x, y, w, h] of [
+    [20, 50, 10, 2],
+    [20, 53, 10, 2],
+    [40, 50, 10, 5],
+  ] as const) {
     await page.keyboard.press('r')
     await page.keyboard.down('Control')
     await drag(page, await screen(page, x, y), await screen(page, x + w, y + h))
@@ -81,8 +90,7 @@ test('distance labels never cover each other', async ({ page }) => {
   await page.mouse.move(...(await screen(page, 47, 52)), { steps: 3 })
   await expect(labels(page)).toHaveText(['12 mm', '12 mm'])
   const boxes = await page.locator('.marks rect.label').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect().toJSON() as DOMRect))
-  for (const [i, a] of boxes.entries())
-    for (const b of boxes.slice(i + 1)) expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)
   await page.mouse.up()
 })
 

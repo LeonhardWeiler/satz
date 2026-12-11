@@ -101,7 +101,13 @@ test('the picker copies cmyk as text and takes it pasted in common notations', a
     await page.evaluate((t) => navigator.clipboard.writeText(t), text)
     await field('Black').focus()
     await page.keyboard.press('Control+v')
-    for (const [name, v] of [['Cyan', '20'], ['Magenta', '40'], ['Yellow', '0'], ['Black', '10']] as const) await expect(field(name)).toHaveValue(v)
+    for (const [name, v] of [
+      ['Cyan', '20'],
+      ['Magenta', '40'],
+      ['Yellow', '0'],
+      ['Black', '10'],
+    ] as const)
+      await expect(field(name)).toHaveValue(v)
     await field('Cyan').fill('0')
     await field('Cyan').press('Enter')
   }
@@ -128,7 +134,12 @@ test('a cmyk document shows and takes cmyk values in the picker', async ({ page 
   const picker = page.getByRole('dialog', { name: 'Fill color' })
   await expect(picker.getByRole('textbox', { name: 'Hex' })).toBeVisible()
   const field = (name: string) => picker.getByRole('textbox', { name })
-  for (const [name, v] of [['Cyan', '100'], ['Magenta', '0'], ['Yellow', '0'], ['Black', '0']] as const) {
+  for (const [name, v] of [
+    ['Cyan', '100'],
+    ['Magenta', '0'],
+    ['Yellow', '0'],
+    ['Black', '0'],
+  ] as const) {
     await field(name).fill(v)
     await field(name).press('Enter')
   }
@@ -165,7 +176,12 @@ test('a spot swatch is made in the swatches panel, bound in the picker, tinted a
   const editor = page.getByRole('dialog', { name: 'Edit swatch' })
   await editor.getByRole('textbox', { name: 'Name' }).fill('HKS 43')
   await editor.getByRole('checkbox', { name: 'Spot color' }).check()
-  for (const [name, v] of [['Cyan', '100'], ['Magenta', '60'], ['Yellow', '0'], ['Black', '0']] as const) {
+  for (const [name, v] of [
+    ['Cyan', '100'],
+    ['Magenta', '60'],
+    ['Yellow', '0'],
+    ['Black', '0'],
+  ] as const) {
     await editor.getByRole('textbox', { name }).fill(v)
     await editor.getByRole('textbox', { name }).press('Enter')
   }
@@ -275,7 +291,12 @@ test('a spot color made from black gets k 100 as its alternate', async ({ page }
   await page.getByRole('button', { name: 'Add swatch' }).click()
   const editor = page.getByRole('dialog', { name: 'Edit swatch' })
   await editor.getByRole('checkbox', { name: 'Spot color' }).check()
-  for (const [name, v] of [['Cyan', '0'], ['Magenta', '0'], ['Yellow', '0'], ['Black', '100']] as const)
+  for (const [name, v] of [
+    ['Cyan', '0'],
+    ['Magenta', '0'],
+    ['Yellow', '0'],
+    ['Black', '100'],
+  ] as const)
     await expect(editor.getByRole('textbox', { name })).toHaveValue(v)
 })
 

@@ -45,12 +45,17 @@ function cursorOf(handle: string, turn: number) {
   return Math.abs(a - k * 45) < 1 ? native : svg(ARROW, a, native)
 }
 const DEFAULT_SIZE: Record<Exclude<Tool, 'move' | 'pen' | 'eyedropper'>, [number, number]> = {
-  rect: [30, 30], ellipse: [30, 30], polygon: [30, 30], star: [30, 30], frame: [30, 30], text: [0, 0], table: [90, 30],
+  rect: [30, 30],
+  ellipse: [30, 30],
+  polygon: [30, 30],
+  star: [30, 30],
+  frame: [30, 30],
+  text: [0, 0],
+  table: [90, 30],
   line: [30, 0],
 }
 
-const outset = (n: Node) =>
-  n.kind === 'text' || !n.strokes.some((s) => s.visible) ? 0 : n.strokeAlign === 'outside' ? n.strokeWeight : n.strokeAlign === 'center' ? n.strokeWeight / 2 : 0
+const outset = (n: Node) => (n.kind === 'text' || !n.strokes.some((s) => s.visible) ? 0 : n.strokeAlign === 'outside' ? n.strokeWeight : n.strokeAlign === 'center' ? n.strokeWeight / 2 : 0)
 const spun = <T extends Box>(b: T, by: number): T => {
   const c = spin({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, by)
   return { ...b, x: c.x - b.w / 2, y: c.y - b.h / 2 }
@@ -61,7 +66,7 @@ type Pointer = { offsetX: number; offsetY: number; ctrlKey: boolean }
 type Snaps = { lines: Lines; others: Box[] }
 type Drag =
   | { kind: 'pan'; last: Point }
-  | { kind: 'move'; start: Point; frames: Node[]; active: boolean; flow?: Container; to?: ReturnType<typeof insertion>; box?: Box; snaps?: Snaps }
+  | { kind: 'move'; start: Point; frames: Node[]; active: boolean; flow?: Container | undefined; to?: ReturnType<typeof insertion>; box?: Box; snaps?: Snaps }
   | { kind: 'resize'; start: Point; handle: string; box: Box; frames: Node[]; snaps: Snaps; by: number; turn: number; own: number }
   | { kind: 'rotate'; c: Point; from: number; nodes: Node[]; handle: string; turn: number; by: number }
   | { kind: 'end'; start: Point; id: string; ends: [Point, Point]; index: 0 | 1 }
@@ -379,13 +384,15 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       const [x, y] = [p.x - w / 2, p.y - h / 2]
       const dx = off ? 0 : snap([x, x + w / 2, x + w], lines.x, SNAP / view.zoom)
       const dy = off ? 0 : snap([y, y + h / 2, y + h], lines.y, SNAP / view.zoom)
-      const [xs, ys] = [[x + dx, x + dx + w / 2, x + dx + w], [y + dy, y + dy + h / 2, y + dy + h]]
+      const [xs, ys] = [
+        [x + dx, x + dx + w / 2, x + dx + w],
+        [y + dy, y + dy + h / 2, y + dy + h],
+      ]
       return { p: { x: p.x + dx, y: p.y + dy }, guides: off ? [] : guides({ x: x + dx, y: y + dy, w, h }, lines, xs, ys) }
     }
     const svgOf = (target?: Box, size?: Box, turn?: number) => {
       const [X, Y] = [(x: number) => view.x + x * view.zoom, (y: number) => view.y + y * view.zoom]
-      const line = (x1: number, y1: number, x2: number, y2: number, cls = '') =>
-        `<line class="${cls}" x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}"/>`
+      const line = (x1: number, y1: number, x2: number, y2: number, cls = '') => `<line class="${cls}" x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}"/>`
       let svg = snapped.map((g) => (g.axis === 'x' ? line(g.at, g.from, g.at, g.to) : line(g.from, g.at, g.to, g.at))).join('')
       const hover = !drag && pointer && editor.tool === 'move' ? guideAt(toDoc(pointer)) : undefined
       const at = hover && editor.sheets.find((s) => s.id === hover.id)?.guides[hover.axis][hover.index]
@@ -453,10 +460,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         return next ? [[portsOf(view, editor.shown(f)).out, portsOf(view, editor.shown(next)).in] as [Point, Point]] : []
       })
       return {
-        ports: [
-          ...(p.in ? [{ ...p.in, state: n.prev ? 'threaded' : 'open' }] : []),
-          { ...p.out, state: n.overset != null ? 'overset' : n.next ? 'threaded' : 'open' },
-        ] as const,
+        ports: [...(p.in ? [{ ...p.in, state: n.prev ? 'threaded' : 'open' }] : []), { ...p.out, state: n.overset != null ? 'overset' : n.next ? 'threaded' : 'open' }] as const,
         threads: lines,
         ...(link && { hover: placed(link) }),
       }
@@ -480,13 +484,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       const over = h && !editor.selection.includes(h) ? editor.nodes.get(h)?.node : undefined
       const outline = (n: Node) => ends(placed(n)) ?? editor.shown(n)
       const hovered = over && editor.shown(over)
-      const marquee =
-        drag?.kind === 'marquee'
-          ? rect(
-              { x: view.x + drag.start.x * view.zoom, y: view.y + drag.start.y * view.zoom },
-              { x: view.x + drag.end.x * view.zoom, y: view.y + drag.end.y * view.zoom },
-            )
-          : undefined
+      const marquee = drag?.kind === 'marquee' ? rect({ x: view.x + drag.start.x * view.zoom, y: view.y + drag.start.y * view.zoom }, { x: view.x + drag.end.x * view.zoom, y: view.y + drag.end.y * view.zoom }) : undefined
       const ed = editor.editing
       let text: { ops: Uint32Array; x: number }[] | undefined
       if (ed) {
@@ -504,9 +502,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           }))
         }
       }
-      const found = editor.found.slice(0, 200).flatMap((m) =>
-        editor.spread.map((p) => ({ ops: editor.engine.textOverlay(m.story, m.at, m.end, 0, p.id), x: p.x })),
-      )
+      const found = editor.found.slice(0, 200).flatMap((m) => editor.spread.map((p) => ({ ops: editor.engine.textOverlay(m.story, m.at, m.end, 0, p.id), x: p.x })))
       const spread = editor.spread
       const pen = editor.pen
       const penDx = pen ? editor.dx(pen.id) : 0
@@ -515,28 +511,37 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       const lists = spread.map((p) => ({ id: p.id, x: p.x, inks: editor.preflight ? inkedOf(p) : undefined }))
       const image = editor.placing[0]
       renderer.reprofile(editor.snapshot.profile ?? '')
-      renderer.draw(surface.getCanvas(), lists, editor.sheets, view, canvas.width / canvas.clientWidth, {
-        text,
-        found,
-        accent: (accent ||= getComputedStyle(canvas).getPropertyValue('--select')),
-        bad: (bad ||= getComputedStyle(canvas).getPropertyValue('--bad')),
-        pasteboard: !editor.preflight,
-        selection: [...(editor.selection.length > 1 || ed || drag?.kind === 'marquee' ? editor.selected() : []), ...selectedCells(editor)].map(outline),
-        editing: !!ed,
-        hover: image && cursor ? { x: cursor.x - image.w / 2, y: cursor.y - image.h / 2, w: image.w, h: image.h } : over && outline(over),
-        marquee,
-        handles: box,
-        radii: corners,
-        gaps,
-        ends: line,
-        pen: pen && { anchors: pen.anchors.map((a) => ({ ...a, x: a.x + penDx })), cursor: drag ? undefined : cursor },
-        insert: insert as [Point, Point] | undefined,
-        grids: editor.grids && !editor.preflight,
-        guide: guideOf(),
-        vector: vector(),
-        crop: crop(),
-        ...threadOverlay(),
-      }, editor.snapshot.colorMode === 'cmyk', editor.preflight ? editor.inks.on : 15)
+      renderer.draw(
+        surface.getCanvas(),
+        lists,
+        editor.sheets,
+        view,
+        canvas.width / canvas.clientWidth,
+        {
+          text,
+          found,
+          accent: (accent ||= getComputedStyle(canvas).getPropertyValue('--select')),
+          bad: (bad ||= getComputedStyle(canvas).getPropertyValue('--bad')),
+          pasteboard: !editor.preflight,
+          selection: [...(editor.selection.length > 1 || ed || drag?.kind === 'marquee' ? editor.selected() : []), ...selectedCells(editor)].map(outline),
+          editing: !!ed,
+          hover: image && cursor ? { x: cursor.x - image.w / 2, y: cursor.y - image.h / 2, w: image.w, h: image.h } : over && outline(over),
+          marquee,
+          handles: box,
+          radii: corners,
+          gaps,
+          ends: line,
+          pen: pen && { anchors: pen.anchors.map((a) => ({ ...a, x: a.x + penDx })), cursor: drag ? undefined : cursor },
+          insert: insert as [Point, Point] | undefined,
+          grids: editor.grids && !editor.preflight,
+          guide: guideOf(),
+          vector: vector(),
+          crop: crop(),
+          ...threadOverlay(),
+        },
+        editor.snapshot.colorMode === 'cmyk',
+        editor.preflight ? editor.inks.on : 15,
+      )
       renderer.sweep()
       surface.flush()
       canvas.toggleAttribute('data-decoding', renderer.decoding > 0)
@@ -550,9 +555,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         Object.assign(g.style, { left: `${view.x + (cursor.x - image.w / 2) * view.zoom}px`, top: `${view.y + (cursor.y - image.h / 2) * view.zoom}px`, width: `${image.w * view.zoom}px`, height: `${image.h * view.zoom}px` })
       }
       const page = pointer ? pageAt(toDoc(pointer), editor.sheets) : undefined
-      const target = !alt || !sel || drag || ed || pen || editor.tool !== 'move'
-        ? undefined
-        : hovered ?? (page && { x: page.x, y: 0, w: page.width, h: page.height })
+      const target = !alt || !sel || drag || ed || pen || editor.tool !== 'move' ? undefined : (hovered ?? (page && { x: page.x, y: 0, w: page.width, h: page.height }))
       if (target) measures = measure(sel!, target, snapsNow().others)
       else if (!drag) measures = []
       const next = svgOf(target, (drag?.kind === 'draw' && drag.id && drag.tool !== 'line') || drag?.kind === 'resize' ? sel : undefined, drag?.kind === 'rotate' ? drag.turn + drag.by : undefined)
@@ -638,21 +641,23 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (!v) return undefined
       const q = { x: p.x - editor.dx(v.id), y: p.y }
       let hit: At | undefined
-      editor.knots().forEach(({ knots }, c) => knots.forEach((k, i) => {
-        if (!hit && Math.hypot(k.x - q.x, k.y - q.y) <= HIT / view.zoom) hit = [c, i]
-      }))
+      editor.knots().forEach(({ knots }, c) =>
+        knots.forEach((k, i) => {
+          if (!hit && Math.hypot(k.x - q.x, k.y - q.y) <= HIT / view.zoom) hit = [c, i]
+        }),
+      )
       return hit
     }
     const swaps = () => {
       if (editor.tool !== 'move' || editor.editing || editor.vector) return []
       const one = editor.selection.length === 1 && editor.selected()[0]
-      const nodes = editor.selection.length > 1 ? editor.selected()
-        : one && (one.kind === 'group' || (one.kind === 'frame' && one.direction !== 'none')) ? one.children.filter((n) => !n.hidden && !n.absolute)
-        : []
-      return nodes.length < 2 ? [] : nodes.map((n) => {
-        const b = upright(editor.shown(n))
-        return { id: n.id, box: b, x: b.x + b.w / 2, y: b.y + b.h / 2 }
-      })
+      const nodes = editor.selection.length > 1 ? editor.selected() : one && (one.kind === 'group' || (one.kind === 'frame' && one.direction !== 'none')) ? one.children.filter((n) => !n.hidden && !n.absolute) : []
+      return nodes.length < 2
+        ? []
+        : nodes.map((n) => {
+            const b = upright(editor.shown(n))
+            return { id: n.id, box: b, x: b.x + b.w / 2, y: b.y + b.h / 2 }
+          })
     }
     const maskedAt = (p: Point) =>
       editor.selected().find((n) => {
@@ -686,20 +691,28 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       const side = portUnder(pointer)?.side
       const to = editor.threading && textUnder(toDoc(pointer))
       const guide = editor.tool === 'move' && guideAt(toDoc(pointer))
-      canvas.style.cursor = guide ? (guide.axis === 'x' ? 'col-resize' : 'row-resize')
-        : side ? 'pointer'
-        : to ? (editor.engine.canThread(editor.threading.id, to) ? 'alias' : 'not-allowed')
-        : editor.threading ? 'alias'
-        : editor.vector?.mode === 'add' || editor.vector?.mode === 'fill' ? 'crosshair'
-        : editor.vector && knotUnder(toDoc(pointer)) ? 'move' : cursorOf(handleUnder(pointer) ?? '', handles().box?.rotation ?? 0)
+      canvas.style.cursor = guide
+        ? guide.axis === 'x'
+          ? 'col-resize'
+          : 'row-resize'
+        : side
+          ? 'pointer'
+          : to
+            ? editor.engine.canThread(editor.threading.id, to)
+              ? 'alias'
+              : 'not-allowed'
+            : editor.threading
+              ? 'alias'
+              : editor.vector?.mode === 'add' || editor.vector?.mode === 'fill'
+                ? 'crosshair'
+                : editor.vector && knotUnder(toDoc(pointer))
+                  ? 'move'
+                  : cursorOf(handleUnder(pointer) ?? '', handles().box?.rotation ?? 0)
       if (editor.vector) redraw()
       const mode = pointer.ctrlKey ? 'deep' : 'click'
       const id = editor.tool === 'move' ? pickAt(toDoc(pointer), mode) : undefined
       const handle = handleUnder(pointer)
-      canvas.title = handle?.startsWith('radius') ? 'Drag to round the corners'
-        : !editor.cropping ? ''
-        : handle ? 'Drag to crop the frame'
-        : id === editor.cropping ? 'Drag to move the image' : ''
+      canvas.title = handle?.startsWith('radius') ? 'Drag to round the corners' : !editor.cropping ? '' : handle ? 'Drag to crop the frame' : id === editor.cropping ? 'Drag to move the image' : ''
       const on = over(handles().box)
       const now = `${guide ? `${guide.id} ${guide.axis} ${guide.index}` : ''} ${alt ? pageAt(toDoc(pointer), editor.sheets).id : ''}`
       if (id !== hover || side !== port || on !== near || now !== lit) {
@@ -840,7 +853,11 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           editor.beginGroup()
           const { id, dx } = create('path', p)
           editor.set({ pen: { id, anchors: [{ x: p.x - dx, y: p.y, hx: 0, hy: 0 }] }, selection: [] })
-          editor.say(<><Keys keys="Enter" /> finishes · click the start point closes</>)
+          editor.say(
+            <>
+              <Keys keys="Enter" /> finishes · click the start point closes
+            </>,
+          )
           return
         }
         const anchor = { x: p.x - editor.dx(pen.id), y: p.y, hx: 0, hy: 0 }
@@ -935,9 +952,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         editor.set({ vector: null })
       }
       const under = pageAt(p)
-      const master = (e.ctrlKey || e.metaKey) && e.shiftKey && !hit(p).path.length
-        ? editor.engine.masterHit(under.id, p.x - under.x, p.y, HIT / view.zoom)
-        : undefined
+      const master = (e.ctrlKey || e.metaKey) && e.shiftKey && !hit(p).path.length ? editor.engine.masterHit(under.id, p.x - under.x, p.y, HIT / view.zoom) : undefined
       if (master) {
         editor.set({ selection: editor.apply({ type: 'override', page: under.id, id: master }) })
         return
@@ -1001,7 +1016,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       }
       const sel = editor.selection
       const hitId = pickAt(p, e.ctrlKey || e.metaKey ? 'deep' : 'click')
-      const id = (!hitId || !sel.includes(hitId)) && maskedAt(p) || hitId
+      const id = ((!hitId || !sel.includes(hitId)) && maskedAt(p)) || hitId
       if (!id) {
         drag = { kind: 'marquee', start: p, end: p, base: e.shiftKey ? sel : [] }
         editor.set({ selection: drag.base })
@@ -1082,15 +1097,18 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         drag.end = p
         const m = rect(drag.start, p)
         const dx = editor.dx(editor.vector.id)
-        const inside = editor.knots().flatMap(({ knots }, c) =>
-          knots.flatMap((k, i): At[] => (k.x + dx >= m.x && k.x + dx <= m.x + m.w && k.y >= m.y && k.y <= m.y + m.h ? [[c, i]] : [])),
-        )
+        const inside = editor.knots().flatMap(({ knots }, c) => knots.flatMap((k, i): At[] => (k.x + dx >= m.x && k.x + dx <= m.x + m.w && k.y >= m.y && k.y <= m.y + m.h ? [[c, i]] : [])))
         const base = drag.knots.filter((a) => !inside.some((b) => a[0] === b[0] && a[1] === b[1]))
         editor.set({ vector: { ...editor.vector, at: [...base, ...inside] } })
       } else if (drag.kind === 'marquee') {
         drag.end = p
         const m = rect(drag.start, p)
-        const inside = marqueed(editor.spread.flatMap((page) => page.children), drag.start, m, (n) => editor.shown(n))
+        const inside = marqueed(
+          editor.spread.flatMap((page) => page.children),
+          drag.start,
+          m,
+          (n) => editor.shown(n),
+        )
         editor.set({ selection: [...new Set([...drag.base, ...inside])] })
       } else if (drag.kind === 'pen') {
         const pen = editor.pen
@@ -1134,7 +1152,10 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           drag.active = true
           editor.beginGroup()
           if (e.altKey) {
-            editor.duplicate(drag.frames.map((n) => n.id), false)
+            editor.duplicate(
+              drag.frames.map((n) => n.id),
+              false,
+            )
             drag.frames = editor.changeable()
           }
           drag.box = bounds(drag.frames.map(covered))
@@ -1169,7 +1190,11 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             const line = snap(values, lines[axis], tolerance)
             const [first] = values
             if (first === undefined) return line
-            const gap = snap([first], spacings({ ...b, x: b.x + dx, y: b.y + dy }, others, axis).map((at) => ({ at, from: 0, to: 0 })), tolerance)
+            const gap = snap(
+              [first],
+              spacings({ ...b, x: b.x + dx, y: b.y + dy }, others, axis).map((at) => ({ at, from: 0, to: 0 })),
+              tolerance,
+            )
             return gap && (!line || Math.abs(gap) < Math.abs(line)) ? gap : line
           }
           dx += by('x', xs(dx))
@@ -1215,7 +1240,13 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           d.x += snap([...edge('w', b.x + d.x), ...edge('e', b.x + b.w + d.x)], snaps.lines.x, SNAP / view.zoom)
           d.y += snap([...edge('n', b.y + d.y), ...edge('s', b.y + b.h + d.y)], snaps.lines.y, SNAP / view.zoom)
         }
-        const turned = resized(b, h, d, { altKey: e.altKey, shiftKey: e.shiftKey || drag.frames.some((n) => n.keepRatio) }, drag.frames.map((n) => spun(placed(n), -own)))
+        const turned = resized(
+          b,
+          h,
+          d,
+          { altKey: e.altKey, shiftKey: e.shiftKey || drag.frames.some((n) => n.keepRatio) },
+          drag.frames.map((n) => spun(placed(n), -own)),
+        )
         const boxes = turned.map((f) => spun(f, own))
         const r = bounds(turned)
         snapped = !drag.turn ? guides(r, snaps.lines, [...edge('w', r.x), ...edge('e', r.x + r.w)], [...edge('n', r.y), ...edge('s', r.y + r.h)]) : []
@@ -1284,7 +1315,18 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         }
         for (const [to, ids] of moves) editor.apply({ type: 'move', ids, parent: to.id, index: to.children.length })
       }
-      if ((drag?.kind === 'draw' && drag.id) || (drag?.kind === 'guide' && drag.grouped) || drag?.kind === 'resize' || drag?.kind === 'end' || drag?.kind === 'radius' || drag?.kind === 'gap' || drag?.kind === 'rotate' || drag?.kind === 'knot' || drag?.kind === 'image' || (drag?.kind === 'move' && drag.active)) {
+      if (
+        (drag?.kind === 'draw' && drag.id) ||
+        (drag?.kind === 'guide' && drag.grouped) ||
+        drag?.kind === 'resize' ||
+        drag?.kind === 'end' ||
+        drag?.kind === 'radius' ||
+        drag?.kind === 'gap' ||
+        drag?.kind === 'rotate' ||
+        drag?.kind === 'knot' ||
+        drag?.kind === 'image' ||
+        (drag?.kind === 'move' && drag.active)
+      ) {
         editor.endGroup()
       }
       if (drag?.kind === 'move' && !drag.active && !e.shiftKey) {

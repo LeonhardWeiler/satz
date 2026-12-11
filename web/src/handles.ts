@@ -15,14 +15,23 @@ export function spin(p: Point, degrees: number, c: Point = { x: 0, y: 0 }): Poin
   return { x: c.x + k * x + s * y, y: c.y - s * x + k * y }
 }
 
+export const corners = (b: Box) =>
+  (
+    [
+      [0, 0],
+      [b.w, 0],
+      [b.w, b.h],
+      [0, b.h],
+    ] as const
+  ).map(([u, v]) => spin({ x: b.x + u, y: b.y + v }, b.rotation ?? 0, { x: b.x + b.w / 2, y: b.y + b.h / 2 }))
+
 export function upright(b: Box): Box {
-  const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
-  const ps = ([[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]] as const).map(([u, v]) => spin({ x: b.x + u, y: b.y + v }, b.rotation ?? 0, c))
+  const ps = corners(b)
   const [xs, ys] = [ps.map((p) => p.x), ps.map((p) => p.y)]
   return rect({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) })
 }
 
-export function handleAt(view: View, x: number, y: number, { box, line, radii, gaps }: { box?: Box; line?: [Point, Point]; radii?: Point[]; gaps?: Gap[] }) {
+export function handleAt(view: View, x: number, y: number, { box, line, radii, gaps }: { box?: Box | undefined; line?: [Point, Point] | undefined; radii?: Point[] | undefined; gaps?: Gap[] | undefined }) {
   const g = gaps?.findIndex((p) => Math.hypot(p.x - x, p.y - y) <= HANDLE) ?? -1
   const gap = gaps?.[g]
   if (gap) return `gap${gap.axis}${g}`
@@ -49,8 +58,15 @@ export function handleAt(view: View, x: number, y: number, { box, line, radii, g
   const h = !box.w ? '' : near(x, l, HANDLE / 2) ? 'w' : near(x, r, HANDLE / 2) ? 'e' : ''
   if (v && h) return v + h
   if (!within(x, l, r) || !within(y, t, b)) {
-    for (const [cy, v] of [[t, 'n'], [b, 's']] as const) {
-      for (const [cx, h] of [[l, 'w'], [r, 'e']] as const) if (Math.hypot(x - cx, y - cy) <= TURN) return `rotate${v}${h}`
+    for (const [cy, v] of [
+      [t, 'n'],
+      [b, 's'],
+    ] as const) {
+      for (const [cx, h] of [
+        [l, 'w'],
+        [r, 'e'],
+      ] as const)
+        if (Math.hypot(x - cx, y - cy) <= TURN) return `rotate${v}${h}`
     }
     return undefined
   }
@@ -90,7 +106,7 @@ export function portsOf(view: View, n: Box) {
   return { in: at(n.x, n.y + inset), out: at(n.x + n.w, n.y + n.h - inset) }
 }
 
-export function portAt(ports: { in?: Point; out: Point }, x: number, y: number) {
+export function portAt(ports: { in?: Point | undefined; out: Point }, x: number, y: number) {
   const near = (q?: Point) => !!q && Math.abs(q.x - x) <= PORT / 2 + 1 && Math.abs(q.y - y) <= PORT / 2 + 1
   return near(ports.out) ? ('out' as const) : near(ports.in) ? ('in' as const) : undefined
 }

@@ -25,11 +25,7 @@ export const ago = (at: number) => {
 
 const load = (set: (list: Project[]) => void) => projects().then(set, () => set([]))
 
-const Thumb = ({ bytes }: { bytes?: Uint8Array }) => (
-  <span className="home-thumb">
-    {bytes ? <img src={`data:image/png;base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`} alt="" /> : <Icon name="doc" />}
-  </span>
-)
+const Thumb = ({ bytes }: { bytes?: Uint8Array | undefined }) => <span className="home-thumb">{bytes ? <img src={`data:image/png;base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`} alt="" /> : <Icon name="doc" />}</span>
 
 export function Home({ editor, onNew, children }: { editor: Editor; onNew: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -86,9 +82,7 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
           <span className="mark" aria-hidden="true" />
           <h1>Satz</h1>
         </div>
-        {editor.project && (
-          <Button variant="icon" label="Close" tip="Close (Esc)" onClick={back} icon="close" />
-        )}
+        {editor.project && <Button variant="icon" label="Close" tip="Close (Esc)" onClick={back} icon="close" />}
       </header>
       <section className="home-main">
         <h2>Projects</h2>

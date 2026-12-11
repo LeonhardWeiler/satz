@@ -41,7 +41,10 @@ test('type attributes and a text style are set in the text section and edited on
 test('small caps and superscript glyphs are values of case and position and replace the plain ones', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await panel.getByRole('button', { name: 'Type options' }).click()
   const options = page.getByRole('dialog', { name: 'Type options' })
   const textCase = options.getByRole('combobox', { name: 'Case' })
@@ -152,7 +155,10 @@ test('an OpenType feature set on all of a mixed text keeps the other features of
 test('the text panel shows the formatting of the selected text, not of the whole story', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await page.mouse.dblclick(...(await screen(page, 60, 100)))
   await page.keyboard.press('Control+Home')
   await page.keyboard.press('Shift+ArrowRight')
@@ -208,15 +214,16 @@ test('lorem with a count and tab types that many words of lorem ipsum', async ({
   await page.keyboard.press('Tab')
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Control+c')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    'Hi Lorem ipsum dolor. Lorem ipsum dolor sit amet consectetur adipiscing elit sed do. Lorem.',
-  )
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Hi Lorem ipsum dolor. Lorem ipsum dolor sit amet consectetur adipiscing elit sed do. Lorem.')
 })
 
 test('hyphenation is switched per paragraph with its language', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await panel.getByRole('button', { name: 'Type options' }).click()
   const options = page.getByRole('dialog', { name: 'Type options' })
   await options.getByRole('tab', { name: 'Paragraph' }).click()
@@ -235,14 +242,23 @@ test('hyphenation is switched per paragraph with its language', async ({ page })
 test('insets, columns, vertical alignment, baseline grid, max lines, trim and whole point baselines are set in the text frame section', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const frame = panel.getByRole('region', { name: 'Text frame' })
   const field = (name: string) => frame.getByRole('textbox', { name })
   await frame.getByRole('button', { name: 'Frame options' }).click()
   await expect(field('Columns')).toHaveValue('1')
   await expect(field('Baseline grid in pt')).toHaveAttribute('placeholder', 'Off')
   await frame.getByRole('button', { name: 'Inset of each side' }).click()
-  for (const [name, value] of [['Top inset in mm', '2'], ['Columns', '2'], ['Gutter in mm', '5'], ['Baseline grid in pt', '18'], ['Max lines', '3']] as const) {
+  for (const [name, value] of [
+    ['Top inset in mm', '2'],
+    ['Columns', '2'],
+    ['Gutter in mm', '5'],
+    ['Baseline grid in pt', '18'],
+    ['Max lines', '3'],
+  ] as const) {
     await field(name).fill(value)
     await field(name).press('Enter')
   }
@@ -250,7 +266,10 @@ test('insets, columns, vertical alignment, baseline grid, max lines, trim and wh
   await frame.getByRole('checkbox', { name: 'Trim to cap height' }).check()
   await frame.getByRole('checkbox', { name: 'Whole-point baselines' }).check()
   await page.keyboard.press('Escape')
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await expect(field('Top inset in mm')).toHaveValue('2')
   await expect(field('Columns')).toHaveValue('2')
   await expect(field('Gutter in mm')).toHaveValue('5')
@@ -387,14 +406,20 @@ test('ctrl while resizing a text scales its type, and a new format scales the la
   await expect(field('Font size in pt')).toHaveValue('15')
   await page.keyboard.press('Escape')
   await choose(panel.getByRole('combobox', { name: 'Format', exact: true }), 'A6')
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz$/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz$/ })
+    .click()
   await expect(field('X in mm')).toHaveValue('7.09')
   await expect(field('W in mm')).toHaveValue('53.21')
   await expect(field('Font size in pt')).toHaveValue('10.61')
   await page.keyboard.press('Escape')
   await field('W in mm').fill('74')
   await field('W in mm').press('Enter')
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz$/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz$/ })
+    .click()
   await expect(field('X in mm')).toHaveValue('7.09')
   await expect(field('W in mm')).toHaveValue('53.21')
 })
@@ -495,7 +520,10 @@ test('the text and text frame sections set all selected texts and show mixed val
 test('type shortcuts set the size, alignment, style and decoration of the selected texts or of the edited selection', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const size = panel.getByRole('textbox', { name: 'Font size in pt' })
   await expect(size).toHaveValue('14')
   await page.keyboard.press('Control+Shift+Period')
@@ -513,7 +541,10 @@ test('type shortcuts set the size, alignment, style and decoration of the select
   await panel.getByRole('button', { name: 'Type options' }).click()
   await expect(decoration).toHaveText(/Strikethrough$/)
   await page.locator('.menu-backdrop').click({ position: { x: 5, y: 5 } })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await page.mouse.dblclick(...(await screen(page, 60, 100)))
   await page.keyboard.press('Control+Home')
   await page.keyboard.press('Shift+ArrowRight')
@@ -525,7 +556,10 @@ test('type shortcuts set the size, alignment, style and decoration of the select
 test('the type options fit a small window and the canvas moves the text out from under them', async ({ page }) => {
   await open(page)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const [x, y] = await screen(page, 120, 100)
   const before = await pixels(page, x - 20, y - 20, 40, 40)
   await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Type options' }).click()

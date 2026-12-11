@@ -19,25 +19,25 @@ type Line = [{ x: number; y: number }, { x: number; y: number }]
 export type Overlay = {
   accent: string
   bad: string
-  pasteboard?: boolean
+  pasteboard?: boolean | undefined
   selection: (Box | Line)[]
-  editing?: boolean
-  hover?: Box | Line
-  marquee?: Box
-  handles?: Box
-  radii?: { x: number; y: number }[]
-  gaps?: { x: number; y: number; axis: 'x' | 'y' }[]
-  ends?: Line
-  insert?: [{ x: number; y: number }, { x: number; y: number }]
-  pen?: { anchors: { x: number; y: number; hx: number; hy: number }[]; cursor?: { x: number; y: number } } | null
-  text?: { ops: Uint32Array; x: number }[]
-  found?: { ops: Uint32Array; x: number }[]
-  ports?: readonly { x: number; y: number; state: 'threaded' | 'overset' | 'open' }[]
-  vector?: { contours: Contour[]; at: At[]; hover?: At }
-  crop?: { frame: Box; image: Box }
-  grids?: boolean
-  guide?: { x: number } | { y: number }
-  threads?: [{ x: number; y: number }, { x: number; y: number }][]
+  editing?: boolean | undefined
+  hover?: Box | Line | undefined
+  marquee?: Box | undefined
+  handles?: Box | undefined
+  radii?: { x: number; y: number }[] | undefined
+  gaps?: { x: number; y: number; axis: 'x' | 'y' }[] | undefined
+  ends?: Line | undefined
+  insert?: [{ x: number; y: number }, { x: number; y: number }] | undefined
+  pen?: { anchors: { x: number; y: number; hx: number; hy: number }[]; cursor?: { x: number; y: number } | undefined } | null | undefined
+  text?: { ops: Uint32Array; x: number }[] | undefined
+  found?: { ops: Uint32Array; x: number }[] | undefined
+  ports?: readonly { x: number; y: number; state: 'threaded' | 'overset' | 'open' }[] | undefined
+  vector?: { contours: Contour[]; at: At[]; hover?: At | undefined } | undefined
+  crop?: { frame: Box; image: Box } | undefined
+  grids?: boolean | undefined
+  guide?: { x: number } | { y: number } | undefined
+  threads?: [{ x: number; y: number }, { x: number; y: number }][] | undefined
 }
 
 const FIT_PADDING = 64
@@ -47,7 +47,7 @@ const PORT = 10
 const [MOVE, LINE, CLOSE] = [0, 1, 5]
 const edges = ([l = 0, t = 0, r = 0, b = 0]: Iterable<number>) => [l, t, r, b] as const
 
-export type Sheet = { x: number; width: number; height: number; bleed: number; grids?: Grid[]; guides?: Guides }
+export type Sheet = { x: number; width: number; height: number; bleed: number; grids?: Grid[] | undefined; guides?: Guides }
 export type Inked = { width: number; height: number; image: Uint8Array; rect: Box }
 
 export function fitView(sheets: Sheet[], width: number, height: number): View {
@@ -65,10 +65,7 @@ const CROP = [128, 131, 139, 1] as const
 const GRID = [255, 72, 72] as const
 const GUIDE = [0, 170, 255, 0.9] as const
 const FAR = 1e5
-const BLENDS = [
-  'SrcOver', 'Multiply', 'Screen', 'Overlay', 'Darken', 'Lighten', 'ColorDodge', 'ColorBurn',
-  'HardLight', 'SoftLight', 'Difference', 'Exclusion', 'Hue', 'Saturation', 'Color', 'Luminosity',
-] as const
+const BLENDS = ['SrcOver', 'Multiply', 'Screen', 'Overlay', 'Darken', 'Lighten', 'ColorDodge', 'ColorBurn', 'HardLight', 'SoftLight', 'Difference', 'Exclusion', 'Hue', 'Saturation', 'Color', 'Luminosity'] as const
 const INKS = `
 uniform shader cmy;
 uniform shader k;
@@ -121,10 +118,10 @@ export class Renderer {
   private caches: [Caches, Caches, Caches] = [caches(), caches(), caches()]
   private cache = this.caches[0]
   private plates: Surface[] = []
-  private inksEffect?: RuntimeEffect
-  private lut?: Image
-  private imageEffect?: RuntimeEffect
-  private separation?: Image
+  private inksEffect: RuntimeEffect | undefined
+  private lut: Image | undefined
+  private imageEffect: RuntimeEffect | undefined
+  private separation: Image | undefined
   private profile = ''
   private typefaces = new Map<number, Typeface>()
   private fonts = new Map<string, Font>()
@@ -136,25 +133,29 @@ export class Renderer {
   private shown = new Set<number>()
   private recording: Set<number>[] = []
   private recorded = false
-  private scene?: { surface: Surface; key: unknown[] }
+  private scene: { surface: Surface; key: unknown[] } | undefined
   private lists = new Map<string, { version: number; ops: Op[] }>()
   private drawn = new Set<string>()
   private bleed?: { key: string; path: Path }
   private paint: Paint
   private chrome: Paint
 
-  constructor(
-    private ck: CanvasKit,
-    private engine: Engine,
-    private loaded: () => void,
-    private maxImage = Infinity,
-  ) {
+  private ck: CanvasKit
+  private engine: Engine
+  private loaded: () => void
+  private maxImage: number
+
+  constructor(ck: CanvasKit, engine: Engine, loaded: () => void, maxImage = Infinity) {
+    this.ck = ck
+    this.engine = engine
+    this.loaded = loaded
+    this.maxImage = maxImage
     this.paint = new ck.Paint()
     this.paint.setAntiAlias(true)
     this.chrome = this.paint.copy()
   }
 
-  draw(canvas: Canvas, lists: { id: string; x: number; inks?: Inked }[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
+  draw(canvas: Canvas, lists: { id: string; x: number; inks?: Inked | undefined }[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
     const { ck, chrome: paint } = this
     canvas.clear(ck.TRANSPARENT)
     const place = (c: Canvas) => {
@@ -195,7 +196,7 @@ export class Renderer {
         this.drawn.add(key)
         let list = this.lists.get(key)
         if (list?.version !== version) {
-          list = { version, ops: decode((plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id))) }
+          list = { version, ops: decode(plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)) }
           this.lists.set(key, list)
         }
         const { ops } = list
@@ -245,7 +246,10 @@ export class Renderer {
       paint.setStrokeWidth(1 / view.zoom)
       for (const s of sheets) {
         const { x, y } = gridSpans(s)
-        for (const [spans, across] of [[x, s.height], [y, s.width]] as const) {
+        for (const [spans, across] of [
+          [x, s.height],
+          [y, s.width],
+        ] as const) {
           for (const [a, b, m = 0] of spans) {
             const r = spans === x ? ck.XYWHRect(a, m, b - a, across - 2 * m) : ck.XYWHRect(s.x + m, a, across - 2 * m, b - a)
             paint.setColor(ck.Color(...GRID, a === b ? 0.2 : 0.06))
@@ -270,7 +274,10 @@ export class Renderer {
     }
     const faint = new ck.Paint()
     faint.setAlphaf(0.4)
-    for (const [layer, lists] of [[faint, overlay?.found], [null, overlay?.text]] as const) {
+    for (const [layer, lists] of [
+      [faint, overlay?.found],
+      [null, overlay?.text],
+    ] as const) {
       for (const { ops, x } of lists ?? []) {
         canvas.saveLayer(layer ?? undefined)
         canvas.translate(x, 0)
@@ -295,7 +302,12 @@ export class Renderer {
     const b = Math.max(...sheets.map((s) => s.height))
     const off = Math.max(...sheets.map((s) => s.bleed)) + 4 / view.zoom
     const len = 14 / view.zoom
-    for (const [x, y, dx, dy] of [[l, 0, -1, -1], [r, 0, 1, -1], [l, b, -1, 1], [r, b, 1, 1]] as const) {
+    for (const [x, y, dx, dy] of [
+      [l, 0, -1, -1],
+      [r, 0, 1, -1],
+      [l, b, -1, 1],
+      [r, b, 1, 1],
+    ] as const) {
       canvas.drawLine(x + dx * off, y, x + dx * (off + len), y, paint)
       canvas.drawLine(x, y + dy * off, x, y + dy * (off + len), paint)
     }
@@ -369,7 +381,7 @@ export class Renderer {
       .then(done, () => done(null))
   }
 
-  private drawScene(canvas: Canvas, lists: { id: string; x: number; inks?: Inked }[], sheets: Sheet[], view: View, dpr: number, cmyk: boolean, on: number, content: (c: Canvas) => void) {
+  private drawScene(canvas: Canvas, lists: { id: string; x: number; inks?: Inked | undefined }[], sheets: Sheet[], view: View, dpr: number, cmyk: boolean, on: number, content: (c: Canvas) => void) {
     const { ck } = this
     const [, , width, height] = edges(canvas.getDeviceClipBounds())
     const key = [width, height, dpr, view.x, view.y, view.zoom, cmyk, on, ...sheets.flatMap((s) => [s.x, s.width, s.height, s.bleed]), ...lists.flatMap((l) => [l.id, l.x, l.inks?.image, this.engine.listVersion(l.id)])]
@@ -425,20 +437,9 @@ export class Renderer {
     for (const s of plates) s.delete()
   }
 
-  private drawOverlay(
-    canvas: Canvas,
-    view: View,
-    dpr: number,
-    { accent: color, bad, selection, editing, hover, marquee, handles, radii, gaps, ends, pen, insert, ports, threads, vector, crop }: Overlay,
-  ) {
+  private drawOverlay(canvas: Canvas, view: View, dpr: number, { accent: color, bad, selection, editing, hover, marquee, handles, radii, gaps, ends, pen, insert, ports, threads, vector, crop }: Overlay) {
     const { ck, chrome: paint } = this
-    const screen = (b: Box) =>
-      ck.XYWHRect(
-        Math.round(view.x + b.x * view.zoom) + 0.5,
-        Math.round(view.y + b.y * view.zoom) + 0.5,
-        Math.round(b.w * view.zoom),
-        Math.round(b.h * view.zoom),
-      )
+    const screen = (b: Box) => ck.XYWHRect(Math.round(view.x + b.x * view.zoom) + 0.5, Math.round(view.y + b.y * view.zoom) + 0.5, Math.round(b.w * view.zoom), Math.round(b.h * view.zoom))
     const accent = ck.parseColorString(color)
     const at = (x: number, y: number) => [view.x + x * view.zoom, view.y + y * view.zoom] as const
     const square = (x: number, y: number, size: number) => {
@@ -461,8 +462,7 @@ export class Renderer {
     paint.setStyle(ck.PaintStyle.Stroke)
     paint.setColor(accent)
     paint.setStrokeWidth(1)
-    const outline = (b: Box | Line) =>
-      Array.isArray(b) ? canvas.drawLine(...at(b[0].x, b[0].y), ...at(b[1].x, b[1].y), paint) : turned(b, () => canvas.drawRect(screen(b), paint))
+    const outline = (b: Box | Line) => (Array.isArray(b) ? canvas.drawLine(...at(b[0].x, b[0].y), ...at(b[1].x, b[1].y), paint) : turned(b, () => canvas.drawRect(screen(b), paint)))
     if (editing) {
       paint.setStrokeWidth(2)
       selection.forEach(outline)
@@ -505,7 +505,10 @@ export class Renderer {
         knots.forEach((k, i) => {
           const picked = vector.at.some((a) => a[0] === c && a[1] === i)
           if (picked) {
-            for (const [x, y] of [[k.ix, k.iy], [k.ox, k.oy]] as const) {
+            for (const [x, y] of [
+              [k.ix, k.iy],
+              [k.ox, k.oy],
+            ] as const) {
               if (x === k.x && y === k.y) continue
               paint.setStyle(ck.PaintStyle.Stroke)
               paint.setColor(accent)
@@ -780,10 +783,7 @@ export class Renderer {
     const matrix = [a, c, e, b, d, f, 0, 0, 1]
     const colors = p.stops.map((s) => s.color)
     const pos = p.stops.map((s) => s.at)
-    const shader =
-      p.type === 'linear'
-        ? ck.Shader.MakeLinearGradient([0, 0], [1, 0], colors, pos, ck.TileMode.Clamp, matrix)
-        : ck.Shader.MakeRadialGradient([0, 0], 1, colors, pos, ck.TileMode.Clamp, matrix)
+    const shader = p.type === 'linear' ? ck.Shader.MakeLinearGradient([0, 0], [1, 0], colors, pos, ck.TileMode.Clamp, matrix) : ck.Shader.MakeRadialGradient([0, 0], 1, colors, pos, ck.TileMode.Clamp, matrix)
     paint.setColor(ck.BLACK)
     paint.setShader(shader)
     return shader

@@ -34,7 +34,10 @@ test('text is set in a font picked in the text section', async ({ page }) => {
   await add(page, new URL('../../engine/fonts/DMMono-Regular.ttf', import.meta.url).pathname)
   await expect(fonts(page).getByRole('listitem')).toHaveText(['Source Serif 4', 'DM Mono Regular'])
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const font = page.getByRole('complementary', { name: 'Properties' }).getByRole('combobox', { name: 'Font', exact: true })
   await expect(font).toHaveText('Source Serif 4')
   await choose(font, 'DM Mono')
@@ -48,9 +51,7 @@ test('text is set in a font picked in the text section', async ({ page }) => {
 test('a file that is not a font is not added and says why', async ({ page }) => {
   await open(page)
   await add(page, { name: 'notes.ttf', mimeType: 'font/ttf', buffer: Buffer.from('notes') })
-  await expect(
-    page.getByText('Could not add notes.ttf: not a TrueType or OpenType font. Choose a .ttf, .otf, .woff or .woff2 file.'),
-  ).toBeVisible()
+  await expect(page.getByText('Could not add notes.ttf: not a TrueType or OpenType font. Choose a .ttf, .otf, .woff or .woff2 file.')).toBeVisible()
   await expect(fonts(page).getByRole('listitem')).toHaveText(['Source Serif 4'])
 })
 
@@ -58,7 +59,10 @@ test('a text style sets the font of its text', async ({ page }) => {
   await open(page)
   await add(page, new URL('../../engine/fonts/DMMono-Regular.ttf', import.meta.url).pathname)
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const panel = page.getByRole('complementary', { name: 'Properties' })
   await panel.getByTitle('Text style', { exact: true }).first().click()
   await page.getByRole('menuitem', { name: 'New text style' }).click()
@@ -67,14 +71,20 @@ test('a text style sets the font of its text', async ({ page }) => {
   await left.getByRole('button', { name: 'Edit Text style 1' }).click()
   await choose(left.getByRole('group', { name: 'Text style 1' }).getByRole('combobox', { name: 'Font', exact: true }), 'DM Mono')
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await expect(panel.getByRole('combobox', { name: 'Font', exact: true })).toHaveText('DM Mono')
   await expect(panel.getByTitle('Text style', { exact: true })).toContainText('Text style 1')
 })
 
 test('add font at the end of the font select adds a font file', async ({ page }) => {
   await open(page)
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const font = page.getByRole('complementary', { name: 'Properties' }).getByRole('combobox', { name: 'Font', exact: true })
   await font.click()
   const chooser = page.waitForEvent('filechooser')
@@ -88,13 +98,19 @@ test('the axes of a variable font are set in the type options and drawn', async 
   await open(page)
   await add(page, new URL('../src/fonts/hanken-grotesk-latin.woff2', import.meta.url).pathname)
   await page.getByRole('tab', { name: 'Layers' }).click()
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const panel = page.getByRole('complementary', { name: 'Properties' })
   const options = page.getByRole('dialog', { name: 'Type options' })
   await panel.getByRole('button', { name: 'Type options' }).click()
   await expect(options.getByRole('tab', { name: 'Variable' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await choose(panel.getByRole('combobox', { name: 'Font', exact: true }), 'Hanken Grotesk')
   const [[x0, y0], [x1, y1]] = [await screen(page, 15, 95), await screen(page, 133, 125)]
   const ink = async () => (await pixels(page, x0, y0, x1 - x0, y1 - y0)).filter(([r, g, b]) => r + g + b < 384).length

@@ -1,4 +1,5 @@
 use crate::doc::Preset;
+use std::fmt::Write;
 
 const PAGE: &[u8] = b" 0 obj\n<</Type/Page/";
 const STATE: &[u8] = b" 0 obj\n<</Type/ExtGState";
@@ -38,7 +39,10 @@ pub fn pdfx(mut pdf: Vec<u8>, preset: Preset, rgb: bool, title: &str, date: &str
             "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>",
         ),
     };
-    let utf16: String = title.encode_utf16().map(|u| format!("{u:04X}")).collect();
+    let utf16 = title.encode_utf16().fold(String::new(), |mut s, u| {
+        let _ = write!(s, "{u:04X}");
+        s
+    });
     let xml_title = title
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -152,18 +156,19 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
     let mut xref = String::from("xref\n");
     for (n, body) in &objects {
         if *n == size {
-            xref += &format!("{size} {fresh}\n");
+            let _ = writeln!(xref, "{size} {fresh}");
         }
         if *n < size {
-            xref += &format!("{n} 1\n");
+            let _ = writeln!(xref, "{n} 1");
         }
-        xref += &format!("{:010} 00000 n \n", pdf.len());
+        let _ = writeln!(xref, "{:010} 00000 n ", pdf.len());
         pdf.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
         pdf.extend_from_slice(body);
         pdf.extend_from_slice(b"\nendobj\n");
     }
     let at = pdf.len();
-    xref += &format!(
+    let _ = write!(
+        xref,
         "trailer\n<</Size {}/Root {root} 0 R/Info {} 0 R/Prev {prev}{id}>>\nstartxref\n{at}\n%%EOF\n",
         size + fresh,
         size + 3

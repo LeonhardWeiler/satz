@@ -5,6 +5,7 @@ import { smooth } from './vector'
 import { Button, Keys, Menu, MenuItem } from './controls'
 import type { ActionId } from './commands'
 import { keysFor } from './keys'
+import { closedByLeaving } from './Popover'
 
 type Entry = { tool: Tool; label: string; action?: ActionId; icon: IconName }
 
@@ -30,16 +31,7 @@ const EYEDROPPER: Entry = { tool: 'eyedropper', label: 'Eyedropper', action: 'ey
 
 function ToolButton({ entry, active, editor }: { entry: Entry; active: Tool; editor: Editor }) {
   const { tool, label, action, icon } = entry
-  return (
-    <Button
-      variant="tool"
-      aria-pressed={active === tool}
-      label={label}
-      action={action}
-      onClick={() => editor.setTool(tool)}
-      icon={icon}
-    />
-  )
+  return <Button variant="tool" aria-pressed={active === tool} label={label} action={action} onClick={() => editor.setTool(tool)} icon={icon} />
 }
 
 export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage: () => void }) {
@@ -57,24 +49,26 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
     return (
       <div className="toolbar" role="toolbar" aria-label="Path tools">
         {POINTS.map(({ mode, label, key, icon }) => (
-          <Button
-            key={mode}
-            variant="tool"
-            aria-pressed={vector.mode === mode}
-            label={label}
-            tip={`${label} (${key})`}
-            onClick={() => editor.set({ vector: { ...vector, mode } })}
-            icon={icon}
-          />
+          <Button key={mode} variant="tool" aria-pressed={vector.mode === mode} label={label} tip={`${label} (${key})`} onClick={() => editor.set({ vector: { ...vector, mode } })} icon={icon} />
         ))}
-        {([['Smooth point', 'smooth', true], ['Corner point', 'corner', false]] as const).map(([label, icon, on]) => (
+        {(
+          [
+            ['Smooth point', 'smooth', true],
+            ['Corner point', 'corner', false],
+          ] as const
+        ).map(([label, icon, on]) => (
           <Button
             key={icon}
             variant="tool"
             label={label}
             tip={`${label} (Ctrl click a point)`}
             disabled={!vector.at.length}
-            onClick={() => editor.setKnots(vector.at.reduce((cs, at) => smooth(cs, at, on), editor.knots()), vector.at)}
+            onClick={() =>
+              editor.setKnots(
+                vector.at.reduce((cs, at) => smooth(cs, at, on), editor.knots()),
+                vector.at,
+              )
+            }
             icon={icon}
           />
         ))}
@@ -89,28 +83,9 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
     <div className="toolbar" role="toolbar" aria-label="Tools">
       <ToolButton entry={MOVE} active={active} editor={editor} />
       <ToolButton entry={FRAME} active={active} editor={editor} />
-      <div
-        ref={group}
-        className="tool-group"
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && open) {
-            e.stopPropagation()
-            setOpen(false)
-          }
-        }}
-      >
+      <div ref={group} className="tool-group" {...closedByLeaving(open, () => setOpen(false))}>
         <ToolButton entry={shape} active={active} editor={editor} />
-        <Button
-          className="tool-more"
-          label="Shape tools"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          icon="chevron"
-        />
+        <Button className="tool-more" label="Shape tools" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} icon="chevron" />
         {open && (
           <Menu anchor={() => group.current!.getBoundingClientRect()} side="top" className="shapes" label="Shape tools">
             {SHAPES.map(({ tool, label, action, icon }) => (

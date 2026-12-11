@@ -25,7 +25,7 @@ impl Doc {
         Clip {
             id,
             meta,
-            text: self.text(id).map(|t| t.to_delta()).unwrap_or_default(),
+            text: self.text(id).map_or_default(|t| t.to_delta()),
             children: self
                 .children(id)
                 .into_iter()
@@ -141,10 +141,10 @@ impl Doc {
         Ok(())
     }
 
-    pub(super) fn duplicate(&self, ids: Vec<String>) -> Res<Vec<String>> {
+    pub(super) fn duplicate(&self, ids: &[String]) -> Res<Vec<String>> {
         let mut out = Vec::new();
         let mut clips = Vec::new();
-        for id in self.sorted(&ids)?.into_iter().rev() {
+        for id in self.sorted(ids)?.into_iter().rev() {
             let parent = self.tree.parent(id).ok_or(Error::NoParent)?;
             let clip = self.clip(id);
             let copy = self.paste(&clip, parent, self.index(id) + 1)?;
@@ -157,9 +157,9 @@ impl Doc {
         Ok(out)
     }
 
-    pub(super) fn copy(&mut self, ids: Vec<String>) -> Res<Vec<String>> {
+    pub(super) fn copy(&mut self, ids: &[String]) -> Res<Vec<String>> {
         self.clipboard = self
-            .sorted(&ids)?
+            .sorted(ids)?
             .into_iter()
             .map(|id| (self.clip(id), self.tree.parent(id).and_then(parent_node)))
             .collect();
@@ -168,30 +168,28 @@ impl Doc {
 
     pub(super) fn paste_clipboard(
         &self,
-        above: Vec<String>,
+        above: &[String],
         page: Option<String>,
     ) -> Res<Vec<String>> {
-        let above = self.sorted(&above)?.pop();
+        let above = self.sorted(above)?.pop();
         let page = page.map(|p| self.sheet(&p)).transpose()?;
         let mut out = Vec::new();
         let mut pasted = Vec::new();
         for (i, (clip, from)) in self.clipboard.iter().enumerate() {
-            let (parent, index) = match above {
-                Some(a) => (
+            let (parent, index) = if let Some(a) = above {
+                (
                     self.tree.parent(a).ok_or(Error::NoParent)?,
                     self.index(a) + 1 + i,
-                ),
-                None => {
-                    let p = from
-                        .filter(|&p| {
-                            self.node(&p.to_string()).is_ok()
-                                && page.is_none_or(|g| self.root(p) == g)
-                        })
-                        .or(page)
-                        .or_else(|| self.pages().first().copied())
-                        .ok_or(Error::NoPage)?;
-                    (p.into(), self.children(p).len())
-                }
+                )
+            } else {
+                let p = from
+                    .filter(|&p| {
+                        self.node(&p.to_string()).is_ok() && page.is_none_or(|g| self.root(p) == g)
+                    })
+                    .or(page)
+                    .or_else(|| self.pages().first().copied())
+                    .ok_or(Error::NoPage)?;
+                (p.into(), self.children(p).len())
             };
             let copy = self.paste(clip, parent, index)?;
             self.meta(copy).delete(OVERRIDE_OF).map_err(err)?;

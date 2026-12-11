@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type FocusEvent, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 export type Anchor = () => DOMRect
@@ -86,8 +86,7 @@ export function Popover({
       const a = latest.current()
       const { offsetWidth: w, offsetHeight: h } = el
       const [vw, vh] = [window.innerWidth, window.innerHeight]
-      const [x, y] =
-        side === 'top' || side === 'bottom' ? [a.left + w <= vw - MARGIN ? a.left : a.right - w, flip(a.top, a.bottom, h, vh, side === 'bottom')] : [flip(a.left, a.right, w, vw, side === 'right'), a.top]
+      const [x, y] = side === 'top' || side === 'bottom' ? [a.left + w <= vw - MARGIN ? a.left : a.right - w, flip(a.top, a.bottom, h, vh, side === 'bottom')] : [flip(a.left, a.right, w, vw, side === 'right'), a.top]
       el.style.left = `${shift(x, w, vw)}px`
       el.style.top = `${shift(y, h, vh)}px`
     }
@@ -149,3 +148,15 @@ export function Modal({ ref: outer, onClose, ...props }: { ref?: RefObject<HTMLD
     />
   )
 }
+
+export const closedByLeaving = (open: boolean, close: () => void) => ({
+  onBlur: (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) close()
+  },
+  onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation()
+      close()
+    }
+  },
+})

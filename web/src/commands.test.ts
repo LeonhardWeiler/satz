@@ -2,7 +2,6 @@ import { expect, test } from 'vite-plus/test'
 import { ACTION_LIST, ACTIONS } from './commands'
 import type { Editor } from './editor'
 
-
 test('every shortcut is canonical and belongs to one action', () => {
   const keys = ACTION_LIST.map((a) => a.keys).filter(Boolean)
   expect(keys.filter((k) => !/^(Ctrl )?(Alt )?(Shift )?\S+$/.test(k))).toEqual([])
@@ -36,7 +35,10 @@ test('page commands on an open master act on that master', () => {
   } as unknown as Editor
   ACTIONS.deleteSelectedPages.run(editor)
   ACTIONS.duplicatePage.run(editor)
-  expect(applied).toEqual([{ type: 'deleteMaster', id: 'm' }, { type: 'addMaster', like: 'm', layers: true }])
+  expect(applied).toEqual([
+    { type: 'deleteMaster', id: 'm' },
+    { type: 'addMaster', like: 'm', layers: true },
+  ])
 })
 
 test('add page goes after the last page selected in the overview, else after the current page', () => {

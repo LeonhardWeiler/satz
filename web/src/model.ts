@@ -12,9 +12,7 @@ export { BINDABLE, STYLED } from './types'
 export type Resizing = 'autoWidth' | 'autoHeight' | 'fixedSize'
 export function textSizing({ horizontal, vertical }: Sizing, mode: Resizing): Sizing {
   const width = horizontal === 'hug' ? 'fixed' : horizontal
-  return mode === 'autoWidth' ? { horizontal: 'hug', vertical: 'hug' }
-    : mode === 'autoHeight' ? { horizontal: width, vertical: 'hug' }
-    : { horizontal: width, vertical: vertical === 'fill' ? 'fill' : 'fixed' }
+  return mode === 'autoWidth' ? { horizontal: 'hug', vertical: 'hug' } : mode === 'autoHeight' ? { horizontal: width, vertical: 'hug' } : { horizontal: width, vertical: vertical === 'fill' ? 'fill' : 'fixed' }
 }
 
 export const isOpen = (n: Node) => n.kind === 'shape' && n.shape === 'path' && !n.path.includes(5)

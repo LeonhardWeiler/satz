@@ -47,7 +47,15 @@ struct Entry {
     format: Format,
     bytes: LoroBinaryValue,
     source: Option<(Rc<Entry>, [f32; 3])>,
+    #[expect(
+        clippy::option_option,
+        reason = "None is not decoded yet, Some(None) failed to decode"
+    )]
     pixels: RefCell<Option<Option<Rc<Pixmap>>>>,
+    #[expect(
+        clippy::option_option,
+        reason = "None is not converted yet, Some(None) has no CMYK"
+    )]
     cmyk: RefCell<Option<Option<Pixels>>>,
     small: RefCell<Option<(u32, Pixels)>>,
     pdf: RefCell<HashMap<PdfKey, Option<krilla::image::Image>>>,
@@ -302,7 +310,7 @@ pub fn forget(keep: &[String]) {
             e.small.take();
             e.pdf.take();
         }
-    })
+    });
 }
 
 pub fn retain(keep: &[String]) {
@@ -316,7 +324,7 @@ pub fn retain(keep: &[String]) {
                 IDS.with_borrow_mut(|ids| ids.remove(&e.info.hash));
             }
         }
-    })
+    });
 }
 
 fn space(format: Format, bytes: &[u8]) -> Space {
@@ -475,8 +483,8 @@ pub fn pixmap(id: u32) -> Option<Rc<Pixmap>> {
             let premultiplied = rgba
                 .chunks(4)
                 .flat_map(|p| {
-                    let a = p[3] as u32;
-                    let m = |c: u8| ((c as u32 * a + 127) / 255) as u8;
+                    let a = u32::from(p[3]);
+                    let m = |c: u8| ((u32::from(c) * a + 127) / 255) as u8;
                     [m(p[0]), m(p[1]), m(p[2]), p[3]]
                 })
                 .collect();
@@ -528,9 +536,10 @@ fn rgba(e: &Entry) -> Option<(Vec<u8>, u32, u32)> {
     let [k, m, o] = factors(*adjust);
     let o = o * 255.0 + 0.5;
     for p in rgba.as_chunks_mut::<4>().0 {
-        let l = m * (0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32);
+        let l =
+            m * (0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2]));
         for v in &mut p[..3] {
-            *v = (k * *v as f32 - l + o) as u8;
+            *v = (k * f32::from(*v) - l + o) as u8;
         }
     }
     Some((rgba, w, h))
@@ -642,7 +651,7 @@ fn shrink(c: &Pixels, f: u32) -> Pixels {
             {
                 let px = c.color[k * i..k * i + k].iter().chain([&c.alpha[i]]);
                 for (s, &v) in sum.iter_mut().zip(px) {
-                    *s += v as u32;
+                    *s += u32::from(v);
                 }
             }
             let avg = sum.map(|s| ((s + n / 2) / n) as u8);

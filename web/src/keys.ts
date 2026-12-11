@@ -45,7 +45,7 @@ export const keysFor = (id: string) => {
   const a = actionOf(id)
   return a ? keysOf(a) : ''
 }
-export const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
+const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
 
 export const keyWatchers = new Set<(e: KeyboardEvent) => void>()
 
@@ -114,9 +114,7 @@ function context(editor: Editor, e: KeyboardEvent) {
 }
 
 const allowed = (editor: Editor, a: Action, combo: string, field: boolean, text: boolean) =>
-  !a.native &&
-  (a.typing === 'any' || (!field && (!text || a.typing === 'text') && (!editor.overview || combo.startsWith('Ctrl') || a.group === 'View'))) &&
-  able(editor, a)
+  !a.native && (a.typing === 'any' || (!field && (!text || a.typing === 'text') && (!editor.overview || combo.startsWith('Ctrl') || a.group === 'View'))) && able(editor, a)
 
 export function onKey(editor: Editor, e: KeyboardEvent) {
   if (ignored(e) || e.isComposing || editor.dragging) return
