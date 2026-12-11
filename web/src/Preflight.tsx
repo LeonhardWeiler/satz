@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ui } from './commands'
 import { Button, Check, FOCUSABLE, Field, Section, Select, useMore } from './controls'
 import { useEditor, type Editor } from './editor'
 import { length, useSettings } from './settings'
@@ -140,7 +139,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
   const show = (i: Issue) => {
     editor.showPage(i.page)
     editor.set({ selection: [i.layer] })
-    ui.fitSelection()
+    editor.viewport?.fitSelection()
   }
   const set = (patch: Partial<Editor['inks']>) => editor.set({ inks: { ...inks, ...patch } })
   const plate = (bit: number, name: string, cls: string) => (

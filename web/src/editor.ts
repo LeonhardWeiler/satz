@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { Engine } from './engine/engine'
-import { textSizing, type Command, type Container, type Modes, type Node, type Page, type Palette, type Resizing, type Scope, type Sheet, type Snapshot, type TextNode, type Typeface, type Version } from './model'
+import { textSizing, type Command, type Props, type Container, type Modes, type Node, type Page, type Palette, type Resizing, type Scope, type Sheet, type Snapshot, type TextNode, type Typeface, type Version } from './model'
 import type { Previewed } from './exportWorker'
 import type { Handle } from './file'
 import { penPath, type Anchor } from './pen'
@@ -9,10 +9,16 @@ import type { Box } from './renderer'
 import { index, type Entry } from './select'
 import { contours, toPath, type At, type Contour } from './vector'
 import type { Editing } from './textEdit'
+import type { Format } from './Preflight'
+import { matches, NO_QUERY, type Match, type Query } from './find'
 
 export type Shape = 'rect' | 'line' | 'ellipse' | 'polygon' | 'star'
 export type Tool = 'move' | 'frame' | 'text' | 'pen' | 'eyedropper' | 'table' | Shape
 export type Pen = { id: string; anchors: Anchor[] }
+export type Dialog = 'palette' | 'help' | 'settings' | 'history'
+export type Menu = { x: number; y: number; sub?: 'transform' | 'table' | 'zoom' }
+export type Viewport = { fit(): void; fitSelection(): void; zoomTo(zoom: number): void; zoomBy(factor: number): void }
+export const SHOWN = { left: false, right: false, leftNarrow: true, rightNarrow: true, ui: false, rulers: false }
 
 export { MM } from './types'
 import { ANCHOR, PT_PER_IN } from './types'
@@ -130,7 +136,18 @@ export class Editor {
   readonly dragging: boolean = false
   pointer: Point | undefined
   readonly editing: Editing | null = null
-  readonly found: { story: string; at: number; end: number }[] = []
+  readonly finding: boolean = false
+  readonly query: Query = NO_QUERY
+  private matched: { snapshot: Snapshot; query: Query; found: Match[] } | null = null
+  readonly dialog: Dialog | null = null
+  readonly menu: Menu | null = null
+  readonly starting: boolean = false
+  readonly exporting: boolean = false
+  readonly format: Format = 'pdf'
+  readonly hidden = SHOWN
+  readonly tab: 'Layers' | 'Assets' = 'Layers'
+  readonly style: Props = {}
+  readonly viewport: Viewport | null = null
   readonly threading: { id: string; before: boolean } | null = null
   readonly placing: { hash: string; name: string; w: number; h: number; url: string }[] = []
   readonly pageId: string
@@ -162,6 +179,19 @@ export class Editor {
   private savedAt: string
   private listeners = new Set<() => void>()
   private pointed = new Set<() => void>()
+
+  view(viewport: Viewport | null) {
+    this.w.viewport = viewport
+  }
+
+  get found(): Match[] {
+    if (!this.finding) return []
+    const m = this.matched
+    if (m?.snapshot === this.snapshot && m.query === this.query) return m.found
+    const found = matches(this.snapshot, this.query)
+    this.matched = { snapshot: this.snapshot, query: this.query, found }
+    return found
+  }
 
   private get w() {
     return this as { -readonly [K in keyof Editor]: Editor[K] }
@@ -457,7 +487,16 @@ export class Editor {
         | 'cropping'
         | 'inks'
         | 'previewed'
-        | 'found'
+        | 'finding'
+        | 'query'
+        | 'dialog'
+        | 'menu'
+        | 'starting'
+        | 'exporting'
+        | 'format'
+        | 'hidden'
+        | 'tab'
+        | 'style'
         | 'home'
         | 'project'
         | 'autosaves'

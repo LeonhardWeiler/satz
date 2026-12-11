@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CanvasKit, Surface } from 'canvaskit-wasm'
+import { matches, REDUCED_MOTION } from './media'
 import { CLIP, MM, bounds, ends, insertion, timed, useEditor, type Editor, type Point, type Tool } from './editor'
 import type { Container, NewKind, Node, Page, TextNode } from './model'
 import { radii, rounded } from './model'
@@ -16,7 +17,6 @@ import { handleTextKey, insert, select, wordAt } from './textEdit'
 import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
-import { ui } from './commands'
 import { isTyping } from './keys'
 
 const DRAG = 3
@@ -588,7 +588,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       settle()
       target = to
       fits = fitting
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settle()
+      if (matches(REDUCED_MOTION)) return settle()
       const from = { ...view }
       const start = performance.now()
       const step = (t: number) => {
@@ -1418,7 +1418,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     }
     const center = () => [canvas.clientWidth / 2, canvas.clientHeight / 2] as const
     const selBounds = () => (editor.selection.length ? bounds(editor.selected().map(placed)) : undefined)
-    Object.assign(ui, {
+    editor.view({
       fit: viewKey(() => glide(fitView(editor.sheets, canvas.clientWidth, canvas.clientHeight), true)),
       fitSelection: viewKey(() => {
         const sel = selBounds()
@@ -1487,6 +1487,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     theme.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     document.fonts.addEventListener('loadingdone', restyle)
     return () => {
+      editor.view(null)
       theme.disconnect()
       document.fonts.removeEventListener('loadingdone', restyle)
       cancelAnimationFrame(frame)
