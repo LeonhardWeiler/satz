@@ -186,9 +186,9 @@ function PaintRow({
           ? [named(variable ? variable.name : 'Missing variable', undefined, <Icon name="drop" size={12} />), opacity]
           : solid
             ? [
-                <label className="field" title={mode === 'cmyk' ? 'C M Y K' : undefined}>
+                <div className="field" title={mode === 'cmyk' ? 'C M Y K' : undefined}>
                   <NameInput label={`${title} value`} value={colorText(c, scope)} onCommit={typed} />
-                </label>,
+                </div>,
                 opacity,
               ]
             : [

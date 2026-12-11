@@ -308,7 +308,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           <Button
             variant="tool"
             className="zoom"
-            label="Zoom"
+            label={`Zoom ${zoom}%`}
             aria-haspopup="menu"
             aria-expanded={menu?.sub === 'zoom'}
             onClick={(e) => {

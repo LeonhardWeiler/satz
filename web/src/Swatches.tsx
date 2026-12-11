@@ -63,9 +63,6 @@ export function Swatches({ editor }: { editor: Editor }) {
                 e.preventDefault()
                 setMenu({ x: e.clientX, y: e.clientY, id: s.id })
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && renaming !== s.id) setEditing(s.id)
-              }}
             >
               {renaming === s.id ? (
                 <div className="swatch-option" onBlur={() => setRenaming(null)}>

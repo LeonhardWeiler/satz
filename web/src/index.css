@@ -513,7 +513,7 @@ textarea {
   border-bottom: 1px solid var(--border);
 }
 
-.section h3 {
+.section-header > :is(h2, h3) {
   flex: 1;
   margin: 0;
   padding: 0 12px;

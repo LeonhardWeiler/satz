@@ -70,13 +70,16 @@ export default defineConfig({
   test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'] },
   lint: {
     ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'test-results', 'playwright-report'],
-    plugins: ['eslint', 'oxc', 'react', 'unicorn', 'typescript'],
+    plugins: ['eslint', 'oxc', 'react', 'unicorn', 'typescript', 'jsx-a11y'],
     jsPlugins: ['./lint/index.ts'],
     categories: { correctness: 'error', suspicious: 'error', perf: 'error' },
     options: { typeAware: true },
     env: { browser: true },
     rules: {
       'react/jsx-key': 'off',
+      'jsx-a11y/no-autofocus': 'off',
+      'jsx-a11y/prefer-tag-over-role': 'off',
+      'jsx-a11y/label-has-associated-control': ['error', { controlComponents: ['NameInput'] }],
       'eslint/no-control-regex': 'off',
       'eslint/no-shadow': 'off',
       'eslint/no-await-in-loop': 'off',
@@ -170,6 +173,10 @@ export default defineConfig({
       { files: ['src/editor.ts', 'src/editor.test.ts'], rules: { 'eslint/no-restricted-properties': ['error', { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
       { files: ['src/**'], excludeFiles: ['src/settings.ts'], rules: { 'eslint/no-restricted-globals': ['error', { name: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
       { files: ['src/ContextMenu.tsx'], rules: { 'react/no-array-index-key': 'off' } },
+      {
+        files: ['src/controls.tsx', 'src/Popover.tsx', 'src/Find.tsx', 'src/Paints.tsx', 'src/Overview.tsx'],
+        rules: Object.fromEntries(['no-noninteractive-element-interactions', 'no-static-element-interactions', 'click-events-have-key-events', 'interactive-supports-focus'].map((r) => [`jsx-a11y/${r}`, 'off'])),
+      },
       { files: ['e2e/**', 'shots/**', 'src/**/*.test.ts', 'lint/**/*.test.ts', 'playwright.config.ts', 'shots/playwright.config.ts'], rules: { 'satz/no-test-timing': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/ColorPicker.tsx', 'src/Canvas.tsx'], rules: { 'satz/no-hex-color': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/controls.tsx'], rules: { 'satz/primitives': 'error' } },

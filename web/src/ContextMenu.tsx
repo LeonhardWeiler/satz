@@ -21,7 +21,7 @@ export type Item = {
 
 export const actionItem = (editor: Editor, a: Action, label = a.title): Item => ({ label, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger })
 
-export function ContextMenu({ anchor, side = 'right', label, items, search, onClose }: { anchor: Anchor; side?: 'right' | 'bottom'; label: string; items: (Item | null)[]; search?: boolean | undefined; onClose: () => void }) {
+export function ContextMenu({ id, anchor, side = 'right', label, items, search, onClose }: { id?: string; anchor: Anchor; side?: 'right' | 'bottom'; label: string; items: (Item | null)[]; search?: boolean | undefined; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -41,7 +41,7 @@ export function ContextMenu({ anchor, side = 'right', label, items, search, onCl
   }, [back])
   return (
     <div className="menu-backdrop" onContextMenu={(e) => e.preventDefault()}>
-      <Menu anchor={anchor} side={side} ref={ref} tabIndex={-1} className={radio ? undefined : 'plain'} style={side === 'bottom' ? { minWidth: anchor().width } : undefined} label={label} onClose={onClose}>
+      <Menu id={id} anchor={anchor} side={side} ref={ref} tabIndex={-1} className={radio ? undefined : 'plain'} style={side === 'bottom' ? { minWidth: anchor().width } : undefined} label={label} onClose={onClose}>
         {search && (
           <input
             className="menu-search"

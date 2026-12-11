@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { createContext, Fragment, use, useId, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { ACTIONS, type ActionId } from './commands'
 import { keyName } from './keys'
@@ -353,6 +353,7 @@ export function Select<T extends string>({
   onChange: (v: T) => void
 }) {
   const ref = useRef<HTMLButtonElement>(null)
+  const menu = useId()
   const [host, setHost] = useState<Element | null>(null)
   const open = (e: { currentTarget: Element }) => setHost(e.currentTarget.closest('dialog') ?? document.body)
   return (
@@ -363,6 +364,7 @@ export function Select<T extends string>({
         className={wide ? 'select wide' : 'select'}
         role="combobox"
         aria-label={label}
+        aria-controls={host ? menu : undefined}
         aria-expanded={!!host}
         aria-haspopup="menu"
         disabled={Object.keys(options).length < 2 && value !== null}
@@ -383,6 +385,7 @@ export function Select<T extends string>({
       {host &&
         createPortal(
           <ContextMenu
+            id={menu}
             anchor={() => ref.current!.getBoundingClientRect()}
             side="bottom"
             label={label}
@@ -441,12 +444,15 @@ export function FontSelect({ label, faces, missing = [], value, compact, onAdd, 
   )
 }
 
+export const SectionLevel = createContext<'h2' | 'h3'>('h3')
+
 export function Section({ title, onAdd, actions, children }: { title: string; onAdd?: (e: MouseEvent<HTMLButtonElement>) => void; actions?: ReactNode; children?: ReactNode }) {
   const add = `Add ${title.toLowerCase().replace(/s$/, '')}`
+  const level = use(SectionLevel)
   return (
     <section className="section" aria-label={title}>
       <header className="section-header">
-        <h3>{title}</h3>
+        {level === 'h2' ? <h2>{title}</h2> : <h3>{title}</h3>}
         {actions}
         {onAdd && (
           <Button
