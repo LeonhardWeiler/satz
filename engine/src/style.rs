@@ -130,7 +130,10 @@ impl Fill {
         let [a, b, c, d, ..] = self.transform.map(f64::from);
         let across = (w * a).hypot(h * b);
         let down = (w * c).hypot(h * d);
-        Some((f64::from(info.width) / across).min(f64::from(info.height) / down) * crate::doc::PT_PER_IN)
+        Some(
+            (f64::from(info.width) / across).min(f64::from(info.height) / down)
+                * crate::doc::PT_PER_IN,
+        )
     }
 }
 

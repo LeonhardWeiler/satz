@@ -1,4 +1,4 @@
-use crate::color::{Ink, apart, preview_pixels, separate_pixels};
+use crate::color::{Ink, apart, byte, preview_pixels, separate_pixels, unit};
 use crate::display_list::{Op, recolor};
 use crate::image::{self, plate};
 use crate::raster::rasterize;
@@ -116,7 +116,7 @@ impl Inks {
 }
 
 fn rgb_of(p: &[u8]) -> [f32; 3] {
-    [p[0], p[1], p[2]].map(|v| v as f32 / 255.0)
+    [p[0], p[1], p[2]].map(unit)
 }
 
 #[wasm_bindgen]
@@ -160,7 +160,7 @@ impl Inks {
                         .enumerate()
                         .filter(|(p, _)| on & 1 << p != 0)
                     {
-                        let v = plate[i] as f32 / 255.0;
+                        let v = unit(plate[i]);
                         let alt = if p < 4 {
                             std::array::from_fn(|k| if k == p { 1.0 } else { 0.0 })
                         } else {
@@ -170,7 +170,7 @@ impl Inks {
                             c[k] += v * alt[k];
                         }
                     }
-                    c.map(|v| (v.min(1.0) * 255.0).round() as u8)
+                    c.map(byte)
                 })
                 .collect();
             for (o, p) in out.chunks_mut(4).zip(preview_pixels(&cmyk).chunks(3)) {

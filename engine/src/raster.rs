@@ -1,3 +1,4 @@
+use crate::color::{byte, unit};
 use crate::display_list::{CUBIC, LINE, MOVE, Op, Paint as ListPaint, close};
 use crate::geom;
 use crate::text::outline;
@@ -199,8 +200,8 @@ fn means(s: [u32; 4], mean: &[u8]) -> [u8; 4] {
 pub fn tint(px: &mut Pixmap, color: [f32; 4]) {
     let by_coverage: Vec<[u8; 4]> = (0..=255)
         .map(|v| {
-            let a = v as f32 / 255.0 * color[3];
-            let c = |x: f32| (x * a * 255.0).round() as u8;
+            let a = unit(v) * color[3];
+            let c = |x: f32| byte(x * a);
             [c(color[0]), c(color[1]), c(color[2]), c(1.0)]
         })
         .collect();
@@ -556,9 +557,9 @@ mod tests {
             let mut t = px.clone();
             tint(&mut t, color);
             for (v, p) in t.data().chunks(4).enumerate() {
-                let a = v as f32 / 255.0 * color[3];
-                let c = |c: usize| (color[c] * a * 255.0).round() as u8;
-                assert_eq!(p, [c(0), c(1), c(2), (a * 255.0).round() as u8]);
+                let a = unit(v as u8) * color[3];
+                let c = |c: usize| byte(color[c] * a);
+                assert_eq!(p, [c(0), c(1), c(2), byte(a)]);
             }
         }
     }

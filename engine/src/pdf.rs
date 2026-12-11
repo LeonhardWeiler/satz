@@ -1,4 +1,4 @@
-use crate::color::{ColorMode, Ink};
+use crate::color::{ColorMode, Ink, byte};
 use crate::display_list::{CUBIC, LINE, MOVE, Op, Paint, Shadow, Stop as ListStop, close, recolor};
 use crate::doc::Preset;
 use crate::geom::segments;
@@ -577,10 +577,6 @@ fn fill(p: &Paint, preset: Preset) -> Fill {
         opacity,
         rule: FillRule::NonZero,
     }
-}
-
-fn byte(v: f32) -> u8 {
-    (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
 fn process(c: [f32; 4]) -> cmyk::Color {
