@@ -204,7 +204,11 @@ test('a band selects pages or masters, shift click adds a range, the selection d
     await page.keyboard.press('Escape')
   }
   const region = await overview(page)
-  const order = (name: string) => region.getByRole('listbox', { name }).getByRole('option').evaluateAll((es) => es.map((e) => e.id))
+  const order = (name: string) =>
+    region
+      .getByRole('listbox', { name })
+      .getByRole('option')
+      .evaluateAll((es) => es.map((e) => e.id))
   const before = await order('Pages')
   const pages = region.getByRole('listbox', { name: 'Pages' })
   const band = async (from: [number, number], to: Locator) => {

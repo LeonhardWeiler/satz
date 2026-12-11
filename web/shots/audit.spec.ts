@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test'
 import { asset, example, OUT, props, rest, section, select, start, test } from './lib'
 
 const FILE = `${OUT}/audit.txt`
-const BOX = '.field, .select, .segmented, .tabs, .button, .primary, .icon-button, .swatch, input:not([type=checkbox]), [role=slider], canvas, .check, .bound-name, [role=option], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], textarea, [role=treeitem] > div, .settings-card, .pal-it, .format, .layer, .iss, h2 + .icon-button'
+const BOX =
+  '.field, .select, .segmented, .tabs, .button, .primary, .icon-button, .swatch, input:not([type=checkbox]), [role=slider], canvas, .check, .bound-name, [role=option], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], textarea, [role=treeitem] > div, .settings-card, .pal-it, .format, .layer, .iss, h2 + .icon-button'
 
 type RGB = [number, number, number]
 type RGBA = [number, number, number, number]
@@ -64,7 +65,6 @@ async function dump(page: Page, root: string) {
   )
 }
 
-
 async function inks(page: Page, root: string) {
   return page.evaluate((root) => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
@@ -111,7 +111,9 @@ const f = (n: number) => Math.round(n * 2) / 2
 
 function analyse(state: string, items: Item[]) {
   const lines: string[] = [`\n=== ${state} (${items.length})`]
-  if (process.env.FULL) for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) lines.push(`    ${i.kind} ${i.sec.slice(0, 14).padEnd(14)} x${f(i.x)} y${f(i.y)} r${f(i.r)} h${f(i.b - i.y)}${i.fs ? ' fs' + i.fs + '/' + i.fw : ''}${i.pad !== undefined ? ' pad' + i.pad : ''} ${i.key.slice(0, 60)}`)
+  if (process.env.FULL)
+    for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x))
+      lines.push(`    ${i.kind} ${i.sec.slice(0, 14).padEnd(14)} x${f(i.x)} y${f(i.y)} r${f(i.r)} h${f(i.b - i.y)}${i.fs ? ' fs' + i.fs + '/' + i.fw : ''}${i.pad !== undefined ? ' pad' + i.pad : ''} ${i.key.slice(0, 60)}`)
   const near = (vals: [number, string][], what: string) => {
     vals.sort((a, b) => a[0] - b[0])
     for (const [i, [v, key]] of vals.entries()) {
@@ -121,8 +123,14 @@ function analyse(state: string, items: Item[]) {
       if (d > 0.6 && d <= 6) lines.push(`  ${what} ${f(v)} vs ${f(next[0])}: ${key}  |  ${next[1]}`)
     }
   }
-  near(items.map((i) => [i.x, `${i.sec} ${i.key}`]), 'LEFT')
-  near(items.filter((i) => i.kind === 'box').map((i) => [i.r, `${i.sec} ${i.key}`]), 'RIGHT')
+  near(
+    items.map((i) => [i.x, `${i.sec} ${i.key}`]),
+    'LEFT',
+  )
+  near(
+    items.filter((i) => i.kind === 'box').map((i) => [i.r, `${i.sec} ${i.key}`]),
+    'RIGHT',
+  )
   const hs = new Map<string, Set<number>>()
   for (const i of items.filter((i) => i.kind === 'box')) {
     const k = i.key.replace(/\[.*$/, '')
@@ -167,7 +175,10 @@ const run = async (page: Page, state: string, root: string) => {
   if (low.length) appendFileSync(FILE, low.map((l) => '  CONTRAST ' + l).join('\n') + '\n')
 }
 
-test.beforeAll(() => { mkdirSync(OUT, { recursive: true }); writeFileSync(FILE, '') })
+test.beforeAll(() => {
+  mkdirSync(OUT, { recursive: true })
+  writeFileSync(FILE, '')
+})
 
 test('audit', async ({ page }) => {
   await start(page, { h: 1400 })

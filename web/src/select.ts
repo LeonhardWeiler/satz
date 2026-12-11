@@ -1,6 +1,6 @@
 import type { Container, Node, Page } from './model'
 import type { Point } from './editor'
-import { spin } from './handles'
+import { corners } from './handles'
 import type { Box } from './renderer'
 
 export type Entry = { node: Node; parent?: Container | undefined; page?: Page | undefined }
@@ -51,9 +51,6 @@ export function marqueed(nodes: Node[], from: Point, m: Box, shown: (n: Node) =>
     })
   return swept(scope(live(nodes)))
 }
-
-const corners = (b: Box) =>
-  ([[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]] as const).map(([u, v]) => spin({ x: b.x + u, y: b.y + v }, b.rotation ?? 0, { x: b.x + b.w / 2, y: b.y + b.h / 2 }))
 
 const overlap = (p: Point[], q: Point[]) =>
   [p, q].every((s) =>

@@ -144,24 +144,19 @@ export function Palette({ editor, onClose }: { editor: Editor; onClose: () => vo
         />
         <Keys keys="Esc" />
       </div>
-      <Listbox
-        className="pal-list"
-        label="Results"
-        items={shown}
-        selected={(x) => x === shown[at]}
-        active={null}
-        empty={<p className="pal-empty">Nothing matches. Try a layer name or a command.</p>}
-      >
-        {(option) => shown.map((x, i) => (
-          <div key={`${x.group} ${x.id}`} role="presentation">
-            {x.group !== shown[i - 1]?.group && <div className="pal-g">{x.group}</div>}
-            <Button {...option(x)} tabIndex={-1} className="pal-it" disabled={x.off} onClick={() => run(x)}>
-              {x.icon}
-              <span className="pal-t">{runs(x.title, x.m[1]).map(([k, t, hit]) => (hit ? <b key={k}>{t}</b> : <Fragment key={k}>{t}</Fragment>))}</span>
-              {x.keys ? <Keys keys={x.keys} /> : x.hint && <small>{x.hint}</small>}
-            </Button>
-          </div>
-        ))}
+      <Listbox className="pal-list" label="Results" items={shown} selected={(x) => x === shown[at]} active={null} empty={<p className="pal-empty">Nothing matches. Try a layer name or a command.</p>}>
+        {(option) =>
+          shown.map((x, i) => (
+            <div key={`${x.group} ${x.id}`} role="presentation">
+              {x.group !== shown[i - 1]?.group && <div className="pal-g">{x.group}</div>}
+              <Button {...option(x)} tabIndex={-1} className="pal-it" disabled={x.off} onClick={() => run(x)}>
+                {x.icon}
+                <span className="pal-t">{runs(x.title, x.m[1]).map(([k, t, hit]) => (hit ? <b key={k}>{t}</b> : <Fragment key={k}>{t}</Fragment>))}</span>
+                {x.keys ? <Keys keys={x.keys} /> : x.hint && <small>{x.hint}</small>}
+              </Button>
+            </div>
+          ))
+        }
       </Listbox>
     </Modal>
   )

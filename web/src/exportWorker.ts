@@ -43,19 +43,28 @@ onmessage = async ({ data: { doc, fonts, images, preview, out, source } }: Messa
     }
     if (out) {
       const snap = JSON.parse(e.snapshot()) as Snapshot
-      const files = await Promise.all(out.pages.map(async (i) => {
-        const page = snap.pages[i]
-        if (!page) throw new Error(`no page ${i + 1}`)
-        const png = e.png(page.id, out.ppi)!
-        if (out.type === 'image/png') return png
-        const bitmap = await createImageBitmap(new Blob([png as Uint8Array<ArrayBuffer>]))
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-        canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
-        return new Uint8Array(await (await canvas.convertToBlob({ type: out.type, quality: 0.9 })).arrayBuffer())
-      }))
+      const files = await Promise.all(
+        out.pages.map(async (i) => {
+          const page = snap.pages[i]
+          if (!page) throw new Error(`no page ${i + 1}`)
+          const png = e.png(page.id, out.ppi)!
+          if (out.type === 'image/png') return png
+          const bitmap = await createImageBitmap(new Blob([png as Uint8Array<ArrayBuffer>]))
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+          canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+          return new Uint8Array(await (await canvas.convertToBlob({ type: out.type, quality: 0.9 })).arrayBuffer())
+        }),
+      )
       const ext = out.type === 'image/png' ? 'png' : 'jpg'
       const [only, ...rest] = files
-      const file = only && !rest.length ? only : zip(out.pages.map((i) => `${out.title}-${new Set(snap.labels).size === snap.labels.length ? snap.labels[i] : i + 1}.${ext}`), files, date)
+      const file =
+        only && !rest.length
+          ? only
+          : zip(
+              out.pages.map((i) => `${out.title}-${new Set(snap.labels).size === snap.labels.length ? snap.labels[i] : i + 1}.${ext}`),
+              files,
+              date,
+            )
       return postMessage({ file }, { transfer: [file.buffer] })
     }
     const { pages: shown, ppi, on, limit, over, gamut } = preview!

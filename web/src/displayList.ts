@@ -1,8 +1,6 @@
 type Mat = [number, number, number, number, number, number]
 type Stop = { at: number; color: Float32Array }
-export type Paint =
-  | { type: 'solid'; color: Float32Array }
-  | { type: 'linear' | 'radial'; transform: Mat; stops: Stop[] }
+export type Paint = { type: 'solid'; color: Float32Array } | { type: 'linear' | 'radial'; transform: Mat; stops: Stop[] }
 type Shadow = { offset: [number, number]; blur: number; color: Float32Array }
 
 export type Op = (

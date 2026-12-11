@@ -92,19 +92,20 @@ export function Listbox<T>({
 } & Omit<ComponentProps<typeof Popover>, 'children' | 'anchor' | 'side'>) {
   const stop = items.find(selected) ?? items[0]
   const own = active === undefined
-  const box = !items.length && empty !== undefined
-    ? { ...props, children: empty }
-    : {
-        ...props,
-        role: 'listbox',
-        'aria-label': label,
-        'aria-activedescendant': active ?? undefined,
-        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-          onKeyDown?.(e)
-          if (own && !e.defaultPrevented) rove(e, all(e, '[role=option]:not(:disabled)'), LINE)
-        },
-        children: children((t) => (own ? { role: 'option', 'aria-selected': selected(t), tabIndex: t === stop ? 0 : -1 } : { role: 'option', 'aria-selected': selected(t) })),
-      }
+  const box =
+    !items.length && empty !== undefined
+      ? { ...props, children: empty }
+      : {
+          ...props,
+          role: 'listbox',
+          'aria-label': label,
+          'aria-activedescendant': active ?? undefined,
+          onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+            onKeyDown?.(e)
+            if (own && !e.defaultPrevented) rove(e, all(e, '[role=option]:not(:disabled)'), LINE)
+          },
+          children: children((t) => (own ? { role: 'option', 'aria-selected': selected(t), tabIndex: t === stop ? 0 : -1 } : { role: 'option', 'aria-selected': selected(t) })),
+        }
   return anchor ? <Popover anchor={anchor} side={side} {...box} /> : <div {...box} />
 }
 
@@ -146,14 +147,7 @@ export function Button({
 }: { variant?: keyof typeof VARIANTS; label?: string | undefined; tip?: string; action?: ActionId | undefined; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
   const name = label ?? (action && ACTIONS[action].title)
   return (
-    <button
-      type="button"
-      className={[variant && VARIANTS[variant], danger && 'danger', className].filter(Boolean).join(' ') || undefined}
-      aria-label={name}
-      title={tip ?? name}
-      data-action={action}
-      {...props}
-    >
+    <button type="button" className={[variant && VARIANTS[variant], danger && 'danger', className].filter(Boolean).join(' ') || undefined} aria-label={name} title={tip ?? name} data-action={action} {...props}>
       {icon && <Icon name={icon} />}
       {children}
     </button>
@@ -216,11 +210,7 @@ export function Field({
   }
   const bump = (d: number) => edit && put(cur + d)
   return (
-    <label
-      htmlFor={id}
-      className={`field${int ? ' int' : ''}${bad ? ' bad' : ''}${scrub ? ' scrub' : ''}`}
-      title={bad ? `${title}: not a number, e.g. 12, 10+5 or 1cm` : title}
-    >
+    <label htmlFor={id} className={`field${int ? ' int' : ''}${bad ? ' bad' : ''}${scrub ? ' scrub' : ''}`} title={bad ? `${title}: not a number, e.g. 12, 10+5 or 1cm` : title}>
       {label && (
         <span
           className={`field-label${edit ? ' scrubs' : ''}`}
@@ -296,7 +286,11 @@ export function Field({
           }
         }}
       />
-      {(draft !== null || (shown !== null && !(shown === 0 && zero))) && unit && <span className="field-unit" data-unit={unit}>{unit}</span>}
+      {(draft !== null || (shown !== null && !(shown === 0 && zero))) && unit && (
+        <span className="field-unit" data-unit={unit}>
+          {unit}
+        </span>
+      )}
       {int && edit && (
         <button type="button" className="field-step" tabIndex={-1} aria-label={`Increase ${title}`} disabled={atMax} onClick={(e) => bump(step(e, true))}>
           <Icon name="plus" />
@@ -333,8 +327,7 @@ export function NameInput({ label, value, autoFocus, blank, onCommit }: { label:
   )
 }
 
-export const nextName = (prefix: string, names: string[]) =>
-  `${prefix} ${Math.max(0, ...names.map((n) => (n.startsWith(`${prefix} `) ? Number(n.slice(prefix.length + 1)) || 0 : 0))) + 1}`
+export const nextName = (prefix: string, names: string[]) => `${prefix} ${Math.max(0, ...names.map((n) => (n.startsWith(`${prefix} `) ? Number(n.slice(prefix.length + 1)) || 0 : 0))) + 1}`
 
 export function Select<T extends string>({
   label,
@@ -415,23 +408,7 @@ export function MenuButton({ icon, title, items }: { icon: IconName; title: stri
 
 const ADD = '\0add'
 
-export function FontSelect({
-  label,
-  faces,
-  missing = [],
-  value,
-  compact,
-  onAdd,
-  onChange,
-}: {
-  label: string
-  faces: Typeface[]
-  missing?: string[]
-  value: string | null
-  compact?: boolean
-  onAdd?: () => void
-  onChange: (f: Typeface) => void
-}) {
+export function FontSelect({ label, faces, missing = [], value, compact, onAdd, onChange }: { label: string; faces: Typeface[]; missing?: string[]; value: string | null; compact?: boolean; onAdd?: () => void; onChange: (f: Typeface) => void }) {
   const family = (f: Typeface) => f.family || f.name
   const face = faces.find((f) => f.hash === value)
   const families: Record<string, string> = Object.fromEntries(faces.map((f) => [family(f), family(f)]))
@@ -459,28 +436,12 @@ export function FontSelect({
   return (
     <div className="grid">
       <Select label={label} value={face ? family(face) : null} options={families} breaks={onAdd && last ? [last] : []} search wide onChange={pick} />
-      <Select
-        label={`${label} style`}
-        value={face?.hash ?? null}
-        options={Object.fromEntries(styles.map((f) => [f.hash, f.style || f.name]))}
-        disabled={missing}
-        onChange={(hash) => onChange(faces.find((f) => f.hash === hash)!)}
-      />
+      <Select label={`${label} style`} value={face?.hash ?? null} options={Object.fromEntries(styles.map((f) => [f.hash, f.style || f.name]))} disabled={missing} onChange={(hash) => onChange(faces.find((f) => f.hash === hash)!)} />
     </div>
   )
 }
 
-export function Section({
-  title,
-  onAdd,
-  actions,
-  children,
-}: {
-  title: string
-  onAdd?: (e: MouseEvent<HTMLButtonElement>) => void
-  actions?: ReactNode
-  children?: ReactNode
-}) {
+export function Section({ title, onAdd, actions, children }: { title: string; onAdd?: (e: MouseEvent<HTMLButtonElement>) => void; actions?: ReactNode; children?: ReactNode }) {
   const add = `Add ${title.toLowerCase().replace(/s$/, '')}`
   return (
     <section className="section" aria-label={title}>
@@ -505,26 +466,10 @@ export function Section({
   )
 }
 
-export function RowActions({
-  what,
-  visible,
-  onToggle,
-  onRemove,
-}: {
-  what: string
-  visible: boolean
-  onToggle: () => void
-  onRemove: () => void
-}) {
+export function RowActions({ what, visible, onToggle, onRemove }: { what: string; visible: boolean; onToggle: () => void; onRemove: () => void }) {
   return (
     <>
-      <Button
-        variant="icon"
-        label={`${visible ? 'Hide' : 'Show'} ${what}`}
-        data-off={!visible || undefined}
-        onClick={onToggle}
-        icon={visible ? 'eye' : 'eyeOff'}
-      />
+      <Button variant="icon" label={`${visible ? 'Hide' : 'Show'} ${what}`} data-off={!visible || undefined} onClick={onToggle} icon={visible ? 'eye' : 'eyeOff'} />
       <Button variant="icon" label={`Remove ${what}`} onClick={onRemove} icon="minus" />
     </>
   )
@@ -722,42 +667,17 @@ export function useSides(what: string, id: string, values: (number | null)[], op
   return [each, <SidesToggle what={what} pressed={each} disabled={opened} onClick={() => setShown({ id, each: !each })} />]
 }
 
-export function Sides({
-  what,
-  values,
-  each,
-  renderField = (_, f) => f,
-  set,
-}: {
-  what: string
-  values: (number | null)[]
-  each: boolean
-  renderField?: (side: Side, field: ReactNode) => ReactNode
-  set: (values: (number | null)[]) => void
-}) {
+export function Sides({ what, values, each, renderField = (_, f) => f, set }: { what: string; values: (number | null)[]; each: boolean; renderField?: (side: Side, field: ReactNode) => ReactNode; set: (values: (number | null)[]) => void }) {
   if (!each)
     return (
-      <Field
-        label={<Icon name="padding" />}
-        title={`${what.charAt(0).toUpperCase()}${what.slice(1)}`}
-        unit="length"
-        reset={0}
-        value={values.every((v) => v === values[0]) ? (values[0] ?? null) : null}
-        onCommit={(v) => set(values.map(() => v))}
-      />
+      <Field label={<Icon name="padding" />} title={`${what.charAt(0).toUpperCase()}${what.slice(1)}`} unit="length" reset={0} value={values.every((v) => v === values[0]) ? (values[0] ?? null) : null} onCommit={(v) => set(values.map(() => v))} />
     )
-  return SIDES.map(([side, icon], i) => (
-    <Fragment key={side}>
-      {renderField(side, <Field label={<Icon name={icon} />} title={`${side} ${what}`} unit="length" reset={0} value={values[i] ?? null} onCommit={(v) => set(values.with(i, v))} />)}
-    </Fragment>
-  ))
+  return SIDES.map(([side, icon], i) => <Fragment key={side}>{renderField(side, <Field label={<Icon name={icon} />} title={`${side} ${what}`} unit="length" reset={0} value={values[i] ?? null} onCommit={(v) => set(values.with(i, v))} />)}</Fragment>)
 }
 
 export function SidesToggle({ what, pressed, disabled, onClick }: { what: string; pressed: boolean | null; disabled?: boolean | undefined; onClick: () => void }) {
   const title = `${what.charAt(0).toUpperCase()}${what.slice(1)} of each side`
-  return (
-    <Button variant="icon" label={title} aria-pressed={pressed ?? 'mixed'} disabled={disabled} onClick={onClick} icon="sides" />
-  )
+  return <Button variant="icon" label={title} aria-pressed={pressed ?? 'mixed'} disabled={disabled} onClick={onClick} icon="sides" />
 }
 
 export function Group({ title, action, children }: { title: string; action?: ReactNode; children?: ReactNode }) {
@@ -774,10 +694,5 @@ export function Group({ title, action, children }: { title: string; action?: Rea
 
 export function useMore(label: string, title: string, used: boolean): [boolean, ReactNode] {
   const [open, setOpen] = useState(false)
-  return [
-    open || used,
-    !used && (
-      <Button variant="icon" label={label} tip={title} aria-expanded={open} onClick={() => setOpen(!open)} icon="more" />
-    ),
-  ]
+  return [open || used, !used && <Button variant="icon" label={label} tip={title} aria-expanded={open} onClick={() => setOpen(!open)} icon="more" />]
 }

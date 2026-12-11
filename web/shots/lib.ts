@@ -52,7 +52,10 @@ export async function opened(page: Page, cat: string, name: string, caption: str
 export async function select(page: Page, ...names: string[]) {
   await page.getByRole('tab', { name: 'Layers' }).click()
   for (const [i, n] of names.entries()) {
-    const row = layers(page).locator('.layer-name').filter({ hasText: new RegExp(`^${n.endsWith('…') ? n.slice(0, -1) : n + '$'}`) }).first()
+    const row = layers(page)
+      .locator('.layer-name')
+      .filter({ hasText: new RegExp(`^${n.endsWith('…') ? n.slice(0, -1) : n + '$'}`) })
+      .first()
     await row.click({ modifiers: i ? ['Shift'] : [] })
   }
   await rest(page)
@@ -76,7 +79,14 @@ async function rectOf(page: Page, t: Target): Promise<Rect | null> {
 
 export async function shot(page: Page, cat: string, name: string, caption: string, targets: Target[] = [], pad = 12) {
   await drawn(page)
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)))
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished),
+    ),
+  )
   const v = page.viewportSize()!
   let clip: Rect | undefined
   if (targets.length) {

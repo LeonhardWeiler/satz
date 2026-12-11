@@ -13,9 +13,7 @@ export const ORIENTATIONS = [
   ['landscape', 'Landscape', 'landscape'],
 ] as const
 const MODES: Record<ColorMode, string> = { cmyk: 'CMYK', rgb: 'RGB' }
-export const ColorModeSelect = ({ value, onChange }: { value: ColorMode; onChange: (mode: ColorMode) => void }) => (
-  <Select label="Color mode" value={value} options={MODES} onChange={onChange} />
-)
+export const ColorModeSelect = ({ value, onChange }: { value: ColorMode; onChange: (mode: ColorMode) => void }) => <Select label="Color mode" value={value} options={MODES} onChange={onChange} />
 type Spacing = Pick<Grid, 'count' | 'gutter' | 'margin'>
 export function GridFields({ what, named, g, set }: { what: string; named?: boolean; g: Spacing; set: (g: Partial<Spacing>) => void }) {
   return (
@@ -42,8 +40,7 @@ export const FORMATS: [string, number, number][] = [
   ['Tabloid', 279.4, 431.8],
 ]
 const near = (a: number, b: number) => Math.abs(a - b) < 0.5
-export const formatOf = (w: number, h: number) =>
-  FORMATS.find(([, a, b]) => near(Math.min(w, h), a * MM) && near(Math.max(w, h), b * MM))?.[0] ?? 'Custom'
+export const formatOf = (w: number, h: number) => FORMATS.find(([, a, b]) => near(Math.min(w, h), a * MM) && near(Math.max(w, h), b * MM))?.[0] ?? 'Custom'
 
 const A5: DocPreset = { name: '', w: 148 * MM, h: 210 * MM, pages: 8, facing: true, mode: 'cmyk', margin: 15 * MM, columns: 1, gutter: 5 * MM, bleed: 3 * MM }
 const plural = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`

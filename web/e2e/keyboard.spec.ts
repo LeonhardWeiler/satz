@@ -84,9 +84,19 @@ test('no shortcut, copy, cut, paste or context menu reaches the document behind 
   await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Sun', exact: true }).click()
   await page.keyboard.press('Control+c')
   const state = () =>
-    page.evaluate(() => [document.querySelector('[aria-label="Page canvas"]')!.getAttribute('data-sheets'), [...document.querySelectorAll('.layers .layer-name')].map((n) => n.textContent + n.closest('[aria-selected]')!.getAttribute('aria-selected')), document.title])
+    page.evaluate(() => [
+      document.querySelector('[aria-label="Page canvas"]')!.getAttribute('data-sheets'),
+      [...document.querySelectorAll('.layers .layer-name')].map((n) => n.textContent + n.closest('[aria-selected]')!.getAttribute('aria-selected')),
+      document.title,
+    ])
   const before = await state()
-  const press = (keys: string) => page.keyboard.press(keys.split(' ').map((k) => ({ Ctrl: 'Control', PgDn: 'PageDown', PgUp: 'PageUp', Del: 'Delete', '+': 'Equal' })[k] ?? k).join('+'))
+  const press = (keys: string) =>
+    page.keyboard.press(
+      keys
+        .split(' ')
+        .map((k) => ({ Ctrl: 'Control', PgDn: 'PageDown', PgUp: 'PageUp', Del: 'Delete', '+': 'Equal' })[k] ?? k)
+        .join('+'),
+    )
   const modals: [string, () => Promise<void>][] = [
     ['Projects', () => page.getByRole('button', { name: 'Projects' }).click()],
     ['New document', () => press('Ctrl Alt N')],

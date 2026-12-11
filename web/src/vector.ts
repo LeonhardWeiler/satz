@@ -13,7 +13,7 @@ const isLine = (a: Knot, b: Knot) => a.ox === a.x && a.oy === a.y && b.ix === b.
 export function contours(path: ArrayLike<number>): Contour[] {
   const out: Contour[] = []
   let knots: Knot[] = []
-  for (let i = 0; i < path.length; ) {
+  for (let i = 0; i < path.length;) {
     const v = path[i]
     const p = (k: number) => path[i + k] ?? 0
     if (v === MOVE) {
@@ -108,9 +108,7 @@ export function split(cs: Contour[], [c, i]: At, t: number): Contour[] {
 }
 
 export function remove(cs: Contour[], at: At[]): Contour[] {
-  return cs
-    .map((k, c) => ({ ...k, knots: k.knots.filter((_, i) => !at.some((a) => a[0] === c && a[1] === i)) }))
-    .filter((k) => k.knots.length > 1)
+  return cs.map((k, c) => ({ ...k, knots: k.knots.filter((_, i) => !at.some((a) => a[0] === c && a[1] === i)) })).filter((k) => k.knots.length > 1)
 }
 
 export const curved = (k: Knot) => k.ix !== k.x || k.iy !== k.y || k.ox !== k.x || k.oy !== k.y

@@ -1,9 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 import os from 'node:os'
 
-const env = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => !['WAYLAND_DISPLAY', 'DISPLAY', 'LD_LIBRARY_PATH'].includes(k)),
-) as Record<string, string>
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['WAYLAND_DISPLAY', 'DISPLAY', 'LD_LIBRARY_PATH'].includes(k))) as Record<string, string>
 
 const port = process.env.PORT ?? '4173'
 const url = `http://localhost:${port}/`

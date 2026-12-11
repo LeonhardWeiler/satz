@@ -66,7 +66,9 @@ test('the arrow keys pick a result and a click runs it', async ({ page }) => {
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowUp')
   await expect(selected).toContainText('New document')
-  await palette(page).getByRole('option', { name: /Page overview/ }).click()
+  await palette(page)
+    .getByRole('option', { name: /Page overview/ })
+    .click()
   await expect(page.getByRole('region', { name: 'Page overview' })).toBeVisible()
 })
 
@@ -88,7 +90,10 @@ test('commands that cannot act are greyed out after the others, and booleans and
   await search.fill('bring forward')
   await expect(palette(page).getByRole('option', { name: /^Bring forward/ })).toBeDisabled()
   await page.keyboard.press('Escape')
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   await page.keyboard.press('Control+k')
   await search.fill('align text left')
   await expect(palette(page).getByRole('option', { name: /^Align text left/ })).toBeEnabled()

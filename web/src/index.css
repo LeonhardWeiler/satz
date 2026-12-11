@@ -44,7 +44,10 @@
   --shadow-dialog: 0 24px 64px var(--shadow);
   --doc-font: 'Source Serif 4', Georgia, serif;
   --checker: repeating-conic-gradient(#ffffff 0 25%, #cccccc 0 50%) 0 0 / 8px 8px;
-  font: 12px/16px 'Hanken Grotesk', system-ui, sans-serif;
+  font:
+    12px/16px 'Hanken Grotesk',
+    system-ui,
+    sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--panel);
@@ -229,7 +232,10 @@ body,
 }
 
 .canvas[data-tool='pen'][data-close] {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round'%3E%3Cpath d='M8 1v14M1 8h14' stroke='%23000' stroke-width='3'/%3E%3Cpath d='M8 1v14M1 8h14' stroke='%23fff'/%3E%3Ccircle cx='17' cy='17' r='4' fill='%23fff' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") 8 8, crosshair;
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round'%3E%3Cpath d='M8 1v14M1 8h14' stroke='%23000' stroke-width='3'/%3E%3Cpath d='M8 1v14M1 8h14' stroke='%23fff'/%3E%3Ccircle cx='17' cy='17' r='4' fill='%23fff' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E")
+      8 8,
+    crosshair;
 }
 
 .canvas[data-threading] {
@@ -308,7 +314,6 @@ body,
   margin-left: auto;
 }
 
-
 .panel-header h2 {
   min-width: 0;
   margin: 0;
@@ -324,7 +329,6 @@ button {
   color: inherit;
   touch-action: manipulation;
 }
-
 
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -936,7 +940,7 @@ span.swatch.static:hover {
   visibility: visible;
 }
 
-.swatch-row:is(:hover, :focus-within) :is([role="option"] > :last-child, .var-value) {
+.swatch-row:is(:hover, :focus-within) :is([role='option'] > :last-child, .var-value) {
   visibility: hidden;
 }
 
@@ -1061,7 +1065,7 @@ span.swatch.static:hover {
 }
 
 [data-glyph]::before {
-  content: attr(data-glyph) / "";
+  content: attr(data-glyph) / '';
   display: inline-block;
   width: 16px;
   margin-right: 8px;
@@ -1113,7 +1117,9 @@ span.swatch.static:hover {
   height: 12px;
   border: 2px solid #ffffff;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(0 0 0 / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -1264,13 +1270,17 @@ input[type='range']:focus-visible::-moz-range-thumb {
   translate: none;
   border: 2px solid #ffffff;
   background: none;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(0 0 0 / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
 }
 
 :is(.picker-sliders, .picker-inks) input::-moz-range-thumb {
   border: 2px solid #ffffff;
   background: none;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(0 0 0 / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
 }
 
 .picker-hue {
@@ -1278,9 +1288,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
 }
 
 .picker-alpha {
-  background:
-    linear-gradient(to right, transparent, var(--color)),
-    var(--checker);
+  background: linear-gradient(to right, transparent, var(--color)), var(--checker);
 }
 
 .select {
@@ -1923,7 +1931,10 @@ input[type='range']:focus-visible::-moz-range-thumb {
 }
 
 kbd {
-  font: 600 11px 'Hanken Grotesk', system-ui, sans-serif;
+  font:
+    600 11px 'Hanken Grotesk',
+    system-ui,
+    sans-serif;
 }
 
 .keys {
@@ -1942,7 +1953,10 @@ kbd {
   padding: 0 4px;
   border-radius: 4px;
   background: color-mix(in srgb, currentColor 14%, transparent);
-  font: 600 11px 'Hanken Grotesk', system-ui, sans-serif;
+  font:
+    600 11px 'Hanken Grotesk',
+    system-ui,
+    sans-serif;
   line-height: 18px;
   text-align: center;
 }
@@ -2587,7 +2601,9 @@ input[type='checkbox']:active {
 .format-box span {
   background: #fff;
   box-shadow: 0 0 0 1px var(--edge);
-  transition: width var(--open) var(--ease), height var(--open) var(--ease);
+  transition:
+    width var(--open) var(--ease),
+    height var(--open) var(--ease);
 }
 
 .format strong {
@@ -2785,7 +2801,9 @@ input[type='checkbox']:active {
 .ov-ghost canvas {
   position: absolute;
   background: #fff;
-  box-shadow: 0 0 0 1px var(--edge), var(--shadow-pop);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--shadow-pop);
 }
 
 .ov-ghost b {
@@ -3548,7 +3566,6 @@ dialog::backdrop {
   margin-right: auto;
   border: 0;
 }
-
 
 .home-main {
   overflow: auto;

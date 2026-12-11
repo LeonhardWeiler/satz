@@ -42,15 +42,17 @@ export function History({ editor, onClose }: { editor: Editor; onClose: () => vo
         <Button variant="icon" label="Close" tip="Close (Esc)" onClick={cancel} icon="close" />
       </div>
       <Listbox className="pal-list" label="Versions" items={versions} selected={(v) => v === shown}>
-        {(option) => versions.map((v, i) => (
-          <div key={`${v.peer}${v.counter}`} role="presentation">
-            {(i === 0 || day(v.time) !== day(versions[i - 1]?.time ?? v.time)) && <div className="pal-g">{day(v.time)}</div>}
-            <Button className="pal-it" {...option(v)} onMouseEnter={() => show(v)} onFocus={() => show(v)} onClick={() => restore(v)}>
-              <span className="pal-t">{time(v.time)}</span>
-              <small>{[i === 0 && 'Current', pageName(snapshot, v.page), v.restored ? 'Restored' : `${v.edits} ${v.edits === 1 ? 'edit' : 'edits'}`].filter(Boolean).join(' · ')}</small>
-            </Button>
-          </div>
-        ))}
+        {(option) =>
+          versions.map((v, i) => (
+            <div key={`${v.peer}${v.counter}`} role="presentation">
+              {(i === 0 || day(v.time) !== day(versions[i - 1]?.time ?? v.time)) && <div className="pal-g">{day(v.time)}</div>}
+              <Button className="pal-it" {...option(v)} onMouseEnter={() => show(v)} onFocus={() => show(v)} onClick={() => restore(v)}>
+                <span className="pal-t">{time(v.time)}</span>
+                <small>{[i === 0 && 'Current', pageName(snapshot, v.page), v.restored ? 'Restored' : `${v.edits} ${v.edits === 1 ? 'edit' : 'edits'}`].filter(Boolean).join(' · ')}</small>
+              </Button>
+            </div>
+          ))
+        }
       </Listbox>
     </Modal>
   )

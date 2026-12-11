@@ -35,12 +35,7 @@ run(
 
 run(
   'no-cached-rejection',
-  [
-    'p ??= load().catch((e) => { p = undefined; throw e })',
-    'const names = once(() => fetch(url).then((r) => r.text()))',
-    'gpu ??= ck.MakeWebGLContext(off)',
-    'handle ??= await pickers.showSaveFilePicker(o)',
-  ],
+  ['p ??= load().catch((e) => { p = undefined; throw e })', 'const names = once(() => fetch(url).then((r) => r.text()))', 'gpu ??= ck.MakeWebGLContext(off)', 'handle ??= await pickers.showSaveFilePicker(o)'],
   ['db ??= new Promise((done) => done(1))', 'names ??= fetch(url).then((r) => r.text()).catch(() => new Map())', 'names ??= fetch(url)', 'p ??= load().then(parse)'],
 )
 
@@ -96,8 +91,23 @@ run(
 
 run(
   'no-shortcut-in-title',
-  ['<b title="Rectangle" data-action="Rectangle tool" />', '<b title="Close (Esc)" />', '<b title="Previous match (Shift Enter)" />', '<b title={`${label} (${key})`} />', '<b title={`${label} (Ctrl click a point)`} />', '<b aria-label="Add page (Ctrl Alt P)" />', '<b title={`${w.slice(1)}`} />'],
-  ['<b title="Add page (Ctrl Alt P)" />', '<b title="Settings (Ctrl+,)" />', '<b title="Page overview (.)" />', '<b title={`${on ? "Unlock" : "Lock"} (Ctrl+Shift+L)`} />', '<b title={a ? "Export (Ctrl Shift E)" : "b"} />', '<b title="Next spread (PgDn)" />'],
+  [
+    '<b title="Rectangle" data-action="Rectangle tool" />',
+    '<b title="Close (Esc)" />',
+    '<b title="Previous match (Shift Enter)" />',
+    '<b title={`${label} (${key})`} />',
+    '<b title={`${label} (Ctrl click a point)`} />',
+    '<b aria-label="Add page (Ctrl Alt P)" />',
+    '<b title={`${w.slice(1)}`} />',
+  ],
+  [
+    '<b title="Add page (Ctrl Alt P)" />',
+    '<b title="Settings (Ctrl+,)" />',
+    '<b title="Page overview (.)" />',
+    '<b title={`${on ? "Unlock" : "Lock"} (Ctrl+Shift+L)`} />',
+    '<b title={a ? "Export (Ctrl Shift E)" : "b"} />',
+    '<b title="Next spread (PgDn)" />',
+  ],
 )
 
 run(
@@ -106,11 +116,7 @@ run(
   ['<div role="tablist" />', '<div role="listbox" />', '<div role="radiogroup" />', '<Popover role="menu" />', '<button />', '<input type="checkbox" />'],
 )
 
-run(
-  'one-modal',
-  ['<Modal className="palette" onClose={close} />', 'dialog.close()', 'const dialog = 1'],
-  ['<dialog className="palette" />', 'ref.current!.showModal()', 'd.showModal()'],
-)
+run('one-modal', ['<Modal className="palette" onClose={close} />', 'dialog.close()', 'const dialog = 1'], ['<dialog className="palette" />', 'ref.current!.showModal()', 'd.showModal()'])
 
 run(
   'dismiss-in-popover',

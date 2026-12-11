@@ -14,8 +14,7 @@ const once = (n: ESTree.CallExpression) => {
   return o?.type === 'ObjectExpression' && o.properties.some((p) => p.type === 'Property' && p.key.type === 'Identifier' && (p.key.name === 'signal' || (p.key.name === 'once' && p.value.type === 'Literal' && p.value.value === true)))
 }
 
-const onFonts = (n: ESTree.CallExpression, name: string) =>
-  n.callee.type === 'MemberExpression' && called(n.callee, name) && n.callee.object.type === 'MemberExpression' && called(n.callee.object, 'fonts', 'document')
+const onFonts = (n: ESTree.CallExpression, name: string) => n.callee.type === 'MemberExpression' && called(n.callee, name) && n.callee.object.type === 'MemberExpression' && called(n.callee.object, 'fonts', 'document')
 
 const scope = (n: ESTree.Node) => {
   let s = n.parent

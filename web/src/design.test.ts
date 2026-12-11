@@ -18,8 +18,7 @@ type Rgba = [r: number, g: number, b: number, a: number]
 
 const px = (v: string) => [...v.matchAll(/(-?[\d.]+)px/g)].map((m) => Math.abs(Number(m[1])))
 
-const bad = (test: (r: (typeof rules)[number]) => boolean) =>
-  rules.filter((r) => !r.sel.startsWith('@font-face') && test(r)).map((r) => `${r.sel} { ${r.prop}: ${r.value} }`)
+const bad = (test: (r: (typeof rules)[number]) => boolean) => rules.filter((r) => !r.sel.startsWith('@font-face') && test(r)).map((r) => `${r.sel} { ${r.prop}: ${r.value} }`)
 
 const content = /glyph|specimen|text-input/
 
@@ -67,7 +66,16 @@ it('paints the loading screen, manifest and icon in the theme colours', () => {
 
 it('selects text on the canvas in the select colour', () => {
   const hex = rules.find((r) => r.sel === ':root' && r.prop === '--select')!.value
-  expect(hex).toBe('#' + SELECTION.slice(0, 3).map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join(''))
+  expect(hex).toBe(
+    '#' +
+      SELECTION.slice(0, 3)
+        .map((c) =>
+          Math.round(c * 255)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join(''),
+  )
 })
 
 it('uses every class and custom property the stylesheet names', () => {
@@ -124,7 +132,6 @@ it('keeps greys neutral and muted text at 4.5:1 on every surface', () => {
     for (const t of ['--bg', '--fg', '--canvas']) expect(new Set(rgba(tokens.get(t)!).slice(0, 3)).size, t).toBe(1)
     const muted = rgba(tokens.get('--muted')!)
     for (const base of ['--bg', '--raised'].map((t) => over(rgba(tokens.get(t)!), [0, 0, 0, 1])))
-      for (const s of ['--input', '--hover', '--selected', null])
-        expect(ratio(over(muted, base), s ? over(rgba(tokens.get(s)!), base) : base), `${theme} ${s}`).toBeGreaterThanOrEqual(4.5)
+      for (const s of ['--input', '--hover', '--selected', null]) expect(ratio(over(muted, base), s ? over(rgba(tokens.get(s)!), base) : base), `${theme} ${s}`).toBeGreaterThanOrEqual(4.5)
   }
 })

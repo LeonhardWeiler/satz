@@ -151,7 +151,10 @@ test('a paste away from the copied layers centres them under the pointer', async
 test('a double click that drags selects by character, not by word', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page)
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const at = await screen(page, 69, 100)
   await page.mouse.dblclick(...at)
   await page.mouse.dblclick(...at)
@@ -311,7 +314,10 @@ test('a turned multi-selection resizes in its own frame', async ({ page }) => {
   }
   const layers = page.getByRole('tree', { name: 'Layers' })
   await layers.getByRole('button', { name: 'Rectangle', exact: true }).nth(0).click()
-  await layers.getByRole('button', { name: 'Rectangle', exact: true }).nth(1).click({ modifiers: ['Control'] })
+  await layers
+    .getByRole('button', { name: 'Rectangle', exact: true })
+    .nth(1)
+    .click({ modifiers: ['Control'] })
   const rotation = panel.getByRole('textbox', { name: 'Rotation in °' })
   await rotation.fill('90')
   await rotation.press('Enter')

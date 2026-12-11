@@ -32,7 +32,13 @@ export function Layers({ editor }: { editor: Editor }) {
     })
 
   const select = (id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
-    const range = e.shiftKey && span(pages.flatMap((p) => shown(p.children)).map((n) => n.id), selection, id)
+    const range =
+      e.shiftKey &&
+      span(
+        pages.flatMap((p) => shown(p.children)).map((n) => n.id),
+        selection,
+        id,
+      )
     editor.set({
       selection: range || (e.ctrlKey || e.metaKey ? (selection.includes(id) ? selection.filter((s) => s !== id) : [...selection, id]) : [id]),
     })
@@ -43,8 +49,7 @@ export function Layers({ editor }: { editor: Editor }) {
     editor.set({ renaming: null })
   }
 
-  const shown = (nodes: Node[], flow = false): Node[] =>
-    inOrder(nodes, flow).flatMap((n) => [n, ...('children' in n && !collapsed.has(n.id) ? shown(n.children, flows(n)) : [])])
+  const shown = (nodes: Node[], flow = false): Node[] => inOrder(nodes, flow).flatMap((n) => [n, ...('children' in n && !collapsed.has(n.id) ? shown(n.children, flows(n)) : [])])
   const stop = pages.flatMap((p) => shown(p.children)).find((n) => selection.includes(n.id))?.id ?? pages[0]?.children.at(-1)?.id
 
   const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
@@ -110,14 +115,7 @@ export function Layers({ editor }: { editor: Editor }) {
       const kids = 'children' in node && node.children.length > 0
       const open = kids && !collapsed.has(node.id)
       return (
-        <li
-          key={node.id}
-          role="treeitem"
-          data-id={node.id}
-          aria-level={level}
-          aria-selected={selection.includes(node.id)}
-          aria-expanded={kids ? open : undefined}
-        >
+        <li key={node.id} role="treeitem" data-id={node.id} aria-level={level} aria-selected={selection.includes(node.id)} aria-expanded={kids ? open : undefined}>
           <div
             className="layer"
             style={{ paddingLeft: 4 + (level - 1) * 16 }}
@@ -142,14 +140,7 @@ export function Layers({ editor }: { editor: Editor }) {
             }}
           >
             {kids ? (
-              <Button
-                className="chevron"
-                tabIndex={-1}
-                label={open ? 'Collapse' : 'Expand'}
-                data-open={open || undefined}
-                onClick={() => toggle(node.id)}
-                icon="chevron"
-              />
+              <Button className="chevron" tabIndex={-1} label={open ? 'Collapse' : 'Expand'} data-open={open || undefined} onClick={() => toggle(node.id)} icon="chevron" />
             ) : mask ? (
               <span className="chevron masked" title={`Masked by ${mask.name}`}>
                 <Icon name="masked" />
@@ -216,14 +207,7 @@ export function Layers({ editor }: { editor: Editor }) {
   return (
     <nav className="panel layers" aria-label="Layers" inert={looked !== null}>
       {looked === null && pages.every((p) => !p.children.length) && <p className="empty layers-empty">No layers yet. Draw one with the toolbar.</p>}
-      <ul
-        role="tree"
-        aria-label="Layers"
-        aria-multiselectable="true"
-        className="tree"
-        onKeyDown={onKey}
-        onMouseLeave={() => editor.point({ hover: null })}
-      >
+      <ul role="tree" aria-label="Layers" aria-multiselectable="true" className="tree" onKeyDown={onKey} onMouseLeave={() => editor.point({ hover: null })}>
         {pages.length > 1
           ? pages.map((p) => (
               <li key={p.id} role="treeitem" aria-level={1} aria-expanded={!collapsed.has(p.id)}>

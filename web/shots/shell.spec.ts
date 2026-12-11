@@ -67,7 +67,10 @@ test('dialogs', async ({ page }) => {
   await help.getByRole('textbox', { name: 'Search shortcuts' }).fill('xyzzy')
   await shot(page, D, '12 keyboard shortcuts, no match', 'No shortcut matches', [help])
   await help.getByRole('textbox', { name: 'Search shortcuts' }).fill('')
-  await help.getByRole('button', { name: /^Shortcut for / }).first().click()
+  await help
+    .getByRole('button', { name: /^Shortcut for / })
+    .first()
+    .click()
   await shot(page, D, '13 keyboard shortcuts, recording', 'Recording a new shortcut ("Press keys")', [help])
   await page.keyboard.press('Control+Alt+j')
   await shot(page, D, '14 keyboard shortcuts, remapped', 'A remapped shortcut shows Reset shortcuts', [help])
@@ -87,7 +90,10 @@ test('dialogs', async ({ page }) => {
   await shot(page, D, '32 command palette, nothing', 'Palette with nothing matching', [pal])
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+f')
-  const find = page.getByRole('dialog', { name: 'Find and replace' }).or(page.getByRole('search', { name: 'Find and replace' })).or(page.getByLabel('Find and replace'))
+  const find = page
+    .getByRole('dialog', { name: 'Find and replace' })
+    .or(page.getByRole('search', { name: 'Find and replace' }))
+    .or(page.getByLabel('Find and replace'))
   await shot(page, D, '40 find', 'Find and replace (Ctrl+F)')
   await page.getByRole('textbox', { name: 'Find', exact: true }).fill('the')
   await shot(page, D, '41 find, matches', 'Find with matches highlighted on the canvas')
@@ -126,7 +132,10 @@ test('start dialog options', async ({ page }) => {
   await start(page, { doc: null })
   await page.getByRole('dialog', { name: 'Projects' }).getByRole('button', { name: 'New document' }).click()
   const d = page.getByRole('dialog', { name: 'New document' })
-  await d.getByRole('radio', { name: /Letter/ }).first().click()
+  await d
+    .getByRole('radio', { name: /Letter/ })
+    .first()
+    .click()
   await d.getByRole('radio', { name: 'Landscape' }).click()
   await shot(page, D, '04 new document, landscape', 'Another format in landscape', [d])
   await d.getByRole('textbox', { name: 'Pages' }).fill('1')
@@ -140,7 +149,10 @@ test('shell feedback', async ({ page }) => {
   const canvas = page.getByLabel('Page canvas')
   await select(page, 'Star')
   await page.mouse.click(731, 275, { button: 'right' })
-  await page.getByRole('menu').getByRole('menuitem', { name: /^Transform/ }).click()
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^Transform/ })
+    .click()
   await shot(page, '11 Menus', '04 context menu, transform', 'Transform submenu of the context menu', [page.getByRole('menu')], 40)
   await page.keyboard.press('Escape')
   await page.keyboard.press('.')
@@ -191,7 +203,10 @@ test('settings applied', async ({ page }) => {
   await shot(page, A, '40 inches', 'Lengths in inches (settings)')
   await page.keyboard.press('Control+,')
   await shot(page, D, '22 settings changed', 'Settings with another unit', [page.getByRole('dialog', { name: 'Settings' })])
-  for (const [u, n] of [['cm', 'Centimeters'], ['pt', 'Points']] as const) {
+  for (const [u, n] of [
+    ['cm', 'Centimeters'],
+    ['pt', 'Points'],
+  ] as const) {
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('combobox', { name: 'Unit' }).click()
     await page.getByRole('menu').getByRole('menuitemradio', { name: n }).click()
     await page.keyboard.press('Escape')

@@ -50,9 +50,8 @@ const gestures = (): Record<string, [string, string][]> => ({
     ['12pt', 'Type a unit; Enter converts it'],
   ],
 })
-const groupsOf = (all = gestures()) => ['Canvas', 'Tools', 'Edit', 'Arrange', 'Align', 'Text', 'Layers', 'Pages', 'View', 'Fields', 'File'].map(
-  (g) => [g, [...ACTION_LIST.filter((a) => a.group === g && a.keys), ...(all[g] ?? []).map(([keys, title]) => ({ keys, title }))]] as const,
-)
+const groupsOf = (all = gestures()) =>
+  ['Canvas', 'Tools', 'Edit', 'Arrange', 'Align', 'Text', 'Layers', 'Pages', 'View', 'Fields', 'File'].map((g) => [g, [...ACTION_LIST.filter((a) => a.group === g && a.keys), ...(all[g] ?? []).map(([keys, title]) => ({ keys, title }))]] as const)
 
 const mark = (text: string, q: string) => {
   const at = q ? text.toLowerCase().indexOf(q) : -1
@@ -77,7 +76,9 @@ export function Shortcuts() {
   const remapped = useSettings().keys
   const q = query.trim().toLowerCase()
   const keys = (r: Action | { keys: string }) => ('group' in r ? keysOf(r) : r.keys)
-  const groups = groupsOf().map(([g, rows]) => [g, rows.filter((r) => `${g} ${r.title} ${keys(r)}`.toLowerCase().includes(q))] as const).filter(([, rows]) => rows.length)
+  const groups = groupsOf()
+    .map(([g, rows]) => [g, rows.filter((r) => `${g} ${r.title} ${keys(r)}`.toLowerCase().includes(q))] as const)
+    .filter(([, rows]) => rows.length)
   return (
     <>
       <div className="settings-tools">
@@ -101,9 +102,7 @@ export function Shortcuts() {
               {rows.map((r) => (
                 <div key={r.title} className="help-r" data-remapped={('id' in r && r.id in remapped) || undefined}>
                   <span>{mark(r.title, q)}</span>
-                  {'id' in r && r.id in remapped && (
-                    <Button variant="icon" label={`Reset ${r.title}`} tip="Reset to the default" onClick={() => setNote(assign(r, null))} icon="reset" />
-                  )}
+                  {'id' in r && r.id in remapped && <Button variant="icon" label={`Reset ${r.title}`} tip="Reset to the default" onClick={() => setNote(assign(r, null))} icon="reset" />}
                   {'group' in r ? (
                     <Button
                       className="help-keys"
@@ -122,7 +121,13 @@ export function Shortcuts() {
                         setRecording(null)
                       }}
                     >
-                      {recording === r.title ? <span className="keys-hint">Press a key · <Keys keys="Esc" /> cancels</span> : <Keys keys={keys(r)} />}
+                      {recording === r.title ? (
+                        <span className="keys-hint">
+                          Press a key · <Keys keys="Esc" /> cancels
+                        </span>
+                      ) : (
+                        <Keys keys={keys(r)} />
+                      )}
                     </Button>
                   ) : (
                     <Keys keys={r.keys} />

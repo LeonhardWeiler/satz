@@ -38,7 +38,9 @@ export function Assets({ editor }: { editor: Editor }) {
           </li>
           {fonts.slice(editor.engine.fontsBundled()).map((f) => (
             <li key={f.hash}>
-              <span className="swatch-name" title={f.name}>{f.name}</span>
+              <span className="swatch-name" title={f.name}>
+                {f.name}
+              </span>
               <Button variant="icon" label={`Remove ${f.name}`} tip="Remove font" onClick={() => void removeFont(editor, f.hash).catch((e: unknown) => editor.fail(`Could not remove ${f.name}: ${(e as Error).message}.`))} icon="minus" />
             </li>
           ))}
@@ -71,10 +73,10 @@ function LinkedImages({ editor }: { editor: Editor }) {
       <ul className="fonts">
         {Object.entries(links).map(([hash, name]) => (
           <li key={hash} className={missing.includes(hash) ? 'missing' : undefined} title={missing.includes(hash) ? 'Missing: the layers it fills show empty' : undefined}>
-            <span className="swatch-name" title={name}>{name}</span>
-            {missing.includes(hash) && (
-              <Button variant="icon" label={`Relink ${name}`} tip="Relink" onClick={() => void relink(editor, hash)} icon="folder" />
-            )}
+            <span className="swatch-name" title={name}>
+              {name}
+            </span>
+            {missing.includes(hash) && <Button variant="icon" label={`Relink ${name}`} tip="Relink" onClick={() => void relink(editor, hash)} icon="folder" />}
           </li>
         ))}
       </ul>

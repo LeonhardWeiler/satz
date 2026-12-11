@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 import { type FileChooser, type Page } from '@playwright/test'
 import { expect, test, addPage, autosaved, drawn, exportButton, open, pageCount, screen } from './util'
 
-
 async function save(page: Page, name = 'Untitled.satz') {
   const download = page.waitForEvent('download')
   await page.keyboard.press('Control+s')
@@ -46,7 +45,10 @@ test('an autosave after the first adds only the change and a reload takes it in'
         new Promise<number>((done) => {
           const r = indexedDB.open('satz')
           r.onsuccess = () => {
-            const count = r.result.transaction('files').objectStore('files').count(IDBKeyRange.bound([location.hash.slice(1), 0], [location.hash.slice(1), Infinity]))
+            const count = r.result
+              .transaction('files')
+              .objectStore('files')
+              .count(IDBKeyRange.bound([location.hash.slice(1), 0], [location.hash.slice(1), Infinity]))
             count.onsuccess = () => {
               done(count.result)
               r.result.close()
@@ -141,9 +143,7 @@ test('opening a file replaces the document with it', async ({ page }) => {
 test('a file that is not a Satz document is not opened and says why', async ({ page }) => {
   await addPage(page)
   await choose(page, { name: 'notes.satz', mimeType: 'application/octet-stream', buffer: Buffer.from('notes') })
-  await expect(
-    page.getByText('Could not open notes.satz: not a Satz document. Choose a .satz file saved by Satz, an SVG, a PDF or a Figma file.'),
-  ).toBeVisible()
+  await expect(page.getByText('Could not open notes.satz: not a Satz document. Choose a .satz file saved by Satz, an SVG, a PDF or a Figma file.')).toBeVisible()
   await pageCount(page, 2)
 })
 

@@ -56,7 +56,7 @@ const finished = (t: IDBTransaction) =>
     t.onerror = t.onabort = () => fail(t.error ?? new Error('the write was aborted'))
   })
 
-const result = <T,>(r: IDBRequest) =>
+const result = <T>(r: IDBRequest) =>
   new Promise<T>((done, fail) => {
     r.onsuccess = () => done(r.result as T)
     r.onerror = () => fail(r.error ?? new Error('the request failed'))
@@ -304,8 +304,7 @@ export const autosaving = (editor: Editor) => editor.autosaves && !editor.autosa
 
 const kept = (editor: Editor) => !editor.dirty || (autosaving(editor) && !!editor.project)
 
-export const discard = async (editor: Editor) =>
-  kept(editor) || ask(`Discard unsaved changes to ${editor.file.name}?`, 'Discard')
+export const discard = async (editor: Editor) => kept(editor) || ask(`Discard unsaved changes to ${editor.file.name}?`, 'Discard')
 
 async function load(editor: Editor, file: File, handle: Handle | null) {
   if (!(await discard(editor))) return
@@ -337,7 +336,9 @@ function pick(accept: string, multiple: boolean, picked: (files: File[]) => unkn
 
 async function keep(editor: Editor, bytes: Uint8Array) {
   const face: Typeface = editor.addFont(bytes)
-  await store('fonts').then((s) => result(s.put(bytes, face.hash))).catch((e: unknown) => editor.fail(`${face.name} is used now but not kept for the next visit: ${(e as Error).message}.`))
+  await store('fonts')
+    .then((s) => result(s.put(bytes, face.hash)))
+    .catch((e: unknown) => editor.fail(`${face.name} is used now but not kept for the next visit: ${(e as Error).message}.`))
   return face
 }
 
@@ -428,7 +429,11 @@ export async function readLocalFonts(editor?: Editor) {
   return true
 }
 
-if (canFindFonts) navigator.permissions.query({ name: 'local-fonts' as PermissionName }).then((p) => p.state === 'granted' && readLocalFonts(), () => {})
+if (canFindFonts)
+  navigator.permissions.query({ name: 'local-fonts' as PermissionName }).then(
+    (p) => p.state === 'granted' && readLocalFonts(),
+    () => {},
+  )
 
 export async function addLocalFont(editor: Editor, f: LocalFont) {
   try {
@@ -467,7 +472,11 @@ export async function findGranted(editor: Editor) {
   if (p?.state === 'granted') await findFonts(editor)
 }
 
-const link = (hash: string) => store('links').then((s) => result<Handle | undefined>(s.get(hash)), () => undefined)
+const link = (hash: string) =>
+  store('links').then(
+    (s) => result<Handle | undefined>(s.get(hash)),
+    () => undefined,
+  )
 
 async function readLink(editor: Editor, hash: string, file: File, handle: Handle | null) {
   const bytes = new Uint8Array(await file.arrayBuffer())

@@ -91,7 +91,10 @@ test('with facing pages the page overview shows spreads from a first right page,
   await pages.getByRole('textbox', { name: 'Columns' }).fill('1')
   await pages.getByRole('textbox', { name: 'Columns' }).press('Enter')
   const spread = (name: string) => pages.getByRole('group', { name, exact: true })
-  const names = (name: string) => spread(name).getByRole('option').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))
+  const names = (name: string) =>
+    spread(name)
+      .getByRole('option')
+      .evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))
   expect(await names('Spread 1')).toEqual(['Page 1'])
   expect(await names('Spread 2–3')).toEqual(['Page 2', 'Page 3'])
   expect(await names('Spread 4')).toEqual(['Page 4'])
@@ -166,7 +169,10 @@ test('the layers panel, the overview and the export range use the numbers a sect
   await open(page)
   await addPage(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await panel.getByRole('region', { name: /^Page / }).getByRole('button', { name: 'Page options' }).click()
+  await panel
+    .getByRole('region', { name: /^Page / })
+    .getByRole('button', { name: 'Page options' })
+    .click()
   await panel.getByRole('checkbox', { name: 'Start section' }).check()
   await choose(panel.getByRole('combobox', { name: 'Numbering' }), 'i, ii, iii')
   await overview(page)
@@ -186,7 +192,10 @@ test('the layers panel, the overview and the export range use the numbers a sect
 test('switcher, palette, properties and overview name a page by its section label', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await panel.getByRole('region', { name: /^Page / }).getByRole('button', { name: 'Page options' }).click()
+  await panel
+    .getByRole('region', { name: /^Page / })
+    .getByRole('button', { name: 'Page options' })
+    .click()
   await panel.getByRole('checkbox', { name: 'Start section' }).check()
   await choose(panel.getByRole('combobox', { name: 'Numbering' }), 'i, ii, iii')
   const start = panel.getByRole('textbox', { name: 'Section starts at' })

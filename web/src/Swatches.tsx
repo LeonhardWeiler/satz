@@ -21,7 +21,10 @@ export function Swatches({ editor }: { editor: Editor }) {
     const node = editor.selected()[0]
     const fill = node?.fills.find((f) => f.type === 'solid')
     const color = node && fill ? resolve(fill.color, scopeOf(snapshot, node.activeModes)) : neutral('black', mode)
-    const name = nextName('Swatch', swatches.map((s) => s.name))
+    const name = nextName(
+      'Swatch',
+      swatches.map((s) => s.name),
+    )
     setEditing(editor.apply({ type: 'addSwatch', name, color, spot: false })[0] ?? null)
   }
   const remove = (id: string) => {
@@ -34,51 +37,48 @@ export function Swatches({ editor }: { editor: Editor }) {
   }
   const duplicate = (id: string) => {
     const s = swatches.find((s) => s.id === id)!
-    editor.apply({ type: 'addSwatch', name: nextName(s.name.replace(/ \d+$/, ''), swatches.map((s) => s.name)), color: s.color, spot: s.spot })
+    editor.apply({
+      type: 'addSwatch',
+      name: nextName(
+        s.name.replace(/ \d+$/, ''),
+        swatches.map((s) => s.name),
+      ),
+      color: s.color,
+      spot: s.spot,
+    })
   }
-  const set = (patch: { name?: string; color?: Color; spot?: boolean }) =>
-    editing && editor.apply({ type: 'setSwatch', id: editing, ...patch })
+  const set = (patch: { name?: string; color?: Color; spot?: boolean }) => editing && editor.apply({ type: 'setSwatch', id: editing, ...patch })
 
   return (
-    <Section
-      title="Swatches"
-      onAdd={add}
-    >
+    <Section title="Swatches" onAdd={add}>
       <Listbox ref={list} label="Swatches" className="swatch-list" items={swatches.map((s) => s.id)} selected={(id) => id === editing}>
-        {(option) => swatches.map((s) => (
-          <div
-            key={s.id}
-            className="swatch-row"
-            data-id={s.id}
-            onDoubleClick={() => rename(s.id)}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              setMenu({ x: e.clientX, y: e.clientY, id: s.id })
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && renaming !== s.id) setEditing(s.id)
-            }}
-          >
-            {renaming === s.id ? (
-              <div className="swatch-option" onBlur={() => setRenaming(null)}>
-                <Chip color={s.color} scope={NO_SCOPE} />
-                <NameInput label="Swatch name" value={s.name} autoFocus onCommit={(name) => editor.apply({ type: 'setSwatch', id: s.id, name })} />
-              </div>
-            ) : (
-              <SwatchOption swatch={s} mode={mode} option={option(s.id)} onPick={() => setEditing(s.id)} />
-            )}
-            {renaming !== s.id && (
-              <Button
-                variant="icon"
-                className="swatch-delete"
-                label={`Delete ${s.name}`}
-                tip="Delete swatch"
-                onClick={() => remove(s.id)}
-                icon="minus"
-              />
-            )}
-          </div>
-        ))}
+        {(option) =>
+          swatches.map((s) => (
+            <div
+              key={s.id}
+              className="swatch-row"
+              data-id={s.id}
+              onDoubleClick={() => rename(s.id)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setMenu({ x: e.clientX, y: e.clientY, id: s.id })
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && renaming !== s.id) setEditing(s.id)
+              }}
+            >
+              {renaming === s.id ? (
+                <div className="swatch-option" onBlur={() => setRenaming(null)}>
+                  <Chip color={s.color} scope={NO_SCOPE} />
+                  <NameInput label="Swatch name" value={s.name} autoFocus onCommit={(name) => editor.apply({ type: 'setSwatch', id: s.id, name })} />
+                </div>
+              ) : (
+                <SwatchOption swatch={s} mode={mode} option={option(s.id)} onPick={() => setEditing(s.id)} />
+              )}
+              {renaming !== s.id && <Button variant="icon" className="swatch-delete" label={`Delete ${s.name}`} tip="Delete swatch" onClick={() => remove(s.id)} icon="minus" />}
+            </div>
+          ))
+        }
       </Listbox>
       {menu &&
         createPortal(

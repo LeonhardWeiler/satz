@@ -31,7 +31,11 @@ export async function open(page: Page, width = 1400) {
 
 export async function choose(select: Locator, option: string) {
   await select.click()
-  await select.page().getByRole('menu', { name: (await select.getAttribute('aria-label'))! }).getByRole('menuitemradio', { name: option, exact: true }).click()
+  await select
+    .page()
+    .getByRole('menu', { name: (await select.getAttribute('aria-label'))! })
+    .getByRole('menuitemradio', { name: option, exact: true })
+    .click()
 }
 
 export async function steady<T>(read: () => Promise<T>) {
@@ -151,12 +155,9 @@ export async function overview(page: Page) {
   return o
 }
 
-export const option = (page: Page, n: number | string) =>
-  page.getByRole('region', { name: 'Page overview' }).getByRole('option', { name: `Page ${n}`, exact: true })
+export const option = (page: Page, n: number | string) => page.getByRole('region', { name: 'Page overview' }).getByRole('option', { name: `Page ${n}`, exact: true })
 
-export const current = (page: Page, n: number | string) =>
-  page.getByRole('navigation', { name: 'Spreads' }).getByRole('button', { name: `Page ${n}`, exact: true })
-
+export const current = (page: Page, n: number | string) => page.getByRole('navigation', { name: 'Spreads' }).getByRole('button', { name: `Page ${n}`, exact: true })
 
 export async function showPage(page: Page, n: number) {
   await (await overview(page)).getByRole('option', { name: `Page ${n}`, exact: true }).click()

@@ -33,7 +33,10 @@ export function Variables({ editor }: { editor: Editor }) {
       const collection = collections[0]?.id ?? editor.apply({ type: 'addCollection', name: 'Variables' })[0]
       if (!collection) return
       const value: Value = kind === 'color' ? { color: neutral('black', colorMode) } : kind === 'number' ? { number: 0 } : kind === 'boolean' ? { boolean: true } : { font: null }
-      const name = nextName(KINDS[kind], variables.map((v) => v.name))
+      const name = nextName(
+        KINDS[kind],
+        variables.map((v) => v.name),
+      )
       setOpen(editor.apply({ type: 'addVariable', collection, name, value })[0] ?? null)
     })
   const remove = (id: string) => {
@@ -50,7 +53,10 @@ export function Variables({ editor }: { editor: Editor }) {
       const [mode, ...modes] = collections.find((c) => c.id === v?.collection)?.modes ?? []
       const value = mode && v?.values[mode.id]
       if (!v || !value) return
-      const name = nextName(v.name.replace(/ \d+$/, ''), variables.map((v) => v.name))
+      const name = nextName(
+        v.name.replace(/ \d+$/, ''),
+        variables.map((v) => v.name),
+      )
       const [copy] = editor.apply({ type: 'addVariable', collection: v.collection, name, value })
       if (copy) for (const m of modes) editor.apply({ type: 'setVariable', id: copy, mode: m.id, value: v.values[m.id] ?? null })
     })
@@ -110,20 +116,8 @@ export function Variables({ editor }: { editor: Editor }) {
           />,
           document.body,
         )}
-      {menu &&
-        createPortal(
-          <ContextMenu
-            anchor={() => menu}
-            side="bottom"
-            label="Create variable"
-            onClose={() => setMenu(null)}
-            items={(Object.keys(KINDS) as Kind[]).map((k) => ({ label: KINDS[k], run: () => add(k) }))}
-          />,
-          document.body,
-        )}
-      {open &&
-        variables.some((v) => v.id === open) &&
-        createPortal(<VariableEditor editor={editor} id={open} fonts={fonts} onClose={() => setOpen(null)} />, document.body)}
+      {menu && createPortal(<ContextMenu anchor={() => menu} side="bottom" label="Create variable" onClose={() => setMenu(null)} items={(Object.keys(KINDS) as Kind[]).map((k) => ({ label: KINDS[k], run: () => add(k) }))} />, document.body)}
+      {open && variables.some((v) => v.id === open) && createPortal(<VariableEditor editor={editor} id={open} fonts={fonts} onClose={() => setOpen(null)} />, document.body)}
     </Section>
   )
 }
@@ -140,7 +134,10 @@ function VariableEditor({ editor, id, fonts, onClose }: { editor: Editor; id: st
   return (
     <Popover
       ref={ref}
-      anchor={() => { const r = row(); return r ? docked(r)() : new DOMRect() }}
+      anchor={() => {
+        const r = row()
+        return r ? docked(r)() : new DOMRect()
+      }}
       side="left"
       className="picker var-editor"
       role="dialog"
@@ -175,21 +172,23 @@ function VariableEditor({ editor, id, fonts, onClose }: { editor: Editor; id: st
             ) : (
               <FontSelect label={label} faces={fonts} value={(value.font ?? fonts[0])?.hash ?? null} compact onChange={(font) => set({ font })} />
             )}
-            {c.modes.length > 1 && (
-              <Button
-                variant="icon"
-                label={`Delete mode ${m.name}`}
-                onClick={() => editor.apply({ type: 'deleteMode', collection: c.id, id: m.id })}
-                icon="minus"
-              />
-            )}
+            {c.modes.length > 1 && <Button variant="icon" label={`Delete mode ${m.name}`} onClick={() => editor.apply({ type: 'deleteMode', collection: c.id, id: m.id })} icon="minus" />}
           </div>
         )
       })}
       <div className="row">
         <Button
           variant="secondary"
-          onClick={() => editor.apply({ type: 'addMode', collection: c.id, name: nextName('Mode', c.modes.map((m) => m.name)) })}
+          onClick={() =>
+            editor.apply({
+              type: 'addMode',
+              collection: c.id,
+              name: nextName(
+                'Mode',
+                c.modes.map((m) => m.name),
+              ),
+            })
+          }
         >
           <Icon name="plus" />
           Add mode
@@ -222,21 +221,7 @@ export function ModeSelects({ editor, id, own, inherited }: { editor: Editor; id
     })
 }
 
-export function Bindable({
-  editor,
-  id,
-  prop,
-  title,
-  label,
-  children,
-}: {
-  editor: Editor
-  id: string
-  prop: Prop
-  title: string
-  label: ReactNode
-  children: ReactNode
-}) {
+export function Bindable({ editor, id, prop, title, label, children }: { editor: Editor; id: string; prop: Prop; title: string; label: ReactNode; children: ReactNode }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const field = isValidElement<{ unit?: string; value?: number | null }>(children) ? children.props : {}
   const unit = field.unit
@@ -245,7 +230,15 @@ export function Bindable({
       const collection = snapshot.collections[0]?.id ?? editor.apply({ type: 'addCollection', name: 'Variables' })[0]
       if (!collection) return
       const number = (unit === '%' ? field.value! / 100 : field.value!) / ((BINDABLE as Record<string, number>)[prop] ?? 1)
-      const [made] = editor.apply({ type: 'addVariable', collection, name: nextName(title, snapshot.variables.map((v) => v.name)), value: { number } })
+      const [made] = editor.apply({
+        type: 'addVariable',
+        collection,
+        name: nextName(
+          title,
+          snapshot.variables.map((v) => v.name),
+        ),
+        value: { number },
+      })
       if (made) bind(made)
     })
   const [open, setOpen] = useState(false)
@@ -262,45 +255,20 @@ export function Bindable({
   }
 
   return (
-    <div
-      ref={ref}
-      className="bindable"
-      {...closedByLeaving(open, () => setOpen(false))}
-    >
+    <div ref={ref} className="bindable" {...closedByLeaving(open, () => setOpen(false))}>
       {variable ? (
         <div className="field">
           {label && <span className="field-label">{label}</span>}
-          <Button
-            className="pill"
-            label={`${title}: ${variable.name}`}
-            aria-haspopup={creates ? 'menu' : 'listbox'}
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-          >
+          <Button className="pill" label={`${title}: ${variable.name}`} aria-haspopup={creates ? 'menu' : 'listbox'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <Icon name={KIND_ICONS[kind]} size={12} />
             {variable.name}
           </Button>
-          <Button
-            variant="icon"
-            label={`Detach variable from ${title}`}
-            tip="Detach variable"
-            onClick={() => bind(null)}
-            icon="detach"
-          />
+          <Button variant="icon" label={`Detach variable from ${title}`} tip="Detach variable" onClick={() => bind(null)} icon="detach" />
         </div>
       ) : (
         <>
           {children}
-          <Button
-            variant="icon"
-            className="bind-button"
-            label={`Apply variable to ${title}`}
-            tip="Apply variable"
-            aria-haspopup={creates ? 'menu' : 'listbox'}
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-            icon="variable"
-          />
+          <Button variant="icon" className="bind-button" label={`Apply variable to ${title}`} tip="Apply variable" aria-haspopup={creates ? 'menu' : 'listbox'} aria-expanded={open} onClick={() => setOpen((o) => !o)} icon="variable" />
         </>
       )}
       {open &&

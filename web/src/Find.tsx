@@ -97,12 +97,12 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
           />
         </label>
         <span className="find-acts">
-        <span className="find-count" aria-live="polite">
-          {find && (current >= 0 ? `${current + 1} of ${all.length}` : `${all.length} found`)}
-        </span>
-        <Button variant="icon" label="Previous match" tip="Previous match (Shift Enter)" disabled={!all.length} onClick={() => next(-1)} icon="arrowUp" />
-        <Button variant="icon" label="Next match" tip="Next match (Enter)" disabled={!all.length} onClick={() => next(1)} icon="arrowDown" />
-        <Button variant="icon" label="Close" tip="Close (Esc)" onClick={onClose} icon="close" />
+          <span className="find-count" aria-live="polite">
+            {find && (current >= 0 ? `${current + 1} of ${all.length}` : `${all.length} found`)}
+          </span>
+          <Button variant="icon" label="Previous match" tip="Previous match (Shift Enter)" disabled={!all.length} onClick={() => next(-1)} icon="arrowUp" />
+          <Button variant="icon" label="Next match" tip="Next match (Enter)" disabled={!all.length} onClick={() => next(1)} icon="arrowDown" />
+          <Button variant="icon" label="Close" tip="Close (Esc)" onClick={onClose} icon="close" />
         </span>
       </div>
       <div className="find-row">

@@ -42,7 +42,12 @@ export function Sizing({ editor, node, set }: { editor: Editor; node: Node; set:
 
 export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node & Layout; set: (p: Props) => void }) {
   const padding = PADDING.map((p) => node[p])
-  const [each, toggle] = useSides('padding', node.id, padding, PADDING.some((p) => node.bindings[p]))
+  const [each, toggle] = useSides(
+    'padding',
+    node.id,
+    padding,
+    PADDING.some((p) => node.bindings[p]),
+  )
   if (node.direction === 'none') return <Section title="Auto layout" onAdd={() => editor.apply({ type: 'autoLayout', ids: [node.id] })} />
   const sides = (
     <Sides
@@ -100,13 +105,7 @@ export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node &
           <Bindable editor={editor} id={node.id} prop="gap" title="Gap" label="Gap">
             <Field label="Gap" unit="length" min={-Infinity} reset={0} value={node.gap} onCommit={(gap) => set({ gap })} />
           </Bindable>
-          <Select
-            label="Spacing mode"
-            prefix="Spacing"
-            value={between ? 'spaceBetween' : 'packed'}
-            options={SPACING}
-            onChange={(v) => set({ alignMain: v === 'spaceBetween' ? 'spaceBetween' : 'start' })}
-          />
+          <Select label="Spacing mode" prefix="Spacing" value={between ? 'spaceBetween' : 'packed'} options={SPACING} onChange={(v) => set({ alignMain: v === 'spaceBetween' ? 'spaceBetween' : 'start' })} />
         </div>
       </div>
       {each && <div className="grid">{sides}</div>}

@@ -86,8 +86,7 @@ export function Popover({
       const a = latest.current()
       const { offsetWidth: w, offsetHeight: h } = el
       const [vw, vh] = [window.innerWidth, window.innerHeight]
-      const [x, y] =
-        side === 'top' || side === 'bottom' ? [a.left + w <= vw - MARGIN ? a.left : a.right - w, flip(a.top, a.bottom, h, vh, side === 'bottom')] : [flip(a.left, a.right, w, vw, side === 'right'), a.top]
+      const [x, y] = side === 'top' || side === 'bottom' ? [a.left + w <= vw - MARGIN ? a.left : a.right - w, flip(a.top, a.bottom, h, vh, side === 'bottom')] : [flip(a.left, a.right, w, vw, side === 'right'), a.top]
       el.style.left = `${shift(x, w, vw)}px`
       el.style.top = `${shift(y, h, vh)}px`
     }

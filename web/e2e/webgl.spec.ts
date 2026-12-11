@@ -61,7 +61,6 @@ test('a trap in the engine stops Satz with a notice whose button reloads it', { 
   await expect(page.getByLabel('Page canvas')).toBeVisible()
 })
 
-
 test('each wasm file is fetched once and all but the full engine are preloaded', async ({ page }) => {
   const wasm: string[] = []
   page.on('request', (r) => r.url().endsWith('.wasm') && wasm.push(r.url()))

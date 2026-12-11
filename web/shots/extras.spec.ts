@@ -8,7 +8,10 @@ test('extras sample', async ({ page }) => {
   await start(page, { h: 1400 })
   await select(page, 'Satz sets type…')
   await props(page).getByRole('button', { name: 'Insert character' }).click()
-  await page.getByRole('menu').getByRole('menuitem', { name: /All characters/ }).click()
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /All characters/ })
+    .click()
   await shot(page, T, '12 all characters', 'All characters (glyphs) dialog')
   await page.getByRole('dialog', { name: 'All characters' }).getByRole('textbox', { name: 'Search characters' }).fill('arrow')
   await shot(page, T, '13 all characters, search', 'Glyphs dialog searched', [page.getByRole('dialog', { name: 'All characters' })], 8)
@@ -32,7 +35,12 @@ test('extras sample', async ({ page }) => {
 
 test('extras poster', async ({ page }) => {
   await example(page, 'poster.satz', { h: 1600 })
-  await page.getByRole('tree', { name: 'Layers' }).locator('.layer-name').filter({ hasText: /^Earthrise$/ }).first().click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .locator('.layer-name')
+    .filter({ hasText: /^Earthrise$/ })
+    .first()
+    .click()
   await rest(page)
   await shot(page, P, '22 image in a CMYK document', 'Image fill of an RGB image in a CMYK document (RGB → CMYK)', ['right'])
 })

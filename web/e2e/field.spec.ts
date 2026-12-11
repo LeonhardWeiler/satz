@@ -61,7 +61,10 @@ test('dragging the label of a field scrubs it in one undo step and a cancelled t
 test('an integer field has minus and plus buttons', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })
-  await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ }).click()
+  await page
+    .getByRole('tree', { name: 'Layers' })
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
   const frame = panel.getByRole('region', { name: 'Text frame' })
   await frame.getByRole('button', { name: 'Frame options' }).click()
   const columns = frame.getByRole('textbox', { name: 'Columns' })
