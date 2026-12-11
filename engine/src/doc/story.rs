@@ -1434,7 +1434,9 @@ mod tests {
         );
         assert_eq!(
             d.apply(grep("", &num)).err(),
-            Some(Error::NotARegex { pattern: "".into() })
+            Some(Error::NotARegex {
+                pattern: String::new()
+            })
         );
         assert_eq!(
             d.apply(grep(r"\d+", &body)).err(),
