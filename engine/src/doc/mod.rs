@@ -478,7 +478,7 @@ pub struct Props {
 }
 
 const MAX_LENGTH: f64 = 20000.0 * MM;
-const MAX_PAGE: f64 = 14400.0;
+pub const MAX_PAGE: f64 = 14400.0;
 const MAX_BLEED: f64 = 100.0 * MM;
 const MAX_TEXT: f64 = 5000.0;
 
@@ -794,7 +794,8 @@ fn today() -> [u32; 3] {
 
 type Sheets = (Rc<HashMap<TreeID, Flow>>, HashMap<TreeID, Rc<Page>>);
 
-pub const MM: f64 = 72.0 / 25.4;
+pub const PT_PER_IN: f64 = 72.0;
+pub const MM: f64 = PT_PER_IN / 25.4;
 
 const PRINT_PPI: f64 = 300.0;
 

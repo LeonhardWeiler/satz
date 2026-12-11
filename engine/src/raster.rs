@@ -10,14 +10,15 @@ use tiny_skia::{
 
 pub type Images<'a> = &'a dyn Fn(u32, [f32; 2]) -> Option<Rc<Pixmap>>;
 
+const PT_PER_IN: f32 = crate::doc::PT_PER_IN as f32;
 const MAX_PIXELS: f32 = (1 << 26) as f32;
 
 pub fn fit(w: f32, h: f32, ppi: f32) -> f32 {
-    ppi.min((MAX_PIXELS / (w * h)).sqrt() * 72.0)
+    ppi.min((MAX_PIXELS / (w * h)).sqrt() * PT_PER_IN)
 }
 
 pub fn rasterize(ops: &[Op], [x, y, w, h]: [f32; 4], ppi: f32, images: Images) -> Option<Pixmap> {
-    let scale = fit(w, h, ppi) / 72.0;
+    let scale = fit(w, h, ppi) / PT_PER_IN;
     let mut px = Pixmap::new(
         (w * scale).ceil().max(1.0) as u32,
         (h * scale).ceil().max(1.0) as u32,

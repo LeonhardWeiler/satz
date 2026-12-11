@@ -5,7 +5,7 @@ import { begin, discard, open } from './file'
 import { Button, Check, Field, RadioGroup, Segmented, Select, type Radio } from './controls'
 import { length, setSettings, useSettings, type DocPreset } from './settings'
 import { Modal } from './Popover'
-import type { Snapshot } from './types'
+import { MAX_PAGE, type Snapshot } from './types'
 import type { ColorMode, Grid } from './model'
 
 export const ORIENTATIONS = [
@@ -188,8 +188,8 @@ export function Start({ editor, onClose }: { editor: Editor; onClose: () => void
           </div>
           <h3>Size</h3>
           <div className="grid">
-            <Field label="W" title="Width" value={w} unit="length" min={1} max={14400} onCommit={(v) => set({ w: v })} />
-            <Field label="H" title="Height" value={h} unit="length" min={1} max={14400} onCommit={(v) => set({ h: v })} />
+            <Field label="W" title="Width" value={w} unit="length" min={1} max={MAX_PAGE} onCommit={(v) => set({ w: v })} />
+            <Field label="H" title="Height" value={h} unit="length" min={1} max={MAX_PAGE} onCommit={(v) => set({ h: v })} />
             <Segmented label="Orientation" value={land ? 'landscape' : 'portrait'} options={ORIENTATIONS} onChange={(o) => (o === 'landscape') !== land && set({ w: h, h: w })} />
             <Field label="Pages" title="Pages" value={pages} unit="" int min={1} max={999} onCommit={(v) => set({ pages: Math.round(v) })} />
           </div>

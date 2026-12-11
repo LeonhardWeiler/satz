@@ -27,6 +27,7 @@ use std::collections::HashMap;
 use tiny_skia::Pixmap;
 
 const MM: f32 = crate::doc::MM as f32;
+const PT_PER_IN: f32 = crate::doc::PT_PER_IN as f32;
 const MARK_SPACE: f32 = 10.0 * MM;
 const MARK_OFFSET: f32 = 3.0 * MM;
 const MARK_LENGTH: f32 = 5.0 * MM;
@@ -307,7 +308,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                 };
                 let [a, b, c, d, e, f] = *transform;
                 let need = (env.image_ppi > 0.0)
-                    .then(|| [a.hypot(b), c.hypot(d)].map(|v| v * env.image_ppi / 72.0));
+                    .then(|| [a.hypot(b), c.hypot(d)].map(|v| v * env.image_ppi / PT_PER_IN));
                 if let Some(img) = image::pdf(id, env.cmyk, need, env.jpeg_quality) {
                     s.push_transform(&Transform::from_row(a, b, c, d, e, f));
                     s.draw_image(img, Size::from_wh(1.0, 1.0).unwrap());
@@ -477,7 +478,7 @@ fn within(page: [f32; 4], [x, y, w, h]: [f32; 4]) -> Option<[f32; 4]> {
 }
 
 fn place(s: &mut Surface, image: Image, x: f32, y: f32, ppi: f32) {
-    let scale = 72.0 / ppi;
+    let scale = PT_PER_IN / ppi;
     let (pw, ph) = image.size();
     s.push_transform(&Transform::from_translate(x, y));
     s.draw_image(
@@ -499,7 +500,7 @@ fn plane(
     if let Some(c) = tint_with {
         tint(&mut px, c);
     }
-    blur(&mut px, sigma * ppi / 72.0);
+    blur(&mut px, sigma * ppi / PT_PER_IN);
     Some(px)
 }
 

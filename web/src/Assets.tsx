@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FALLBACK } from './types'
 import { createPortal } from 'react-dom'
 import { ContextMenu } from './ContextMenu'
 import { Button, Section } from './controls'
@@ -42,7 +43,7 @@ export function Assets({ editor }: { editor: Editor }) {
             </li>
           ))}
           {missingFonts.map(({ font }) => (
-            <li key={font.hash} className="missing" title="Missing: its text is set in Source Serif 4">
+            <li key={font.hash} className="missing" title={`Missing: its text is set in ${FALLBACK.family}`}>
               {font.name}
             </li>
           ))}
