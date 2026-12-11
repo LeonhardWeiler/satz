@@ -232,20 +232,21 @@ export const warm = () => void (exporter.worker ??= spawn(exporter))
 function run<T>(job: Job, editor: Editor, task: { preview?: Preview; out?: Out; source?: Source }) {
   const next = job.queue.then(() => {
     const w = (job.worker ??= spawn(job))
-    const n = editor.engine.fontsAdded()
+    const sync = !task.source
+    const n = sync ? editor.engine.fontsAdded() : job.fonts
     const from = Math.max(job.fonts, editor.engine.fontsBundled())
-    const fonts = Array.from({ length: n - from }, (_, i) => editor.engine.font(from + i))
-    const version = editor.engine.version()
-    const seen = editor.engine.versionVector()
+    const fonts = Array.from({ length: Math.max(0, n - from) }, (_, i) => editor.engine.font(from + i))
+    const version = sync ? editor.engine.version() : job.version
+    const seen = sync ? editor.engine.versionVector() : job.seen
     const doc = version === job.version ? null : editor.engine.updates(job.seen)
     const { links, images: read } = editor.snapshot
-    job.images.forEach((h) => h in links || job.images.delete(h))
-    const hashes = Object.keys(links).filter((h) => h in read && !job.images.has(h))
+    if (sync) job.images.forEach((h) => h in links || job.images.delete(h))
+    const hashes = sync ? Object.keys(links).filter((h) => h in read && !job.images.has(h)) : []
     const images = hashes.map((h) => editor.engine.imageFile(h)!)
     return new Promise<T>((done, fail) => {
       w.onmessage = ({ data }: MessageEvent<T & { error?: string }>) => {
         if (data.error !== undefined) {
-          reset(job)
+          if (sync) reset(job)
           return fail(new Error(data.error))
         }
         job.fonts = n
