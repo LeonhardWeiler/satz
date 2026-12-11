@@ -176,22 +176,20 @@ impl Doc {
         let mut out = Vec::new();
         let mut pasted = Vec::new();
         for (i, (clip, from)) in self.clipboard.iter().enumerate() {
-            let (parent, index) = match above {
-                Some(a) => (
+            let (parent, index) = if let Some(a) = above {
+                (
                     self.tree.parent(a).ok_or(Error::NoParent)?,
                     self.index(a) + 1 + i,
-                ),
-                None => {
-                    let p = from
-                        .filter(|&p| {
-                            self.node(&p.to_string()).is_ok()
-                                && page.is_none_or(|g| self.root(p) == g)
-                        })
-                        .or(page)
-                        .or_else(|| self.pages().first().copied())
-                        .ok_or(Error::NoPage)?;
-                    (p.into(), self.children(p).len())
-                }
+                )
+            } else {
+                let p = from
+                    .filter(|&p| {
+                        self.node(&p.to_string()).is_ok() && page.is_none_or(|g| self.root(p) == g)
+                    })
+                    .or(page)
+                    .or_else(|| self.pages().first().copied())
+                    .ok_or(Error::NoPage)?;
+                (p.into(), self.children(p).len())
             };
             let copy = self.paste(clip, parent, index)?;
             self.meta(copy).delete(OVERRIDE_OF).map_err(err)?;

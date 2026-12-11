@@ -1189,20 +1189,17 @@ pub fn measure(
     } else {
         Vec::new()
     };
-    let (rows, cw, w) = match w {
-        Some(w) => {
-            let (_, cw) = columns([0.0, 0.0, w, 0.0], tf);
-            (
-                rows(text, spans, Some(cw), from, tf, f32::INFINITY, &[]).0,
-                cw,
-                w,
-            )
-        }
-        None => {
-            let (rows, natural) = rows(text, spans, None, from, tf, f32::INFINITY, &[]);
-            let cw = ceil(natural);
-            (rows, cw, n * cw + (n - 1.0) * tf.gutter as f32 + h_in)
-        }
+    let (rows, cw, w) = if let Some(w) = w {
+        let (_, cw) = columns([0.0, 0.0, w, 0.0], tf);
+        (
+            rows(text, spans, Some(cw), from, tf, f32::INFINITY, &[]).0,
+            cw,
+            w,
+        )
+    } else {
+        let (rows, natural) = rows(text, spans, None, from, tf, f32::INFINITY, &[]);
+        let cw = ceil(natural);
+        (rows, cw, n * cw + (n - 1.0) * tf.gutter as f32 + h_in)
     };
     let top = tf.inset_top as f32;
     let fit = |ih: f32, columns: u32| {

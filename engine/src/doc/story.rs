@@ -732,27 +732,24 @@ impl Doc {
                 .then_some(f.size)
         });
         let measure = || text::measure(&story.text, &story.spans, &tf, fw, from);
-        Ok(match kept {
-            Some(size) => {
-                debug_assert_eq!(
-                    size,
-                    measure(),
-                    "a kept fit differs from one measured again"
-                );
-                size
-            }
-            None => {
-                let size = measure();
-                let fit = Measured {
-                    story: story.clone(),
-                    frame: tf.clone(),
-                    w: fw,
-                    from,
-                    size,
-                };
-                self.fits.borrow_mut().insert(id, fit);
-                size
-            }
+        Ok(if let Some(size) = kept {
+            debug_assert_eq!(
+                size,
+                measure(),
+                "a kept fit differs from one measured again"
+            );
+            size
+        } else {
+            let size = measure();
+            let fit = Measured {
+                story: story.clone(),
+                frame: tf.clone(),
+                w: fw,
+                from,
+                size,
+            };
+            self.fits.borrow_mut().insert(id, fit);
+            size
         })
     }
 
@@ -846,24 +843,21 @@ impl Doc {
     pub(super) fn flow_all(&self, reach: Option<&Reach>) -> HashMap<TreeID, Flow> {
         let mut out = HashMap::new();
         let mut gone = HashMap::new();
-        let heads = match reach {
-            Some(r) => {
-                self.flows.take();
-                let old = std::mem::take(&mut self.sheets.borrow_mut().0);
-                out = Rc::try_unwrap(old).unwrap_or_else(|o| (*o).clone());
-                gone = (r.texts.iter())
-                    .filter_map(|t| Some((*t, out.remove(t)?)))
-                    .collect();
-                self.sets
-                    .borrow_mut()
-                    .retain(|h, _| r.heads.contains(h) || !r.texts.contains(h));
-                r.heads.clone()
-            }
-            None => {
-                let heads = self.heads();
-                self.sets.borrow_mut().retain(|h, _| heads.contains(h));
-                heads
-            }
+        let heads = if let Some(r) = reach {
+            self.flows.take();
+            let old = std::mem::take(&mut self.sheets.borrow_mut().0);
+            out = Rc::try_unwrap(old).unwrap_or_else(|o| (*o).clone());
+            gone = (r.texts.iter())
+                .filter_map(|t| Some((*t, out.remove(t)?)))
+                .collect();
+            self.sets
+                .borrow_mut()
+                .retain(|h, _| r.heads.contains(h) || !r.texts.contains(h));
+            r.heads.clone()
+        } else {
+            let heads = self.heads();
+            self.sets.borrow_mut().retain(|h, _| heads.contains(h));
+            heads
         };
         let sheets = self.sheets.borrow();
         let mut reflowed = HashSet::new();

@@ -1389,17 +1389,18 @@ impl Doc {
                 .collect()
         };
         let kind = match self.kind(id) {
-            Some(NodeKind::Text) => match flows.get(&id) {
-                Some(f) => Kind::Text {
-                    content: f.content.clone(),
-                    frame: Box::new(self.text_frame_of(id)),
-                    story: f.head.to_string(),
-                    prev: f.prev.map(|p| p.to_string()),
-                    next: f.next.map(|n| n.to_string()),
-                    overset: f.overset,
-                    placed: f.placed.clone(),
-                },
-                None => {
+            Some(NodeKind::Text) => {
+                if let Some(f) = flows.get(&id) {
+                    Kind::Text {
+                        content: f.content.clone(),
+                        frame: Box::new(self.text_frame_of(id)),
+                        story: f.head.to_string(),
+                        prev: f.prev.map(|p| p.to_string()),
+                        next: f.next.map(|n| n.to_string()),
+                        overset: f.overset,
+                        placed: f.placed.clone(),
+                    }
+                } else {
                     let v = serde_json::to_value(&v).unwrap_or_default();
                     let content = Story {
                         text: v["text"].as_str().unwrap_or_default().into(),
@@ -1425,7 +1426,7 @@ impl Doc {
                         placed: Rc::new(placed),
                     }
                 }
-            },
+            }
             Some(NodeKind::Group) => Kind::Group {
                 children: children(),
             },

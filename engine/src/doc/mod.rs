@@ -1599,12 +1599,11 @@ impl Doc {
             refs(&json(self.doc.get_list(name).get_deep_value()), &mut out);
         }
         for (what, id) in out {
-            let ok = match what {
-                "master" => self.master(&id).is_ok(),
-                _ => {
-                    let list = format!("{what}{}", if what == "swatch" { "es" } else { "s" });
-                    self.list::<J>(&list).iter().any(|v| v["id"] == id)
-                }
+            let ok = if what == "master" {
+                self.master(&id).is_ok()
+            } else {
+                let list = format!("{what}{}", if what == "swatch" { "es" } else { "s" });
+                self.list::<J>(&list).iter().any(|v| v["id"] == id)
             };
             assert!(ok, "dangling {what} {id}");
         }
