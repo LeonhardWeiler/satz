@@ -44,12 +44,35 @@ test('page commands on an open master act on that master', () => {
     deletePages: (ids: string[]) => applied.push({ deletePages: ids }),
     showPage: () => {},
     set: () => {},
+    batch: (f: () => unknown) => f(),
   } as unknown as Editor
   ACTIONS.deleteSelectedPages.run(editor)
   ACTIONS.duplicatePage.run(editor)
   expect(applied).toEqual([
     { type: 'deleteMaster', id: 'm' },
     { type: 'addMaster', like: 'm', layers: true },
+  ])
+})
+
+test('page commands in the overview act on the pages and masters selected there', () => {
+  const applied: unknown[] = []
+  const editor = {
+    snapshot: { pages: [{ id: 'p1' }, { id: 'p2' }], masters: [{ id: 'm' }] },
+    pageId: 'p1',
+    overview: ['p2', 'm'],
+    apply: (c: unknown) => (applied.push(c), []),
+    deletePages: (ids: string[]) => applied.push({ deletePages: ids }),
+    showPage: () => {},
+    set: () => {},
+    batch: (f: () => unknown) => f(),
+  } as unknown as Editor
+  ACTIONS.createMasterFromPage.run(editor)
+  ACTIONS.duplicatePage.run(editor)
+  ACTIONS.deleteSelectedPages.run(editor)
+  expect(applied).toEqual([
+    { type: 'addMaster', like: 'p2', layers: true },
+    { type: 'addMaster', like: 'm', layers: true },
+    { type: 'deleteMaster', id: 'm' },
   ])
 })
 

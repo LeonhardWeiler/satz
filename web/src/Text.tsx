@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { ACTIONS } from './commands'
 import { ContextMenu } from './ContextMenu'
 import { Button, Check, Field, FontSelect, Group, NameInput, nextName, Section, Segmented, Select, Sides, Tabs, useMore, useRowKeys, useSides } from './controls'
 import { ColorPicker } from './ColorPicker'
@@ -675,7 +676,7 @@ export function ContentsSection({ editor, node }: { editor: Editor; node: TextNo
   return (
     <Section
       title="Table of contents"
-      actions={toc.length ? <Button variant="icon" label="Update table of contents" onClick={() => run(toc)} icon="reset" /> : <Button variant="icon" label="Add table of contents" onClick={() => run([first.id])} icon="plus" />}
+      actions={toc.length ? <Button variant="icon" label="Update table of contents" onClick={() => run(toc)} icon="reset" /> : <Button variant="icon" action="addTableOfContents" onClick={() => ACTIONS.addTableOfContents.run(editor)} icon="plus" />}
     >
       {toc.length > 0 && (
         <>
