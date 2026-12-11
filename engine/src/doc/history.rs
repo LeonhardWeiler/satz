@@ -73,7 +73,8 @@ impl Doc {
                     time: m.timestamp as f64,
                     restored: m.message.as_deref() == Some(RESTORED),
                     edits: m.len as u32,
-                    page: (sheets.iter().find(|s| touched.contains(s))).map(|s| s.to_string()),
+                    page: (sheets.iter().find(|s| touched.contains(s)))
+                        .map(std::string::ToString::to_string),
                 }
             })
             .collect();
@@ -113,8 +114,8 @@ impl Doc {
         self.retain_images()
     }
 
-    pub(super) fn restore(&self, peer: String, counter: i32) -> Res<Vec<String>> {
-        self.doc.revert_to(&self.at(&peer, counter)?).map_err(err)?;
+    pub(super) fn restore(&self, peer: &str, counter: i32) -> Res<Vec<String>> {
+        self.doc.revert_to(&self.at(peer, counter)?).map_err(err)?;
         self.retain_images()?;
         self.message.set(Some(RESTORED));
         Ok(vec![])

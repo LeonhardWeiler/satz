@@ -50,17 +50,19 @@ impl Doc {
             .collect()
     }
 
-    pub(super) fn relink_image(&self, image: String, to: String, name: String) -> Res<Vec<String>> {
+    pub(super) fn relink_image(&self, image: String, to: &str, name: String) -> Res<Vec<String>> {
         let images = self.doc.get_map("images");
         if !self.image_links().contains_key(&image) {
             return Err(Error::NotLinked { hash: image });
         }
-        image::info(&to).ok_or_else(|| Error::ImageNotRead { hash: to.clone() })?;
+        image::info(to).ok_or_else(|| Error::ImageNotRead {
+            hash: to.to_string(),
+        })?;
         if name.is_empty() {
             return Err(Error::LinkName);
         }
-        if !matches!(value(&images, &to), Some(LoroValue::Binary(_))) {
-            images.insert(&to, linked(name)).map_err(err)?;
+        if !matches!(value(&images, to), Some(LoroValue::Binary(_))) {
+            images.insert(to, linked(name)).map_err(err)?;
         }
         if image != to {
             images.delete(&image).map_err(err)?;
@@ -81,7 +83,7 @@ impl Doc {
                     LoroValue::Map(f) if f.get("image") == Some(&image.as_str().into()) => {
                         changed = true;
                         let mut f = (**f).clone();
-                        f.insert("image".into(), to.as_str().into());
+                        f.insert("image".into(), to.into());
                         f.into()
                     }
                     f => f.clone(),
@@ -94,10 +96,10 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn embed(&self, hashes: Vec<String>) -> Res<Vec<String>> {
+    pub(super) fn embed(&self, hashes: &[String]) -> Res<Vec<String>> {
         let links = self.image_links();
         let mut files = Vec::new();
-        for h in &hashes {
+        for h in hashes {
             if !links.contains_key(h) {
                 return Err(Error::NotLinked { hash: h.clone() });
             }

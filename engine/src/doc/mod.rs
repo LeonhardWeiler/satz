@@ -1670,7 +1670,7 @@ impl Doc {
                 y,
                 w,
                 h,
-            } => self.place_image(parent, image, name, [x, y, w, h]),
+            } => self.place_image(&parent, &image, name, [x, y, w, h]),
             Command::SetFrame {
                 id,
                 x,
@@ -1678,10 +1678,12 @@ impl Doc {
                 w,
                 h,
                 crop,
-            } => self.reframe(id, x, y, w, h, crop),
-            Command::SetText { id, text } => self.set_text(id, story::clean(&text)),
-            Command::EditText { id, range, text } => self.edit_text(id, range, story::clean(&text)),
-            Command::Format { id, range, props } => self.format(id, range, props),
+            } => self.reframe(&id, x, y, w, h, crop),
+            Command::SetText { id, text } => self.set_text(&id, &story::clean(&text)),
+            Command::EditText { id, range, text } => {
+                self.edit_text(&id, range, &story::clean(&text))
+            }
+            Command::Format { id, range, props } => self.format(&id, range, &props),
             Command::ScaleText { id, by } => {
                 self.scale_text(self.node(&id)?, by)?;
                 Ok(vec![])
@@ -1692,35 +1694,35 @@ impl Doc {
                 name,
                 grep,
                 props,
-            } => self.set_text_style(id, name, grep, props),
-            Command::DeleteTextStyle { id } => self.delete_text_style(id),
-            Command::Toc { id, styles } => self.toc(id, styles),
-            Command::Anchor { id, text, at } => self.anchor(id, text, at),
+            } => self.set_text_style(&id, name, grep, props),
+            Command::DeleteTextStyle { id } => self.delete_text_style(&id),
+            Command::Toc { id, styles } => self.toc(&id, &styles),
+            Command::Anchor { id, text, at } => self.anchor(id, &text, at),
             Command::Unanchor { id } => self.unanchor(id),
-            Command::TableInsert { id, column, at } => self.table_insert(id, column, at),
-            Command::TableDelete { id, column, at } => self.table_delete(id, column, at),
-            Command::MergeCells { ids } => self.merge_cells(ids),
+            Command::TableInsert { id, column, at } => self.table_insert(&id, column, at),
+            Command::TableDelete { id, column, at } => self.table_delete(&id, column, at),
+            Command::MergeCells { ids } => self.merge_cells(&ids),
             Command::SplitCell { id } => self.split_cell(id),
             Command::SizeTable { id, columns, rows } => {
-                self.size_table(id, Table { columns, rows })
+                self.size_table(&id, &Table { columns, rows })
             }
-            Command::Set { id, props } => self.set_props(id, props),
-            Command::SetPath { id, path } => self.set_path(id, path),
-            Command::FitImage { id, fit } => self.fit_image(id, fit),
-            Command::Flip { id, vertical } => self.flip(id, vertical),
-            Command::Flatten { id } => self.flatten(id),
-            Command::Boolean { ids, op } => self.boolean(ids, op),
-            Command::FillArea { id, x, y } => self.fill_area(id, x, y),
-            Command::Delete { ids } => self.delete(ids),
+            Command::Set { id, props } => self.set_props(&id, props),
+            Command::SetPath { id, path } => self.set_path(&id, &path),
+            Command::FitImage { id, fit } => self.fit_image(&id, fit),
+            Command::Flip { id, vertical } => self.flip(&id, vertical),
+            Command::Flatten { id } => self.flatten(&id),
+            Command::Boolean { ids, op } => self.boolean(&ids, op),
+            Command::FillArea { id, x, y } => self.fill_area(&id, x, y),
+            Command::Delete { ids } => self.delete(&ids),
             Command::Group { ids, frame } => {
                 Ok(vec![self.group(&self.sorted(&ids)?, frame)?.to_string()])
             }
-            Command::Ungroup { ids } => self.ungroup(ids),
-            Command::Mask { ids } => self.mask(ids),
-            Command::AutoLayout { ids } => self.auto_layout(ids),
-            Command::Move { ids, parent, index } => self.move_layers(ids, parent, index),
-            Command::Order { ids, to } => self.order(ids, to),
-            Command::Restore { peer, counter } => self.restore(peer, counter),
+            Command::Ungroup { ids } => self.ungroup(&ids),
+            Command::Mask { ids } => self.mask(&ids),
+            Command::AutoLayout { ids } => self.auto_layout(&ids),
+            Command::Move { ids, parent, index } => self.move_layers(&ids, &parent, index),
+            Command::Order { ids, to } => self.order(&ids, to),
+            Command::Restore { peer, counter } => self.restore(&peer, counter),
             Command::Undo => {
                 self.undo.group_end();
                 self.grouped = false;
@@ -1744,74 +1746,74 @@ impl Doc {
                 self.grouped = false;
                 Ok(vec![])
             }
-            Command::Duplicate { ids } => self.duplicate(ids),
-            Command::SetDocument(s) => self.set_document(s),
-            Command::Relink { image, to, name } => self.relink_image(image, to, name),
-            Command::Embed { images } => self.embed(images),
+            Command::Duplicate { ids } => self.duplicate(&ids),
+            Command::SetDocument(s) => self.set_document(&s),
+            Command::Relink { image, to, name } => self.relink_image(image, &to, name),
+            Command::Embed { images } => self.embed(&images),
             Command::AddSwatch { name, color, spot } => self.add_swatch(name, color, spot),
             Command::SetSwatch {
                 id,
                 name,
                 color,
                 spot,
-            } => self.set_swatch(id, name, color, spot),
-            Command::DeleteSwatch { id } => self.delete_swatch(id),
-            Command::SetCollection { id, name } => self.set_collection(id, name),
-            Command::DeleteCollection { id } => self.delete_collection(id),
+            } => self.set_swatch(&id, name, color, spot),
+            Command::DeleteSwatch { id } => self.delete_swatch(&id),
+            Command::SetCollection { id, name } => self.set_collection(&id, name),
+            Command::DeleteCollection { id } => self.delete_collection(&id),
             Command::SetMode {
                 collection,
                 id,
                 name,
-            } => self.set_mode(collection, id, name),
-            Command::DeleteMode { collection, id } => self.delete_mode(collection, id),
+            } => self.set_mode(&collection, &id, name),
+            Command::DeleteMode { collection, id } => self.delete_mode(&collection, id),
             Command::DeleteVariable { id } => {
                 self.delete_variable(&id)?;
                 Ok(vec![])
             }
             Command::AddCollection { name } => self.add_collection(name),
-            Command::AddMode { collection, name } => self.add_mode(collection, name),
+            Command::AddMode { collection, name } => self.add_mode(&collection, name),
             Command::AddVariable {
                 collection,
                 name,
                 value,
-            } => self.add_variable(collection, name, value),
+            } => self.add_variable(collection, name, &value),
             Command::SetVariable {
                 id,
                 name,
                 mode,
                 value,
-            } => self.set_variable(id, name, mode, value),
-            Command::Bind { id, prop, variable } => self.bind(id, prop, variable),
+            } => self.set_variable(&id, name, mode, value),
+            Command::Bind { id, prop, variable } => self.bind(&id, prop, variable),
             Command::UseMode {
                 id,
                 collection,
                 mode,
-            } => self.use_mode(id, collection, mode),
-            Command::Copy { ids } => self.copy(ids),
-            Command::Paste { above, page } => self.paste_clipboard(above, page),
+            } => self.use_mode(&id, collection, mode),
+            Command::Copy { ids } => self.copy(&ids),
+            Command::Paste { above, page } => self.paste_clipboard(&above, page),
             Command::AddPage { after } => self.add_page(after),
-            Command::SetSection { id, section } => self.set_section(id, section),
-            Command::DuplicatePage { id } => self.duplicate_page(id),
+            Command::SetSection { id, section } => self.set_section(&id, section),
+            Command::DuplicatePage { id } => self.duplicate_page(&id),
             Command::SetPage {
                 id,
                 width,
                 height,
                 bleed,
                 scale,
-            } => self.set_page(id, width, height, bleed, scale),
-            Command::SetGrids { id, grids } => self.set_grids(id, grids),
-            Command::SetGuides { id, guides } => self.set_guides(id, guides),
-            Command::DeletePage { id } => self.delete_page(id),
-            Command::MovePages { ids, index } => self.move_pages(ids, index),
+            } => self.set_page(&id, width, height, bleed, scale),
+            Command::SetGrids { id, grids } => self.set_grids(&id, grids),
+            Command::SetGuides { id, guides } => self.set_guides(&id, guides),
+            Command::DeletePage { id } => self.delete_page(&id),
+            Command::MovePages { ids, index } => self.move_pages(&ids, index),
             Command::AddMaster { like, layers } => self.add_master(like, layers),
-            Command::SetMaster { id, name } => self.set_master(id, name),
-            Command::DeleteMaster { id } => self.delete_master(id),
-            Command::UseMaster { page, master } => self.use_master(page, master),
-            Command::Override { page, id } => self.override_layer(page, id),
+            Command::SetMaster { id, name } => self.set_master(&id, name),
+            Command::DeleteMaster { id } => self.delete_master(&id),
+            Command::UseMaster { page, master } => self.use_master(&page, master),
+            Command::Override { page, id } => self.override_layer(&page, id),
             Command::ResetToMaster { ids } => self.reset_to_master(ids),
-            Command::Thread { from, to } => self.thread_after(from, to),
-            Command::ThreadBefore { id, to } => self.thread_before(id, to),
-            Command::Unthread { id } => self.unthread(id),
+            Command::Thread { from, to } => self.thread_after(&from, &to),
+            Command::ThreadBefore { id, to } => self.thread_before(&id, &to),
+            Command::Unthread { id } => self.unthread(&id),
         }
     }
 
@@ -2014,7 +2016,7 @@ impl Doc {
             Some(NodeKind::Text) => return self.fit(id),
             Some(NodeKind::Frame) => {
                 if let Some(t) = self.table(id) {
-                    return self.lay_out_table(id, t);
+                    return self.lay_out_table(id, &t);
                 }
             }
             _ => return Ok(()),
@@ -2573,26 +2575,26 @@ impl Doc {
 
     fn place_image(
         &self,
-        parent: String,
-        image: String,
+        parent: &str,
+        image: &str,
         name: String,
         frame: [f64; 4],
     ) -> Res<Vec<String>> {
-        self.image(&image)?;
-        let id = self.create(&parent, NewKind::Rect, frame)?;
+        self.image(image)?;
+        let id = self.create(parent, NewKind::Rect, frame)?;
         self.set(
             id,
             Props {
                 name: Some(name),
-                fills: Some(vec![Fill::image(&image)]),
+                fills: Some(vec![Fill::image(image)]),
                 ..Props::default()
             },
         )?;
         Ok(vec![id.to_string()])
     }
 
-    fn reframe(&self, id: String, x: f64, y: f64, w: f64, h: f64, crop: bool) -> Res<Vec<String>> {
-        let id = self.layer(&id)?;
+    fn reframe(&self, id: &str, x: f64, y: f64, w: f64, h: f64, crop: bool) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
         check_frame([x, y, w, h])?;
         let fills: Vec<Fill> = self.json(id, "fills");
         let cropped = crop && fills.iter().any(|f| f.kind == FillKind::Image);
@@ -2652,8 +2654,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    fn set_props(&self, id: String, mut props: Props) -> Res<Vec<String>> {
-        let id = self.node(&id)?;
+    fn set_props(&self, id: &str, mut props: Props) -> Res<Vec<String>> {
+        let id = self.node(id)?;
         if props.anchored.is_some() && value(&self.meta(id), ANCHORED).is_none() {
             return Err(Error::NotAnchored { id: id.to_string() });
         }
@@ -2683,38 +2685,38 @@ impl Doc {
         Ok(vec![])
     }
 
-    fn set_path(&self, id: String, path: Vec<f32>) -> Res<Vec<String>> {
-        let id = self.layer(&id)?;
-        if !geom::valid(&path) {
+    fn set_path(&self, id: &str, path: &[f32]) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
+        if !geom::valid(path) {
             return Err(Error::NotAPath);
         }
         let [x, y, w, h] = self.bounds(id).map(|v| v as f32);
-        let [l, t, nw, nh] = bounds(&path);
+        let [l, t, nw, nh] = bounds(path);
         let scale = |v: f32, s: f32| if s > 0.0 { v / s } else { 0.0 };
         let areas: Vec<f32> = self.json(id, "areas");
         let seeds = geom::map(&areas, |[u, v]| [x + u * w, y + v * h]);
         let seeds = if seeds.is_empty() {
             seeds
         } else {
-            boolean::follow(&self.lines_of(id)?, &path, &seeds)
+            boolean::follow(&self.lines_of(id)?, path, &seeds)
         };
         let areas = geom::map(&seeds, |[px, py]| [scale(px - l, nw), scale(py - t, nh)]);
         self.set(
             id,
             Props {
-                path: Some(fit(&path, [0.0, 0.0, 1.0, 1.0])),
+                path: Some(fit(path, [0.0, 0.0, 1.0, 1.0])),
                 ..Props::default()
             },
         )?;
         if !areas.is_empty() {
             self.meta(id).insert("areas", loro(areas)?).map_err(err)?;
         }
-        self.set_frame(id, bounds(&path).map(f64::from))?;
+        self.set_frame(id, bounds(path).map(f64::from))?;
         Ok(vec![])
     }
 
-    fn flatten(&self, id: String) -> Res<Vec<String>> {
-        let id = self.layer(&id)?;
+    fn flatten(&self, id: &str) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
         let m = self.meta(id);
         if value(&m, "shape") == Some("path".into()) && num(&m, "rotation") == 0.0 {
             return Ok(vec![]);
@@ -2728,8 +2730,8 @@ impl Doc {
         self.outline_of(self.layer(id)?)
     }
 
-    fn fit_image(&self, id: String, fit: Fit) -> Res<Vec<String>> {
-        let id = self.layer(&id)?;
+    fn fit_image(&self, id: &str, fit: Fit) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
         let mut fills: Vec<Fill> = self.json(id, "fills");
         let [x, y, w, h] = self.bounds(id);
         let mut aspect = None;
@@ -2762,8 +2764,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    fn flip(&self, id: String, vertical: bool) -> Res<Vec<String>> {
-        let id = self.layer(&id)?;
+    fn flip(&self, id: &str, vertical: bool) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
         let [x, y, w, h] = self.bounds(id);
         self.mirror(
             id,
@@ -2967,8 +2969,8 @@ impl Doc {
         )
     }
 
-    fn delete(&self, ids: Vec<String>) -> Res<Vec<String>> {
-        for id in self.nodes(&ids)? {
+    fn delete(&self, ids: &[String]) -> Res<Vec<String>> {
+        for id in self.nodes(ids)? {
             let parent = self.tree.parent(id);
             self.remove(id)?;
             self.prune(parent)?;
@@ -2976,9 +2978,9 @@ impl Doc {
         Ok(vec![])
     }
 
-    fn ungroup(&self, ids: Vec<String>) -> Res<Vec<String>> {
+    fn ungroup(&self, ids: &[String]) -> Res<Vec<String>> {
         let mut out = Vec::new();
-        for g in self.nodes(&ids)? {
+        for g in self.nodes(ids)? {
             if !matches!(self.kind(g), Some(NodeKind::Group | NodeKind::Frame)) {
                 continue;
             }
@@ -2989,14 +2991,14 @@ impl Doc {
                 .ok_or(Error::NoParent)?;
             let kids = self.children(g);
             self.reparent(&kids, parent, self.index(g))?;
-            out.extend(kids.iter().map(|c| c.to_string()));
+            out.extend(kids.iter().map(std::string::ToString::to_string));
             self.remove(g)?;
         }
         Ok(out)
     }
 
-    fn mask(&self, ids: Vec<String>) -> Res<Vec<String>> {
-        let ids = self.sorted(&ids)?;
+    fn mask(&self, ids: &[String]) -> Res<Vec<String>> {
+        let ids = self.sorted(ids)?;
         let highest = *ids.last().ok_or(Error::NothingToMask)?;
         Ok(if ids.len() == 1 {
             let on = value(&self.meta(highest), "mask").and_then(|v| v.into_bool().ok());
@@ -3012,8 +3014,8 @@ impl Doc {
         })
     }
 
-    fn auto_layout(&self, ids: Vec<String>) -> Res<Vec<String>> {
-        let ids = self.sorted(&ids)?;
+    fn auto_layout(&self, ids: &[String]) -> Res<Vec<String>> {
+        let ids = self.sorted(ids)?;
         let single = match ids[..] {
             [f] => {
                 self.kind(f) == Some(NodeKind::Frame) && self.layout(f).direction == Direction::None
@@ -3076,9 +3078,9 @@ impl Doc {
         Ok(vec![f.to_string()])
     }
 
-    fn move_layers(&self, ids: Vec<String>, parent: String, index: usize) -> Res<Vec<String>> {
-        let p = self.container(&parent)?;
-        let ids = self.sorted(&ids)?;
+    fn move_layers(&self, ids: &[String], parent: &str, index: usize) -> Res<Vec<String>> {
+        let p = self.container(parent)?;
+        let ids = self.sorted(ids)?;
         let mut up = Some(p);
         while let Some(n) = up {
             if ids.contains(&n) {
@@ -3099,8 +3101,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    fn order(&self, ids: Vec<String>, to: Order) -> Res<Vec<String>> {
-        let mut ids = self.sorted(&ids)?;
+    fn order(&self, ids: &[String], to: Order) -> Res<Vec<String>> {
+        let mut ids = self.sorted(ids)?;
         if matches!(to, Order::Forward | Order::Back) {
             ids.reverse();
         }

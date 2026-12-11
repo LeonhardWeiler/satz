@@ -13,8 +13,8 @@ pub enum Anchoring {
 }
 
 impl Doc {
-    pub(super) fn anchor(&self, id: String, text: String, at: usize) -> Res<Vec<String>> {
-        let (o, f) = (self.layer(&id)?, self.node(&text)?);
+    pub(super) fn anchor(&self, id: String, text: &str, at: usize) -> Res<Vec<String>> {
+        let (o, f) = (self.layer(&id)?, self.node(text)?);
         let t = self.text(f)?;
         if at > t.len_utf16() {
             return Err(Error::IndexOutsideText);

@@ -414,7 +414,7 @@ fn trim_puts_the_cap_height_at_the_top_and_the_last_baseline_at_the_bottom() {
         trim: true,
         ..TextFrame::default()
     };
-    let b = baselines("Hi\nHi", [0.0, 0.0, 100.0, 50.0], tf.clone());
+    let b = baselines("Hi\nHi", [0.0, 0.0, 100.0, 50.0], &tf.clone());
     let [_, h] = measure("Hi\nHi", &one("Hi\nHi", attrs(10.0)), &tf, Some(100.0), 0);
     assert_close(&[b[0][1], h], &[6.7, b[1][1]]);
 }
@@ -425,7 +425,7 @@ fn round_baselines_puts_each_baseline_on_a_whole_point_below_the_top() {
         round_baselines: true,
         ..TextFrame::default()
     };
-    let b = baselines("Hi\nHi", [0.0, 0.3, 100.0, 50.0], tf);
+    let b = baselines("Hi\nHi", [0.0, 0.3, 100.0, 50.0], &tf);
     assert_close(&[b[0][1] - 0.3, b[1][1] - 0.3], &[10.0, 24.0]);
 }
 
@@ -704,8 +704,8 @@ fn a_word_longer_than_45_bytes_hyphenates() {
     assert!(syllables(word, Lang::De).len() > 10);
 }
 
-fn baselines(text: &str, frame: [f32; 4], tf: TextFrame) -> Vec<[f32; 2]> {
-    framed(text, &one(text, attrs(10.0)), frame, &tf)
+fn baselines(text: &str, frame: [f32; 4], tf: &TextFrame) -> Vec<[f32; 2]> {
+    framed(text, &one(text, attrs(10.0)), frame, tf)
         .iter()
         .map(|r| [r.2[0], r.2[1]])
         .collect()
@@ -719,7 +719,7 @@ fn insets_move_the_text_in_from_the_frame_edges() {
         inset_right: 70.0,
         ..TextFrame::default()
     };
-    let b = baselines("Hi Hi Hi", [0.0, 0.0, 100.0, 50.0], tf);
+    let b = baselines("Hi Hi Hi", [0.0, 0.0, 100.0, 50.0], &tf);
     assert_eq!(b.len(), 2);
     assert_close(&b[0], &[5.0, 3.0 + ASCENT]);
 }
@@ -753,7 +753,7 @@ fn lines_beside_a_wrapped_area_run_in_the_room_it_leaves() {
         wrap: vec![([0.0, 0.0, 40.0, 2.0 * AUTO - 1.0], false)],
         ..TextFrame::default()
     };
-    let b = baselines(&"Hi ".repeat(20), [0.0, 0.0, 100.0, 100.0], tf);
+    let b = baselines(&"Hi ".repeat(20), [0.0, 0.0, 100.0, 100.0], &tf);
     assert_close(&[b[0][0], b[1][0], b[2][0]], &[40.0, 40.0, 0.0]);
     assert_close(&[b[0][1]], &[ASCENT]);
 }
@@ -768,7 +768,7 @@ fn lines_move_below_an_area_they_jump_or_that_leaves_too_little_room() {
             wrap: vec![(area, jump)],
             ..TextFrame::default()
         };
-        let b = baselines("Hi Hi", [0.0, 0.0, 100.0, 100.0], tf);
+        let b = baselines("Hi Hi", [0.0, 0.0, 100.0, 100.0], &tf);
         assert_close(&b[0], &[0.0, 20.0 + ASCENT]);
     }
 }
@@ -780,7 +780,7 @@ fn text_flows_into_the_next_column_when_one_is_full() {
         gutter: 10.0,
         ..TextFrame::default()
     };
-    let b = baselines("Hi\nHi\nHi", [0.0, 0.0, 100.0, 30.0], tf);
+    let b = baselines("Hi\nHi\nHi", [0.0, 0.0, 100.0, 30.0], &tf);
     assert_eq!(b.len(), 3);
     assert_close(&b[1], &[0.0, ASCENT + AUTO]);
     assert_close(&b[2], &[55.0, ASCENT]);
@@ -793,7 +793,7 @@ fn vertical_alignment_moves_the_lines_down_in_the_frame() {
             vertical_align,
             ..TextFrame::default()
         };
-        baselines("Hi", [0.0, 0.0, 100.0, 50.0], tf)[0][1]
+        baselines("Hi", [0.0, 0.0, 100.0, 50.0], &tf)[0][1]
     };
     assert_close(
         &[at(VerticalAlign::Center), at(VerticalAlign::Bottom)],
@@ -809,7 +809,7 @@ fn a_baseline_grid_moves_each_baseline_down_to_the_next_grid_line() {
         baseline_start: 1.0,
         ..TextFrame::default()
     };
-    let b = baselines("Hi\nHi", [0.0, 0.0, 100.0, 50.0], tf);
+    let b = baselines("Hi\nHi", [0.0, 0.0, 100.0, 50.0], &tf);
     assert_close(&[b[0][1], b[1][1]], &[18.0, 33.0]);
 }
 

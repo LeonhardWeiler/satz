@@ -291,12 +291,12 @@ fn svg_group(g: &usvg::Group, opacity: f32, out: &mut Vec<Item>) {
                         .into_iter()
                         .collect(),
                     weight: stroke.map_or(1.0, |s| s.width().get() * scale(t)),
-                    join: match stroke.map(|s| s.linejoin()) {
+                    join: match stroke.map(usvg::Stroke::linejoin) {
                         Some(usvg::LineJoin::Round) => Join::Round,
                         Some(usvg::LineJoin::Bevel) => Join::Bevel,
                         _ => Join::Miter,
                     },
-                    cap: match stroke.map(|s| s.linecap()) {
+                    cap: match stroke.map(usvg::Stroke::linecap) {
                         Some(usvg::LineCap::Round) => Cap::Round,
                         Some(usvg::LineCap::Square) => Cap::Square,
                         _ => Cap::None,

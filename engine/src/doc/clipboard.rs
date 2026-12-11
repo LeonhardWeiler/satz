@@ -141,10 +141,10 @@ impl Doc {
         Ok(())
     }
 
-    pub(super) fn duplicate(&self, ids: Vec<String>) -> Res<Vec<String>> {
+    pub(super) fn duplicate(&self, ids: &[String]) -> Res<Vec<String>> {
         let mut out = Vec::new();
         let mut clips = Vec::new();
-        for id in self.sorted(&ids)?.into_iter().rev() {
+        for id in self.sorted(ids)?.into_iter().rev() {
             let parent = self.tree.parent(id).ok_or(Error::NoParent)?;
             let clip = self.clip(id);
             let copy = self.paste(&clip, parent, self.index(id) + 1)?;
@@ -157,9 +157,9 @@ impl Doc {
         Ok(out)
     }
 
-    pub(super) fn copy(&mut self, ids: Vec<String>) -> Res<Vec<String>> {
+    pub(super) fn copy(&mut self, ids: &[String]) -> Res<Vec<String>> {
         self.clipboard = self
-            .sorted(&ids)?
+            .sorted(ids)?
             .into_iter()
             .map(|id| (self.clip(id), self.tree.parent(id).and_then(parent_node)))
             .collect();
@@ -168,10 +168,10 @@ impl Doc {
 
     pub(super) fn paste_clipboard(
         &self,
-        above: Vec<String>,
+        above: &[String],
         page: Option<String>,
     ) -> Res<Vec<String>> {
-        let above = self.sorted(&above)?.pop();
+        let above = self.sorted(above)?.pop();
         let page = page.map(|p| self.sheet(&p)).transpose()?;
         let mut out = Vec::new();
         let mut pasted = Vec::new();

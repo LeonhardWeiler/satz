@@ -634,7 +634,7 @@ impl Doc {
     pub(super) fn detach(
         &self,
         id: TreeID,
-        range: Option<Range<usize>>,
+        range: Option<&Range<usize>>,
         only: impl Fn(&str) -> bool,
     ) -> Res<()> {
         let t = self.text(id)?;
@@ -658,7 +658,7 @@ impl Doc {
             }
             m.insert("textStyle", "").map_err(err)?;
         }
-        let r = range.clone().unwrap_or(0..t.len_utf16());
+        let r = range.cloned().unwrap_or(0..t.len_utf16());
         let mut at = 0;
         for d in t.to_delta() {
             let TextDelta::Insert { insert, attributes } = d else {
@@ -907,21 +907,16 @@ impl Doc {
         out
     }
 
-    pub(super) fn set_text(&self, id: String, text: String) -> Res<Vec<String>> {
-        self.text(self.node(&id)?)?
-            .update(&text, UpdateOptions::default())
+    pub(super) fn set_text(&self, id: &str, text: &str) -> Res<Vec<String>> {
+        self.text(self.node(id)?)?
+            .update(text, UpdateOptions::default())
             .map_err(|e| err(format!("{e:?}")))?;
         Ok(vec![])
     }
 
-    pub(super) fn edit_text(
-        &self,
-        id: String,
-        range: [usize; 2],
-        text: String,
-    ) -> Res<Vec<String>> {
+    pub(super) fn edit_text(&self, id: &str, range: [usize; 2], text: &str) -> Res<Vec<String>> {
         let [a, b] = range;
-        let t = self.text(self.node(&id)?)?;
+        let t = self.text(self.node(id)?)?;
         if !(a <= b && b <= t.len_utf16()) {
             return Err(Error::RangeOutsideText);
         }
@@ -929,7 +924,7 @@ impl Doc {
             t.delete_utf16(a, b - a).map_err(err)?;
         }
         if !text.is_empty() {
-            t.insert_utf16(a, &text).map_err(err)?;
+            t.insert_utf16(a, text).map_err(err)?;
         }
         Ok(vec![])
     }
@@ -968,18 +963,18 @@ impl Doc {
 
     pub(super) fn scale_text(&self, n: TreeID, by: f64) -> Res<()> {
         for (range, props) in self.scaled(n, by)? {
-            self.format(self.story(n).to_string(), range, props)?;
+            self.format(&self.story(n).to_string(), range, &props)?;
         }
         Ok(())
     }
 
     pub(super) fn format(
         &self,
-        id: String,
+        id: &str,
         range: Option<[usize; 2]>,
-        props: TextProps,
+        props: &TextProps,
     ) -> Res<Vec<String>> {
-        let n = self.story(self.node(&id)?);
+        let n = self.story(self.node(id)?);
         let t = self.text(n)?;
         props.check()?;
         let len = t.len_utf16();
@@ -997,7 +992,7 @@ impl Doc {
                 return Err(Error::ConditionNotBoolean);
             }
         }
-        let serde_json::Value::Object(set) = serde_json::to_value(&props).map_err(err)? else {
+        let serde_json::Value::Object(set) = serde_json::to_value(props).map_err(err)? else {
             return Err(Error::PropsNotAMap);
         };
         let set: Vec<_> = set
@@ -1083,12 +1078,12 @@ impl Doc {
 
     pub(super) fn set_text_style(
         &self,
-        id: String,
+        id: &str,
         name: Option<String>,
         grep: Option<Vec<Grep>>,
         props: TextProps,
     ) -> Res<Vec<String>> {
-        let (i, mut s) = self.find::<TextStyle>("textStyles", &id)?;
+        let (i, mut s) = self.find::<TextStyle>("textStyles", id)?;
         for g in grep.iter().flatten() {
             if g.pattern.is_empty() || regex::Regex::new(&g.pattern).is_err() {
                 return Err(Error::NotARegex {
@@ -1107,13 +1102,13 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_text_style(&self, id: String) -> Res<Vec<String>> {
-        let (i, _) = self.find::<TextStyle>("textStyles", &id)?;
+    pub(super) fn delete_text_style(&self, id: &str) -> Res<Vec<String>> {
+        let (i, _) = self.find::<TextStyle>("textStyles", id)?;
         self.each(|n, _| match self.kind(n) {
             Some(NodeKind::Text) if self.story(n) == n => {
                 let mut toc = self.text_frame_of(n).toc;
-                if toc.contains(&id) {
-                    toc.retain(|s| *s != id);
+                if toc.iter().any(|s| s == id) {
+                    toc.retain(|s| s != id);
                     if toc.is_empty() {
                         self.meta(n).delete(TOC)
                     } else {
@@ -1152,13 +1147,13 @@ impl Doc {
         Ok((a, b))
     }
 
-    pub(super) fn thread_after(&self, from: String, to: String) -> Res<Vec<String>> {
-        let (a, b) = self.threadable(&from, &to)?;
+    pub(super) fn thread_after(&self, from: &str, to: &str) -> Res<Vec<String>> {
+        let (a, b) = self.threadable(from, to)?;
         self.link(a, b, false)
     }
 
-    pub(super) fn thread_before(&self, id: String, to: String) -> Res<Vec<String>> {
-        let (a, b) = self.threadable(&id, &to)?;
+    pub(super) fn thread_before(&self, id: &str, to: &str) -> Res<Vec<String>> {
+        let (a, b) = self.threadable(id, to)?;
         match self.prev_of(a) {
             Some(p) => self.link(p, b, false),
             None => self.link(a, b, true),
@@ -1218,8 +1213,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn unthread(&self, id: String) -> Res<Vec<String>> {
-        let a = self.node(&id)?;
+    pub(super) fn unthread(&self, id: &str) -> Res<Vec<String>> {
+        let a = self.node(id)?;
         if self.next_of(a).is_some() {
             self.set_next(a, None)?;
         }

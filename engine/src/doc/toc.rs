@@ -3,18 +3,18 @@ use super::*;
 const LEVEL: f64 = 12.0;
 
 impl Doc {
-    pub(super) fn toc(&self, id: String, styles: Vec<String>) -> Res<Vec<String>> {
-        let n = self.story(self.node(&id)?);
+    pub(super) fn toc(&self, id: &str, styles: &[String]) -> Res<Vec<String>> {
+        let n = self.story(self.node(id)?);
         self.own_text(n)?;
         let m = self.meta(n);
         if styles.is_empty() {
             m.delete(TOC).map_err(err)?;
             return Ok(vec![]);
         }
-        for s in &styles {
+        for s in styles {
             self.find::<TextStyle>("textStyles", s)?;
         }
-        m.insert(TOC, loro(&styles)?).map_err(err)?;
+        m.insert(TOC, loro(styles)?).map_err(err)?;
         let fit = Sizing {
             horizontal: Size::Fixed,
             vertical: Size::Hug,
@@ -22,7 +22,7 @@ impl Doc {
         if self.next_of(n).is_none() && self.layout(n).sizing != fit {
             m.insert(SIZING, loro(fit)?).map_err(err)?;
         }
-        self.fill(n, &styles, true)?;
+        self.fill(n, styles, true)?;
         Ok(vec![])
     }
 
@@ -71,9 +71,9 @@ impl Doc {
         for ((level, ..), line) in entries.iter().zip(&text) {
             let end = start + line.encode_utf16().count();
             self.format(
-                n.to_string(),
+                &n.to_string(),
                 Some([start, end]),
-                TextProps {
+                &TextProps {
                     indent_left: Some(*level as f64 * LEVEL),
                     tabs: Some(vec![text::Tab {
                         at,

@@ -444,6 +444,10 @@ impl Engine {
         js(&self.doc.versions())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "wasm-bindgen exports take owned arguments"
+    )]
     pub fn preview(&mut self, peer: Option<String>, counter: i32) -> Result<(), JsValue> {
         let v = peer.as_deref().map(|p| (p, counter));
         Ok(self.doc.preview(v)?)
@@ -476,6 +480,10 @@ impl Engine {
     }
 
     #[wasm_bindgen(unchecked_return_type = "[number, number[]]")]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "wasm-bindgen exports take owned arguments"
+    )]
     pub fn characters(&self, hash: Option<String>) -> Result<JsValue, JsValue> {
         js(&text::characters(hash.as_deref()))
     }
@@ -538,7 +546,7 @@ impl Engine {
         if self.fresh.insert(page.to_string()) {
             let of = |id: &str| snap.pages.iter().chain(&snap.masters).find(|p| p.id == id);
             let p = of(page);
-            let from = [p, p.and_then(|p| of(p.master.as_deref()?))].map(|p| p.cloned());
+            let from = [p, p.and_then(|p| of(p.master.as_deref()?))].map(Option::<&_>::cloned);
             let entry = self.lists.entry(page.to_string()).or_default();
             let same = |(a, b): (&Option<Rc<doc::Page>>, &Option<Rc<doc::Page>>)| match (a, b) {
                 (Some(a), Some(b)) => Rc::ptr_eq(a, b),
@@ -573,6 +581,10 @@ pub fn typeface(bytes: &[u8]) -> Result<JsValue, JsValue> {
 
 #[cfg(feature = "io")]
 #[wasm_bindgen]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "wasm-bindgen exports take owned arguments"
+)]
 pub fn zip(names: Vec<String>, data: Vec<Uint8Array>, date: &str) -> Vec<u8> {
     let files: Vec<_> = names
         .into_iter()

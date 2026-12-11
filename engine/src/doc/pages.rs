@@ -367,7 +367,7 @@ impl Doc {
         self.json(p, DETACHED)
     }
 
-    pub(super) fn set_document(&self, s: Settings) -> Res<Vec<String>> {
+    pub(super) fn set_document(&self, s: &Settings) -> Res<Vec<String>> {
         if s.raster_ppi
             .is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi))
         {
@@ -458,8 +458,8 @@ impl Doc {
         Ok(vec![p.to_string()])
     }
 
-    pub(super) fn duplicate_page(&self, id: String) -> Res<Vec<String>> {
-        let from = self.page(&id)?;
+    pub(super) fn duplicate_page(&self, id: &str) -> Res<Vec<String>> {
+        let from = self.page(id)?;
         let p = self.new_node(TreeParentId::Root, None)?;
         self.tree.mov_after(p, from).map_err(err)?;
         let m = self.meta(p);
@@ -481,13 +481,13 @@ impl Doc {
 
     pub(super) fn set_page(
         &self,
-        id: String,
+        id: &str,
         width: Option<f64>,
         height: Option<f64>,
         bleed: Option<f64>,
         scale: bool,
     ) -> Res<Vec<String>> {
-        let page = self.sheet(&id)?;
+        let page = self.sheet(id)?;
         let m = self.meta(page);
         check_page(width, height, bleed)?;
         let sizes = [("width", width), ("height", height), ("bleed", bleed)];
@@ -542,8 +542,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn set_section(&self, id: String, section: Option<Section>) -> Res<Vec<String>> {
-        let m = self.meta(self.page(&id)?);
+    pub(super) fn set_section(&self, id: &str, section: Option<Section>) -> Res<Vec<String>> {
+        let m = self.meta(self.page(id)?);
         self.changed.lock().unwrap().take();
         match section {
             Some(s) => {
@@ -559,15 +559,15 @@ impl Doc {
         self.json(p, SECTION)
     }
 
-    pub(super) fn set_grids(&self, id: String, grids: Vec<Grid>) -> Res<Vec<String>> {
-        let page = self.sheet(&id)?;
+    pub(super) fn set_grids(&self, id: &str, grids: Vec<Grid>) -> Res<Vec<String>> {
+        let page = self.sheet(id)?;
         grids.iter().try_for_each(Grid::check)?;
         self.meta(page).insert(GRIDS, loro(grids)?).map_err(err)?;
         Ok(vec![])
     }
 
-    pub(super) fn set_guides(&self, id: String, guides: Guides) -> Res<Vec<String>> {
-        let page = self.sheet(&id)?;
+    pub(super) fn set_guides(&self, id: &str, guides: Guides) -> Res<Vec<String>> {
+        let page = self.sheet(id)?;
         if !guides.x.iter().chain(&guides.y).all(|v| v.is_finite()) {
             return Err(Error::Guides);
         }
@@ -575,8 +575,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_page(&self, id: String) -> Res<Vec<String>> {
-        let p = self.page(&id)?;
+    pub(super) fn delete_page(&self, id: &str) -> Res<Vec<String>> {
+        let p = self.page(id)?;
         if self.pages().len() == 1 {
             return Err(Error::LastPage);
         }
@@ -584,7 +584,7 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn move_pages(&self, ids: Vec<String>, index: usize) -> Res<Vec<String>> {
+    pub(super) fn move_pages(&self, ids: &[String], index: usize) -> Res<Vec<String>> {
         let master = ids.first().is_some_and(|id| self.master(id).is_ok());
         let moving = ids
             .iter()
@@ -664,8 +664,8 @@ impl Doc {
         Ok(vec![p.to_string()])
     }
 
-    pub(super) fn set_master(&self, id: String, name: String) -> Res<Vec<String>> {
-        let m = self.master(&id)?;
+    pub(super) fn set_master(&self, id: &str, name: String) -> Res<Vec<String>> {
+        let m = self.master(id)?;
         if self
             .masters()
             .into_iter()
@@ -677,8 +677,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn delete_master(&self, id: String) -> Res<Vec<String>> {
-        let m = self.master(&id)?;
+    pub(super) fn delete_master(&self, id: &str) -> Res<Vec<String>> {
+        let m = self.master(id)?;
         for p in self.pages() {
             if self.master_of(p) == Some(m) {
                 self.leave_master(p)?;
@@ -689,8 +689,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn use_master(&self, page: String, master: Option<String>) -> Res<Vec<String>> {
-        let p = self.page(&page)?;
+    pub(super) fn use_master(&self, page: &str, master: Option<String>) -> Res<Vec<String>> {
+        let p = self.page(page)?;
         let m = master.map(|m| self.master(&m)).transpose()?;
         if m != self.master_of(p) {
             self.leave_master(p)?;
@@ -703,8 +703,8 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn override_layer(&self, page: String, id: String) -> Res<Vec<String>> {
-        let p = self.page(&page)?;
+    pub(super) fn override_layer(&self, page: &str, id: String) -> Res<Vec<String>> {
+        let p = self.page(page)?;
         let item = self.node(&id)?;
         let master = self.master_of(p).ok_or(Error::NoMaster)?;
         if self.tree.parent(item) != Some(master.into()) {

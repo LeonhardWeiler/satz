@@ -253,7 +253,7 @@ pub fn missing_glyph(text: &str, spans: &[Span]) -> Option<char> {
         let id = font_of(&s.attrs);
         let bytes = font_bytes(id);
         let font = skrifa::FontRef::new(&bytes).ok();
-        let map = font.as_ref().map(|f| f.charmap());
+        let map = font.as_ref().map(skrifa::MetadataProvider::charmap);
         let mut found = None;
         let mut n = 0;
         while n < s.len {
@@ -283,7 +283,7 @@ pub fn remove_font(hash: &str) {
 }
 
 pub fn fonts_added() -> usize {
-    FONTS.with_borrow(|f| f.len())
+    FONTS.with_borrow(std::vec::Vec::len)
 }
 
 pub fn fonts() -> Vec<Typeface> {
@@ -1160,7 +1160,7 @@ fn wrapped(
     loop {
         let rows = rows(text, spans, Some(cw), from, tf, room, &insets).0;
         let starts: Vec<usize> = rows.iter().map(|r| r.stops[0].0).collect();
-        let placed = place(rows, inner, cw, tf);
+        let placed = place(&rows, inner, cw, tf);
         tries += 1;
         if tf.wrap.is_empty() || placed.insets == insets || tries == 8 {
             return (placed, starts);
@@ -1211,7 +1211,7 @@ pub fn measure(
         };
         let inner = [tf.inset_left as f32, top, cw, ih];
         if wrap.is_empty() {
-            let placed = place(rows.clone(), inner, cw, &tf);
+            let placed = place(&rows.clone(), inner, cw, &tf);
             let all = placed.placed == rows.len();
             (placed, all)
         } else {
@@ -1876,7 +1876,7 @@ fn rows(
     (rows, widest)
 }
 
-fn place(rows: Vec<Row>, [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Placed {
+fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Placed {
     let (ox, oy) = (ix - tf.inset_left as f32, iy - tf.inset_top as f32);
     let areas: Vec<([f32; 4], bool)> = tf
         .wrap
