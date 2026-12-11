@@ -11,3 +11,17 @@
   margin-left: -24px;
   color: var(--accent);
 }
+
+.menu-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.menu-row > .icon-button {
+  opacity: 0;
+}
+
+.menu-row:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { able, type Action } from './commands'
-import { Keys, Menu, MenuItem } from './controls'
+import { Button, Keys, Menu, MenuItem } from './controls'
 import type { Editor } from './editor'
 import { Icon, type IconName } from './icons'
 import { keysOf } from './keys'
@@ -18,6 +18,7 @@ export type Item = {
   icon?: IconName | undefined
   figure?: ReactNode
   look?: CSSProperties | undefined
+  remove?: { label: string; run: () => void } | undefined
 }
 
 export const actionItem = (editor: Editor, a: Action, label = a.title): Item => ({ label, run: () => a.run(editor), disabled: !able(editor, a), keys: keysOf(a), danger: a.danger })
@@ -61,8 +62,8 @@ export function ContextMenu({ id, anchor, side = 'right', label, items, search, 
         )}
         {shown.map((item, i) => {
           if (!item) return <hr key={i} className="menu-sep" />
-          const { label, run, disabled, checked, keys, danger, glyph, icon, figure, look } = item
-          return (
+          const { label, run, disabled, checked, keys, danger, glyph, icon, figure, look, remove } = item
+          const row = (
             <MenuItem
               key={i}
               checked={checked}
@@ -83,6 +84,14 @@ export function ContextMenu({ id, anchor, side = 'right', label, items, search, 
               </span>
               {keys === '›' ? <Icon name="chevron" /> : keys && <Keys keys={keys} />}
             </MenuItem>
+          )
+          return remove ? (
+            <div key={i} className="menu-row">
+              {row}
+              <Button variant="icon" danger tabIndex={-1} label={remove.label} onClick={remove.run} icon="trash" />
+            </div>
+          ) : (
+            row
           )
         })}
       </Menu>

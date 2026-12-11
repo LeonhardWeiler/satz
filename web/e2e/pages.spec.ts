@@ -157,12 +157,13 @@ test('layout grids are saved as a preset, added again after a reload and deleted
   await page.getByRole('menuitem', { name }).click()
   await expect(panel.getByRole('textbox', { name: 'Number of columns' })).toHaveValue('7')
   await add.click()
-  await expect(page.getByRole('menuitem', { name: 'Delete preset' })).not.toHaveClass(/danger/)
-  await page.getByRole('menuitem', { name: 'Delete preset' }).click()
-  await expect(page.getByRole('menu', { name: 'Delete preset' }).getByRole('menuitem', { name })).toHaveClass(/danger/)
-  await page.getByRole('menu', { name: 'Delete preset' }).getByRole('menuitem', { name }).click()
-  await add.click()
+  await page.getByRole('menuitem', { name }).hover()
+  await page
+    .getByRole('menu', { name: 'Add layout grid' })
+    .getByRole('button', { name: `Delete preset ${name}` })
+    .click()
   await expect(page.getByRole('menuitem', { name })).toHaveCount(0)
+  await expect(page.getByRole('menu', { name: 'Add layout grid' })).toBeVisible()
 })
 
 test('the layers panel, the overview and the export range use the numbers a section gives its pages', async ({ page }) => {
