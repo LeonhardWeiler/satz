@@ -129,6 +129,7 @@ test('f6 and shift f6 cycle the focus through the bar, the panels and the canvas
   await page.keyboard.press('Shift+F6')
   expect(await inside('.canvas')).toBe(true)
   await page.keyboard.press('.')
+  await expect(page.getByRole('region', { name: 'Page overview' })).toBeVisible()
   for (const s of ['.bar', '.left', '.overview', '.bar']) {
     await page.keyboard.press('F6')
     expect(await inside(s)).toBe(true)
