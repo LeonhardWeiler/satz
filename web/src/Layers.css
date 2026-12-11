@@ -131,6 +131,6 @@
 @supports (animation-timeline: scroll()) {
   .layer-name {
     animation: fade linear both !important;
-    animation-timeline: view(inline) !important;
+    animation-timeline: scroll(self inline) !important;
   }
 }
