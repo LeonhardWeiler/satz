@@ -24,6 +24,7 @@ use krilla::{Document, SerializeSettings};
 use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hasher};
 use tiny_skia::Pixmap;
 
 const MM: f32 = crate::doc::MM as f32;
@@ -209,7 +210,7 @@ struct Env<'a> {
     page: [f32; 4],
     image_ppi: f32,
     jpeg_quality: u8,
-    rasters: &'a RefCell<HashMap<String, Option<Image>>>,
+    rasters: &'a RefCell<HashMap<[u64; 2], Option<Image>>>,
 }
 
 impl Env<'_> {
@@ -453,13 +454,31 @@ fn paper(s: &mut Surface, env: &Env, ops: &[Op], area: [f32; 4]) {
     }
 }
 
+struct Keyed([DefaultHasher; 2]);
+
+impl std::io::Write for Keyed {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        for h in &mut self.0 {
+            h.write(bytes);
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn cached(
     env: &Env,
     ops: &[Op],
     params: impl Serialize,
     make: impl FnOnce() -> Option<Image>,
 ) -> Option<Image> {
-    let key = serde_json::to_string(&(ops, params)).unwrap();
+    let mut key = Keyed([DefaultHasher::new(), DefaultHasher::new()]);
+    key.0[1].write_u8(0xff);
+    serde_json::to_writer(&mut key, &(ops, params)).unwrap();
+    let key = key.0.map(|h| h.finish());
     if let Some(image) = env.rasters.borrow().get(&key) {
         return image.clone();
     }
