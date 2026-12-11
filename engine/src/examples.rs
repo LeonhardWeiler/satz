@@ -696,7 +696,7 @@ fn the_booklet_is_eight_a5_pages_whose_contents_list_its_headings() {
             })
             .collect();
         assert!(
-            text.concat().contains(&title.replace(" ", "")),
+            text.concat().contains(&title.replace(' ', "")),
             "{title} is not on page {page}: {text:?}"
         );
     }
