@@ -2406,8 +2406,8 @@ fn each_booklet_page_colors_the_story_in_its_own_mode() {
 #[test]
 fn deleting_the_page_with_the_head_of_the_booklet_story_hands_it_to_the_next_frame() {
     let mut b = booklet();
-    b.d.apply(Command::DeletePage {
-        id: b.pages[0].clone(),
+    b.d.apply(Command::DeletePages {
+        ids: vec![b.pages[0].clone()],
     })
     .unwrap();
     let (text, start, _, prev, next, _) = flow(&b.d, &b.frames[1]);

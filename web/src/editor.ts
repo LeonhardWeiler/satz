@@ -82,7 +82,7 @@ const verbs: Record<Command['type'], string> = {
   setPage: 'change the page',
   setGrids: 'change the grids',
   setGuides: 'change the guides',
-  deletePage: 'delete the page',
+  deletePages: 'delete the pages',
   movePages: 'move the pages',
   addMaster: 'add a master',
   setMaster: 'rename the master',
@@ -559,14 +559,7 @@ export class Editor {
     const last = this.copies?.ids.join() === ids.join() && step ? this.copies.from : null
     const d = last ? { x: at().x - last.x, y: at().y - last.y } : { x: 0, y: 0 }
     const from = { x: at().x, y: at().y }
-    const copies = this.batch(() => {
-      const copies = this.apply({ type: 'duplicate', ids })
-      for (const id of d.x || d.y ? copies : []) {
-        const n = this.nodes.get(id)!.node
-        this.apply({ type: 'setFrame', id, x: n.x + d.x, y: n.y + d.y, w: n.w, h: n.h })
-      }
-      return copies
-    })
+    const copies = this.apply({ type: 'duplicate', ids, by: [d.x, d.y] })
     this.copies = { ids: copies, from }
     this.set({ selection: copies })
   }
@@ -651,9 +644,7 @@ export class Editor {
     if (del.length >= ids.length) return this.fail('A document keeps at least 1 page.')
     const numbers = del.map((id) => ids.indexOf(id) + 1)
     const next = ids.find((id, i) => !del.includes(id) && i >= Math.min(...numbers) - 1) ?? ids.findLast((id) => !del.includes(id))!
-    this.batch(() => {
-      for (const id of del) this.apply({ type: 'deletePage', id })
-    })
+    this.apply({ type: 'deletePages', ids: del })
     if (this.overview) this.set({ overview: [next] })
     this.say(`Deleted ${del.length === 1 ? `page ${numbers[0]}` : `${del.length} pages`}.`, { label: 'Undo', run: () => this.apply({ type: 'undo' }) })
   }

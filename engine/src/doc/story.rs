@@ -1713,7 +1713,11 @@ mod tests {
         let (mut d, _) = empty();
         let t = text(&mut d, "Hi there");
         format(&mut d, &t, Some([0, 2]), sized(20.0)).unwrap();
-        d.apply(Command::Duplicate { ids: vec![t] }).unwrap();
+        d.apply(Command::Duplicate {
+            ids: vec![t],
+            by: None,
+        })
+        .unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(2, 20.0), (6, 12.0)]);
     }
 
@@ -2342,6 +2346,7 @@ mod tests {
         let copy = d
             .apply(Command::Duplicate {
                 ids: vec![b.clone()],
+                by: None,
             })
             .unwrap()
             .remove(0);
@@ -2473,11 +2478,12 @@ mod tests {
         assert_eq!(flow(&d, &b2).4, Some(c2.clone()));
         assert_eq!(flow(&d, &c2).1, 6);
         assert_eq!(flow(&d, &a).4, Some(b.clone()));
-        d.apply(Command::DeletePage { id: page }).unwrap();
+        d.apply(Command::DeletePages { ids: vec![page] }).unwrap();
 
         let copies = d
             .apply(Command::Duplicate {
                 ids: vec![b.clone(), c.clone()],
+                by: None,
             })
             .unwrap();
         let (text, start, _, prev, next, _) = flow(&d, &copies[0]);
