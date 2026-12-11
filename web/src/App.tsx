@@ -12,6 +12,7 @@ import { Icon } from './icons'
 import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
 import { isError, Preflight } from './Preflight'
+import { pasted } from './App.logic'
 import { exportAs, quickExport, showDialog, side, togglePanel } from './session'
 import { Properties } from './Properties'
 import { Start } from './Start'
@@ -97,12 +98,10 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       if (ignored(e) || isTyping(e) || !e.clipboardData) return
       const ids = editor.selection
       if (e.type === 'paste') {
-        const images = [...e.clipboardData.files].filter((f) => f.type === 'image/png' || f.type === 'image/jpeg')
-        const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
-        const clip = e.clipboardData.getData(CLIP)
-        if (clip) editor.paste(clip)
-        else if (images.length) void drop(editor, images)
-        else if (text.trim() && text !== editor.copied) editor.pasteText(text)
+        const p = pasted(e.clipboardData.getData(CLIP), [...e.clipboardData.files], e.clipboardData.getData('text/plain'), editor.copied)
+        if (p.kind === 'clip') editor.paste(p.clip)
+        else if (p.kind === 'images') void drop(editor, p.images)
+        else if (p.kind === 'text') editor.pasteText(p.text)
         else editor.paste()
       } else {
         if (!ids.length) return

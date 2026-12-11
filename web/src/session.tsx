@@ -1,3 +1,4 @@
+import { exportTarget } from './App.logic'
 import { FOCUSABLE, Keys } from './controls'
 import { SHOWN, type Dialog, type Editor } from './editor'
 import { download, exportFile, save } from './file'
@@ -52,20 +53,14 @@ const titleOf = (editor: Editor) => editor.file.name.replace(/\.satz$/, '')
 export function exportAs(editor: Editor, format: Format, pages: number[]) {
   if (editor.exporting) return
   const title = titleOf(editor)
-  const kind = format === 'zip' ? 'package' : format.toUpperCase()
-  const image = format === 'png' || format === 'jpeg'
-  const zipped = image && pages.length > 1
-  const ext = zipped ? 'zip' : format === 'jpeg' ? 'jpg' : format
-  const type = image && !zipped ? `image/${format}` : `application/${ext}`
+  const { kind, file, type, done } = exportTarget(title, format, pages, editor.snapshot.pages.length)
   editor.set({ exporting: true, format })
   editor.say(`Exporting ${kind}…`)
-  exportFile(editor, image ? { type: `image/${format}`, ppi: editor.snapshot.rasterPpi, title, pages } : { type: `application/${format}`, title, pages })
+  exportFile(editor, format === 'png' || format === 'jpeg' ? { type: `image/${format}`, ppi: editor.snapshot.rasterPpi, title, pages } : { type: `application/${format}`, title, pages })
     .then(
       (bytes) => {
-        const [page] = pages
-        const file = image && !zipped && page !== undefined && editor.snapshot.pages.length > 1 ? `${title}-${page + 1}.${ext}` : `${title}.${ext}`
         download(bytes, file, type)
-        editor.say(`Exported ${zipped ? `${pages.length} pages as ${file}` : file}.`)
+        editor.say(done)
       },
       (e: unknown) => editor.fail(`Could not export the ${kind}: ${(e as Error).message}. Reload the page and try again.`),
     )
