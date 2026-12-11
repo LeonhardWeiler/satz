@@ -3035,7 +3035,7 @@ impl Doc {
             centers.clone().fold(f64::MIN, f64::max) - centers.fold(f64::MAX, f64::min)
         };
         let horizontal = spread(0) >= spread(1);
-        let a = if horizontal { 0 } else { 1 };
+        let a = usize::from(!horizontal);
         kids.sort_by(|p, q| p.1[a].total_cmp(&q.1[a]));
         for (i, &(c, _)) in kids.iter().enumerate() {
             self.tree.mov_to(c, f, i).map_err(err)?;
