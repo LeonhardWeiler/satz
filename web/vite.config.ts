@@ -5,6 +5,14 @@ import react from '@vitejs/plugin-react'
 
 const base = '/'
 const CHUNK_BUDGET = 600
+const MEDIA = 'A media query goes through media.ts.'
+const GLOBALS: Record<string, string> = {
+  localStorage: 'Stored data goes through load and store in settings.ts.',
+  btoa: 'Bytes become base64 through Uint8Array.prototype.toBase64.',
+  atob: 'Base64 becomes bytes through Uint8Array.fromBase64.',
+  matchMedia: MEDIA,
+}
+const restricted = (allowed?: string) => Object.entries(GLOBALS).flatMap(([name, message]) => (name === allowed ? [] : [{ name, message }]))
 
 export default defineConfig({
   base,
@@ -167,22 +175,17 @@ export default defineConfig({
             'error',
             { object: 'WebAssembly', property: 'RuntimeError', message: 'A trap reaches stop() through onTrap in editor.ts.' },
             { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' },
+            { object: 'window', property: 'matchMedia', message: MEDIA },
           ],
         },
       },
-      { files: ['src/editor.ts', 'src/editor.test.ts'], rules: { 'eslint/no-restricted-properties': ['error', { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }] } },
       {
-        files: ['src/**'],
-        excludeFiles: ['src/settings.ts'],
-        rules: {
-          'eslint/no-restricted-globals': [
-            'error',
-            { name: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' },
-            { name: 'btoa', message: 'Bytes become base64 through Uint8Array.prototype.toBase64.' },
-            { name: 'atob', message: 'Base64 becomes bytes through Uint8Array.fromBase64.' },
-          ],
-        },
+        files: ['src/editor.ts', 'src/editor.test.ts'],
+        rules: { 'eslint/no-restricted-properties': ['error', { object: 'window', property: 'localStorage', message: 'Stored data goes through load and store in settings.ts.' }, { object: 'window', property: 'matchMedia', message: MEDIA }] },
       },
+      { files: ['src/**'], excludeFiles: ['src/settings.ts', 'src/media.ts'], rules: { 'eslint/no-restricted-globals': ['error', ...restricted()] } },
+      { files: ['src/settings.ts'], rules: { 'eslint/no-restricted-globals': ['error', ...restricted('localStorage')] } },
+      { files: ['src/media.ts'], rules: { 'eslint/no-restricted-globals': ['error', ...restricted('matchMedia')] } },
       { files: ['src/ContextMenu.tsx'], rules: { 'react/no-array-index-key': 'off' } },
       {
         files: ['src/controls.tsx', 'src/Popover.tsx', 'src/Find.tsx', 'src/Paints.tsx', 'src/Overview.tsx'],

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CanvasKit, Surface } from 'canvaskit-wasm'
+import { matches, REDUCED_MOTION } from './media'
 import { CLIP, MM, bounds, ends, insertion, timed, useEditor, type Editor, type Point, type Tool } from './editor'
 import type { Container, NewKind, Node, Page, TextNode } from './model'
 import { radii, rounded } from './model'
@@ -588,7 +589,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       settle()
       target = to
       fits = fitting
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settle()
+      if (matches(REDUCED_MOTION)) return settle()
       const from = { ...view }
       const start = performance.now()
       const step = (t: number) => {

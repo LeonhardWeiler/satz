@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { UNITS } from './field'
+import { LIGHT, matches, onMedia } from './media'
 import { MM, type ColorMode, type Grid } from './types'
 
 export { UNITS }
@@ -77,13 +78,12 @@ export function followBrowser() {
     settings = { ...DEFAULTS, ...stored() }
     notify()
   })
-  const light = matchMedia('(prefers-color-scheme: light)')
   const theme = () => {
-    document.documentElement.dataset.theme = settings.theme === 'system' ? (light.matches ? 'light' : 'dark') : settings.theme
+    document.documentElement.dataset.theme = settings.theme === 'system' ? (matches(LIGHT) ? 'light' : 'dark') : settings.theme
     document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = getComputedStyle(document.documentElement).backgroundColor
   }
   theme()
-  light.addEventListener('change', theme)
+  onMedia(LIGHT, theme)
   listeners.add(theme)
 }
 

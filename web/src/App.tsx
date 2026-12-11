@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { NARROW, useMedia } from './media'
 import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, FOCUSABLE, Keys, NameInput, Tabs } from './controls'
@@ -23,8 +24,6 @@ const Settings = lazy(() => import('./SettingsDialog').then((m) => ({ default: m
 const History = lazy(() => import('./History').then((m) => ({ default: m.History })))
 const Overview = lazy(() => import('./Overview').then((m) => ({ default: m.Overview })))
 const Palette = lazy(() => import('./Palette').then((m) => ({ default: m.Palette })))
-
-const NARROW = '(max-width: 999px)'
 
 const REGIONS = ['.bar', '.left', '.overview, .canvas', '.right']
 const ENTRIES = ['[role=tree] [tabindex="0"]', '[role=tab][aria-selected=true]', FOCUSABLE]
@@ -87,13 +86,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const selected = useEditor(editor, (e) => e.selection.length > 0)
   const picked = useEditor(editor, (e) => e.selection.join())
   const [hidden, setHidden] = useState({ left: false, right: false, leftNarrow: true, rightNarrow: true, ui: false, rulers: false })
-  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches)
-  useEffect(() => {
-    const m = matchMedia(NARROW)
-    const f = () => setNarrow(m.matches)
-    m.addEventListener('change', f)
-    return () => m.removeEventListener('change', f)
-  }, [])
+  const narrow = useMedia(NARROW)
   const side = (panel: Panel) => (narrow && (panel === 'left' || panel === 'right') ? (`${panel}Narrow` as const) : panel)
   const hide = (panel: Parameters<typeof side>[0]) => setHidden((h) => ({ ...h, [side(panel)]: !h[side(panel)] }))
 
@@ -261,14 +254,7 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   )
 
   return (
-    <main
-      className={[
-        'app',
-        ...Object.entries(hidden)
-          .filter(([, on]) => on)
-          .map(([k]) => `no-${k.replace('Narrow', '-narrow')}`),
-      ].join(' ')}
-    >
+    <main className={['app', narrow && 'narrow', hidden[side('left')] && 'no-left', hidden[side('right')] && 'no-right', hidden.ui && 'no-ui', hidden.rulers && 'no-rulers'].filter(Boolean).join(' ')}>
       <div className="left" inert={off('left')}>
         <Edge side="left" />
         <div className="brand" title="Double-click to rename" onDoubleClick={() => setRenaming(true)} onBlur={() => setRenaming(false)}>
