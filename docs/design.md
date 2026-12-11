@@ -37,6 +37,7 @@ titles are enforced by `web/src/design.test.ts` and `web/src/commands.test.ts`; 
   Swatches show only in Assets, at a fixed height.
 - Segmented controls use icons only where the icon is unambiguous (alignment, joins),
   otherwise short text; icon-only ones carry no prefix. An on/off setting is a checkbox.
+- Keep aspect ratio sits between the W and H fields it links, not in the Layout header.
 - One control per value inside a popover too: opacity is the alpha slider, not also a field.
 - A field prefix names the value ("Pages", "Opacity"), the same word wherever it shows.
 - List item editors (text styles) open one item at a time; closed rows show name,

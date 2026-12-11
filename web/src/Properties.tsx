@@ -273,11 +273,6 @@ export function Properties({ editor }: { editor: Editor }) {
       {box && !cells && (
         <Section
           title="Layout"
-          actions={
-            !line && (
-              <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
-            )
-          }
         >
           {!nodes.every((n) => flows(editor, n)) && (
             <AlignBar editor={editor}>
@@ -302,8 +297,11 @@ export function Properties({ editor }: { editor: Editor }) {
               </>
             ) : (
               <>
-                {bindable('w', 'W', 'W', <Field label="W" value={box.w} unit="length" onCommit={frame('w')} />)}
-                {bindable('h', 'H', 'H', <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />)}
+                <div className="size-row">
+                  {bindable('w', 'W', 'W', <Field label="W" value={box.w} unit="length" onCommit={frame('w')} />)}
+                  <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
+                  {bindable('h', 'H', 'H', <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />)}
+                </div>
                 <Field
                   label={<Icon name="angle" />}
                   title="Rotation"
