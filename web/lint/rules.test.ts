@@ -60,6 +60,7 @@ run(
     "<b onPointerUp={up} onPointerDown={() => el.addEventListener('lostpointercapture', up, { once: true })} />",
     "el.addEventListener('pointerup', end, { signal: c.signal }); el.addEventListener('pointercancel', end, { signal })",
     "window.addEventListener('keyup', up); window.addEventListener('blur', reset); window.removeEventListener('keyup', up); window.removeEventListener('blur', reset)",
+    'useEffect(() => { const f = new FontFace(a, b); document.fonts.add(f); return () => void document.fonts.delete(f) }, [])',
   ],
   [
     'img.src = URL.createObjectURL(blob)',
@@ -75,6 +76,7 @@ run(
     "el.addEventListener('wheel', f, { once: false, passive: true })",
     "window.addEventListener('keyup', up); window.removeEventListener('keyup', up)",
     '<b onKeyUp={up} />',
+    'document.fonts.add(new FontFace(a, b))',
   ],
 )
 

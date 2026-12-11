@@ -365,8 +365,6 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
   )
 }
 
-const faces = new Set<number>()
-
 const loadNames = once(() =>
   fetch(namesUrl)
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`character names: ${r.status}`))))
@@ -381,10 +379,11 @@ function Glyphs({ editor, font, at, put, onClose }: { editor: Editor; font?: str
   useEffect(() => void loadNames().then(setNamed, () => {}), [])
   const chars = codes.map((c) => [c, named.get(c) ?? ''] as const)
   const family = `satz-font-${id}`
-  if (!faces.has(id)) {
-    faces.add(id)
-    document.fonts.add(new FontFace(family, editor.engine.font(id).slice().buffer))
-  }
+  useEffect(() => {
+    const face = new FontFace(family, editor.engine.font(id).slice().buffer)
+    document.fonts.add(face)
+    return () => void document.fonts.delete(face)
+  }, [editor, family, id])
   const q = query.trim().toLowerCase()
   const shown = chars.filter(([c, name]) => !q || name.toLowerCase().includes(q) || String.fromCodePoint(c) === query.trim() || c.toString(16) === q.replace(/^u\+/, ''))
   return (
