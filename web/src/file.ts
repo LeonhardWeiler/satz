@@ -397,7 +397,7 @@ export async function drop(editor: Editor, files: File[], handles: Promise<Handl
     if (ext === 'satz' || (editor.home && imports(file.name))) await load(editor, file, null)
     else if (['ttf', 'otf', 'woff', 'woff2'].includes(ext)) await addFont(editor, file)
     else if (!editor.home && ['png', 'jpg', 'jpeg', 'svg', 'pdf', 'fig'].includes(ext)) await placeImage(editor, file, await handles[i]?.catch(() => null))
-    else editor.fail(`Could not use ${file.name}. Drop a .satz document, a PNG, JPEG, SVG, PDF or Figma file or a .ttf, .otf, .woff or .woff2 font.`)
+    else editor.fail(`Could not use ${file.name}. Drop a .satz document, ${editor.home ? 'an SVG, PDF' : 'a PNG, JPEG, SVG, PDF'} or Figma file or a .ttf, .otf, .woff or .woff2 font.`)
   }
 }
 

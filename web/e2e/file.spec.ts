@@ -171,6 +171,17 @@ test('a dropped document opens and a dropped image is placed with a click', asyn
   await expect(page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'earthrise.jpg' })).toBeVisible()
 })
 
+test('an image dropped on the projects screen is refused with what the screen takes', async ({ page }) => {
+  await page.getByRole('button', { name: 'Projects' }).click()
+  await expect(page.getByRole('dialog', { name: 'Projects' })).toBeVisible()
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File([new Uint8Array([1])], 'photo.png'))
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+  })
+  await expect(page.locator('.status')).toHaveText(/Could not use photo\.png\. Drop a \.satz document, an SVG, PDF or Figma file/)
+})
+
 test('an autosave the browser refuses says so', async ({ page }) => {
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = () => {
