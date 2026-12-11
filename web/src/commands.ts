@@ -3,6 +3,8 @@ import type { Editor } from './editor'
 import type { BooleanOp, Node, Props } from './model'
 import { TABLE_ACTIONS, type TableActionId } from './cells'
 import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
+import { open, placeImages } from './file'
+import { cycleFocus, quickExport, saveFile, showDialog, togglePanel } from './session'
 
 export type ActionDef = {
   title: string
@@ -14,26 +16,6 @@ export type ActionDef = {
   native?: true
   danger?: boolean
 }
-
-export type Panel = 'left' | 'right' | 'ui' | 'rulers'
-
-const noop = () => {}
-
-export const ui: {
-  start(): void
-  open(): void
-  save(as: boolean): void
-  place(): void
-  export(): void
-  find(): void
-  dialog(d: 'palette' | 'help' | 'settings' | 'history'): void
-  hide(panel: Panel): void
-  focus(back: boolean): void
-  fit(): void
-  fitSelection(): void
-  zoomTo(zoom: number): void
-  zoomBy(factor: number): void
-} = { start: noop, open: noop, save: noop, place: noop, export: noop, find: noop, dialog: noop, hide: noop, focus: noop, fit: noop, fitSelection: noop, zoomTo: noop, zoomBy: noop }
 
 export function addPage(editor: Editor) {
   const pages = editor.snapshot.pages.map((p) => p.id)
@@ -80,29 +62,28 @@ const ALIGN_ACTIONS = Object.fromEntries(ALIGNS.map(([how, title, , keys]) => [a
 >
 
 const STYLE = ['fills', 'strokes', 'strokeWeight', 'strokeAlign', 'join', 'cap', 'lineStyle', 'opacity', 'blend', 'effects'] as const
-let copied: Props = {}
 
 const DEFINED = {
-  newDocument: { title: 'New document', keys: 'Ctrl Alt N', group: 'File', run: () => ui.start(), typing: 'any' },
-  open: { title: 'Open', keys: 'Ctrl O', group: 'File', run: () => ui.open(), typing: 'any' },
-  save: { title: 'Save', keys: 'Ctrl S', group: 'File', run: () => ui.save(false), typing: 'any' },
-  saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', run: () => ui.save(true), typing: 'any' },
-  placeImage: { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: () => ui.place(), typing: 'any' },
-  export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', run: () => ui.export(), typing: 'any' },
+  newDocument: { title: 'New document', keys: 'Ctrl Alt N', group: 'File', run: (editor) => editor.set({ starting: true }), typing: 'any' },
+  open: { title: 'Open', keys: 'Ctrl O', group: 'File', run: (editor) => void open(editor), typing: 'any' },
+  save: { title: 'Save', keys: 'Ctrl S', group: 'File', run: (editor) => saveFile(editor, false), typing: 'any' },
+  saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', run: (editor) => saveFile(editor, true), typing: 'any' },
+  placeImage: { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: (editor) => void placeImages(editor), typing: 'any' },
+  export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', run: (editor) => quickExport(editor), typing: 'any' },
   preflight: { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', run: (editor) => editor.togglePreflight(), typing: 'any' },
   pageOverview: { title: 'Page overview', keys: '.', group: 'View', run: (editor) => editor.toggleOverview() },
-  showOrHideLeftPanel: { title: 'Show or hide left panel', keys: 'Alt 1', group: 'View', run: () => ui.hide('left'), typing: 'any' },
-  showOrHideRightPanel: { title: 'Show or hide right panel', keys: 'Alt 2', group: 'View', run: () => ui.hide('right'), typing: 'any' },
-  showOrHideInterface: { title: 'Show or hide interface', keys: 'Shift W', group: 'View', run: () => ui.hide('ui') },
-  focusNextArea: { title: 'Focus next area', keys: 'F6', group: 'View', run: () => ui.focus(false), typing: 'any' },
-  focusPreviousArea: { title: 'Focus previous area', keys: 'Shift F6', group: 'View', run: () => ui.focus(true), typing: 'any' },
+  showOrHideLeftPanel: { title: 'Show or hide left panel', keys: 'Alt 1', group: 'View', run: (editor) => togglePanel(editor, 'left'), typing: 'any' },
+  showOrHideRightPanel: { title: 'Show or hide right panel', keys: 'Alt 2', group: 'View', run: (editor) => togglePanel(editor, 'right'), typing: 'any' },
+  showOrHideInterface: { title: 'Show or hide interface', keys: 'Shift W', group: 'View', run: (editor) => togglePanel(editor, 'ui') },
+  focusNextArea: { title: 'Focus next area', keys: 'F6', group: 'View', run: () => cycleFocus(false), typing: 'any' },
+  focusPreviousArea: { title: 'Focus previous area', keys: 'Shift F6', group: 'View', run: () => cycleFocus(true), typing: 'any' },
   showOrHideLayoutGrids: { title: 'Show or hide layout grids', keys: 'Shift G', group: 'View', run: (editor) => editor.set({ grids: !editor.grids }) },
-  showOrHideRulers: { title: 'Show or hide rulers', keys: 'Shift R', group: 'View', run: () => ui.hide('rulers') },
-  zoomToFit: { title: 'Zoom to fit', keys: 'Shift 1', group: 'View', run: () => ui.fit() },
-  zoomToSelection: { title: 'Zoom to selection', keys: 'Shift 2', group: 'View', can: (editor) => editor.selection.length > 0, run: () => ui.fitSelection() },
-  zoomTo100: { title: 'Zoom to 100%', keys: 'Ctrl 0', group: 'View', run: () => ui.zoomTo(1) },
-  zoomIn: { title: 'Zoom in', keys: 'Ctrl +', group: 'View', run: () => ui.zoomBy(1.25) },
-  zoomOut: { title: 'Zoom out', keys: 'Ctrl -', group: 'View', run: () => ui.zoomBy(1 / 1.25) },
+  showOrHideRulers: { title: 'Show or hide rulers', keys: 'Shift R', group: 'View', run: (editor) => togglePanel(editor, 'rulers') },
+  zoomToFit: { title: 'Zoom to fit', keys: 'Shift 1', group: 'View', run: (editor) => editor.viewport?.fit() },
+  zoomToSelection: { title: 'Zoom to selection', keys: 'Shift 2', group: 'View', can: (editor) => editor.selection.length > 0, run: (editor) => editor.viewport?.fitSelection() },
+  zoomTo100: { title: 'Zoom to 100%', keys: 'Ctrl 0', group: 'View', run: (editor) => editor.viewport?.zoomTo(1) },
+  zoomIn: { title: 'Zoom in', keys: 'Ctrl +', group: 'View', run: (editor) => editor.viewport?.zoomBy(1.25) },
+  zoomOut: { title: 'Zoom out', keys: 'Ctrl -', group: 'View', run: (editor) => editor.viewport?.zoomBy(1 / 1.25) },
   nextSpread: { title: 'Next spread', keys: 'PgDn', group: 'Pages', run: (editor) => jump(editor, (k) => k + 1) },
   previousSpread: { title: 'Previous spread', keys: 'PgUp', group: 'Pages', run: (editor) => jump(editor, (k) => k - 1) },
   firstSpread: { title: 'First spread', keys: 'Home', group: 'Pages', run: (editor) => jump(editor, () => 0) },
@@ -145,8 +126,8 @@ const DEFINED = {
   },
   undo: { title: 'Undo', keys: 'Ctrl Z', group: 'Edit', run: (editor) => history(editor, 'undo'), typing: 'text' },
   redo: { title: 'Redo', keys: 'Ctrl Shift Z', group: 'Edit', run: (editor) => history(editor, 'redo'), typing: 'text' },
-  versionHistory: { title: 'Version history', keys: 'Ctrl Alt Z', group: 'Edit', run: () => ui.dialog('history'), typing: 'any' },
-  findAndReplace: { title: 'Find and replace', keys: 'Ctrl F', group: 'Edit', run: () => ui.find(), typing: 'any' },
+  versionHistory: { title: 'Version history', keys: 'Ctrl Alt Z', group: 'Edit', run: (editor) => showDialog(editor, 'history'), typing: 'any' },
+  findAndReplace: { title: 'Find and replace', keys: 'Ctrl F', group: 'Edit', run: (editor) => editor.set({ finding: true }), typing: 'any' },
   copy: { title: 'Copy', keys: 'Ctrl C', group: 'Edit', can: selected, native: true, run: copy },
   cut: {
     title: 'Cut',
@@ -198,15 +179,15 @@ const DEFINED = {
     can: (editor) => editor.selection.length > 0,
     run: (editor) => {
       const n = editor.selected()[0] as Props
-      copied = Object.fromEntries(STYLE.filter((k) => k in n).map((k) => [k, n[k]]))
+      editor.set({ style: Object.fromEntries(STYLE.filter((k) => k in n).map((k) => [k, n[k]])) })
     },
   },
   pasteStyle: {
     title: 'Paste style',
     keys: '',
     group: 'Edit',
-    can: (editor) => selected(editor) && Object.keys(copied).length > 0,
-    run: (editor) => editor.batch(() => editor.selected().forEach((n) => editor.apply({ type: 'set', id: n.id, ...copied }))),
+    can: (editor) => selected(editor) && Object.keys(editor.style).length > 0,
+    run: (editor) => editor.batch(() => editor.selected().forEach((n) => editor.apply({ type: 'set', id: n.id, ...editor.style }))),
   },
   rename: { title: 'Rename', keys: 'F2', group: 'Edit', can: selected, run: (editor) => editor.set({ renaming: editor.selection[0] ?? null }) },
   resetToMaster: {
@@ -272,9 +253,9 @@ const DEFINED = {
   penTool: { title: 'Pen tool', keys: 'P', group: 'Tools', run: (editor) => editor.setTool('pen') },
   textTool: { title: 'Text tool', keys: 'T', group: 'Tools', run: (editor) => editor.setTool('text') },
   eyedropper: { title: 'Eyedropper', keys: 'I', group: 'Tools', run: (editor) => editor.setTool('eyedropper') },
-  commandPalette: { title: 'Command palette', keys: 'Ctrl K', group: 'View', run: () => ui.dialog('palette'), typing: 'any' },
-  keyboardShortcuts: { title: 'Keyboard shortcuts', keys: '?', group: 'View', run: () => ui.dialog('help') },
-  settings: { title: 'Settings', keys: 'Ctrl ,', group: 'View', run: () => ui.dialog('settings'), typing: 'any' },
+  commandPalette: { title: 'Command palette', keys: 'Ctrl K', group: 'View', run: (editor) => showDialog(editor, 'palette'), typing: 'any' },
+  keyboardShortcuts: { title: 'Keyboard shortcuts', keys: '?', group: 'View', run: (editor) => showDialog(editor, 'help') },
+  settings: { title: 'Settings', keys: 'Ctrl ,', group: 'View', run: (editor) => showDialog(editor, 'settings'), typing: 'any' },
 } satisfies Record<string, ActionDef>
 
 export type ActionId = keyof typeof DEFINED

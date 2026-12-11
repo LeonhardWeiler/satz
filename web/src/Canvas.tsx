@@ -17,7 +17,6 @@ import { handleTextKey, insert, select, wordAt } from './textEdit'
 import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
-import { ui } from './commands'
 import { isTyping } from './keys'
 
 const DRAG = 3
@@ -1419,7 +1418,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     }
     const center = () => [canvas.clientWidth / 2, canvas.clientHeight / 2] as const
     const selBounds = () => (editor.selection.length ? bounds(editor.selected().map(placed)) : undefined)
-    Object.assign(ui, {
+    editor.view({
       fit: viewKey(() => glide(fitView(editor.sheets, canvas.clientWidth, canvas.clientHeight), true)),
       fitSelection: viewKey(() => {
         const sel = selBounds()
@@ -1488,6 +1487,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     theme.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     document.fonts.addEventListener('loadingdone', restyle)
     return () => {
+      editor.view(null)
       theme.disconnect()
       document.fonts.removeEventListener('loadingdone', restyle)
       cancelAnimationFrame(frame)

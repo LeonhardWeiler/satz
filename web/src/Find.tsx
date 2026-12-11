@@ -1,47 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Button, Check, Select } from './controls'
 import { useEditor, type Editor } from './editor'
-import type { Node, Snapshot } from './model'
+import { matches, NO_QUERY, type Match, type Query } from './find'
 
-type Match = Editor['found'][number]
-
-function matches(snapshot: Snapshot, find: string, matchCase: boolean, words: boolean, style: string): Match[] {
-  if (!find) return []
-  const escaped = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const re = new RegExp(words ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])` : escaped, `gu${matchCase ? '' : 'i'}`)
-  const heads: string[] = []
-  const walk = (nodes: Node[]): void =>
-    nodes.forEach((n) => {
-      if (n.kind === 'text' && n.story === n.id) heads.push(n.id)
-      if ('children' in n) walk(n.children)
-    })
-  for (const p of [...snapshot.pages, ...snapshot.masters]) walk(p.children)
-  return heads.flatMap((story) => {
-    const s = snapshot.stories[story]
-    if (!s) throw new Error(`story ${story} is missing`)
-    const { text, spans } = s
-    return [...text.matchAll(re)].flatMap((m) => {
-      let at = 0
-      const span = spans.find((s) => (at += s.len) > m.index)
-      return !style || span?.textStyle === style ? [{ story, at: m.index, end: m.index + m[0].length }] : []
-    })
-  })
-}
-
-export function Find({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+export function Find({ editor }: { editor: Editor }) {
   const input = useRef<HTMLInputElement>(null)
-  const [find, setFind] = useState('')
-  const [replace, setReplace] = useState('')
-  const [matchCase, setMatchCase] = useState(false)
-  const [words, setWords] = useState(false)
-  const [style, setStyle] = useState('')
+  const query = useEditor(editor, (e) => e.query)
+  const { find, replace, matchCase, words, style } = query
+  const ask = (patch: Partial<Query>) => editor.set({ query: { ...editor.query, ...patch } })
+  const onClose = () => editor.set({ finding: false, query: NO_QUERY })
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const editing = useEditor(editor, (e) => e.editing)
-  const all = useMemo(() => matches(snapshot, find, matchCase, words, style), [snapshot, find, matchCase, words, style])
-  useEffect(() => {
-    editor.set({ found: all })
-    return () => editor.set({ found: [] })
-  }, [editor, all])
+  const all = useEditor(editor, (e) => e.found)
   const story = editing && editor.nodes.get(editing.id)?.node
   const head = story?.kind === 'text' ? story.story : null
   const lo = editing ? Math.min(editing.anchor, editing.focus) : 0
@@ -59,7 +29,7 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
     const m = all[current]
     if (!m) return next(1)
     editor.apply({ type: 'editText', id: m.story, range: [m.at, m.end], text: replace })
-    const rest = matches(editor.snapshot, find, matchCase, words, style)
+    const rest = matches(editor.snapshot, query)
     const following = rest.slice(current).find((r) => r.story !== m.story || r.at >= m.at + replace.length) ?? rest[0]
     if (following) show(following)
   }
@@ -92,7 +62,7 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
             autoComplete="off"
             aria-invalid={!!find && !all.length}
             value={find}
-            onChange={(e) => setFind(e.currentTarget.value)}
+            onChange={(e) => ask({ find: e.currentTarget.value })}
             onKeyDown={(e) => e.key === 'Enter' && next(e.shiftKey ? -1 : 1)}
           />
         </label>
@@ -107,7 +77,7 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
       </div>
       <div className="find-row">
         <label className="field">
-          <input aria-label="Replace with" placeholder="Replace with" autoComplete="off" value={replace} onChange={(e) => setReplace(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && replaceOne()} />
+          <input aria-label="Replace with" placeholder="Replace with" autoComplete="off" value={replace} onChange={(e) => ask({ replace: e.currentTarget.value })} onKeyDown={(e) => e.key === 'Enter' && replaceOne()} />
         </label>
         <span className="find-acts">
           <Button variant="secondary" disabled={!all.length} onClick={replaceOne}>
@@ -119,9 +89,9 @@ export function Find({ editor, onClose }: { editor: Editor; onClose: () => void 
         </span>
       </div>
       <div className="find-row find-options">
-        <Check label="Match case" value={matchCase} set={setMatchCase} />
-        <Check label="Whole words" value={words} set={setWords} />
-        <Select label="In text style" prefix="Style" value={style} options={Object.fromEntries([['', 'Any'] as const, ...snapshot.textStyles.map((s) => [s.id, s.name] as const)])} onChange={setStyle} />
+        <Check label="Match case" value={matchCase} set={(matchCase) => ask({ matchCase })} />
+        <Check label="Whole words" value={words} set={(words) => ask({ words })} />
+        <Select label="In text style" prefix="Style" value={style} options={Object.fromEntries([['', 'Any'] as const, ...snapshot.textStyles.map((s) => [s.id, s.name] as const)])} onChange={(style) => ask({ style })} />
       </div>
     </section>
   )

@@ -1,6 +1,8 @@
-import { expect, test } from 'vite-plus/test'
+import { readFileSync } from 'node:fs'
+import { expect, test, vi } from 'vite-plus/test'
 import { ACTION_LIST, ACTIONS } from './commands'
-import type { Editor } from './editor'
+import { Editor } from './editor'
+import { Engine, initSync } from './engine/engine'
 
 test('every shortcut is canonical and belongs to one action', () => {
   const keys = ACTION_LIST.map((a) => a.keys).filter(Boolean)
@@ -15,7 +17,17 @@ test('titles are sentence case without a period and single letters only pick too
 
 test('paste style needs a copied style and a selection', () => {
   const node = { id: 'a', fills: [], opacity: 0.5 }
-  const editor = (selection: string[]) => ({ selection, selected: () => (selection.length ? [node] : []) }) as unknown as Editor
+  const shared = { style: {} }
+  const editor = (selection: string[]) =>
+    ({
+      selection,
+      selected: () => (selection.length ? [node] : []),
+      get style() {
+        return shared.style
+      },
+      set: (p: { style: object }) => Object.assign(shared, p),
+    }) as unknown as Editor
+  expect(ACTIONS.pasteStyle.can!(editor(['a']))).toBe(false)
   ACTIONS.copyStyle.run(editor(['a']))
   expect(ACTIONS.pasteStyle.can!(editor(['a']))).toBe(true)
   expect(ACTIONS.pasteStyle.can!(editor([]))).toBe(false)
@@ -56,4 +68,22 @@ test('add page goes after the last page selected in the overview, else after the
 test('custom shortcuts stored under a title move to the action id', async () => {
   const { byId } = await import('./keys')
   expect(byId({ 'Zoom to 100%': 'Ctrl 1', zoomIn: 'Ctrl =', Gone: 'X' })).toEqual({ zoomTo100: 'Ctrl 1', zoomIn: 'Ctrl =' })
+})
+
+test('dialogs, find and panels open through the editor without a mounted app', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  const editor = new Editor(Engine.sample())
+  ACTIONS.findAndReplace.run(editor)
+  ACTIONS.settings.run(editor)
+  ACTIONS.newDocument.run(editor)
+  ACTIONS.showOrHideRulers.run(editor)
+  expect([editor.finding, editor.dialog, editor.starting, editor.hidden.rulers]).toEqual([true, 'settings', true, true])
+  const story = Object.keys(editor.snapshot.stories)[0]!
+  const text = editor.snapshot.stories[story]!.text
+  editor.set({ query: { ...editor.query, find: text.slice(0, 3) } })
+  expect(editor.found.length).toBeGreaterThan(0)
+  editor.set({ finding: false })
+  expect(editor.found).toEqual([])
+  vi.unstubAllGlobals()
 })
