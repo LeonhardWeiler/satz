@@ -122,7 +122,7 @@ export default defineConfig({
       { files: ['src/**'], excludeFiles: ['src/App.tsx', 'src/Canvas.tsx', 'src/Popover.tsx', 'src/**/*.test.ts'], rules: { 'satz/one-dispatcher': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/Popover.tsx', 'src/Tooltip.tsx', 'src/main.tsx', 'src/**/*.test.ts'], rules: { 'satz/dismiss-in-popover': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/main.tsx', 'src/exportWorker.ts', 'src/settings.ts'], rules: { 'satz/way-out': 'error' } },
-      { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/SettingsDialog.tsx', 'src/Shortcuts.tsx'], rules: { 'satz/no-unit-text': 'error' } },
+      { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/SettingsDialog.tsx'], rules: { 'satz/no-unit-text': 'error' } },
       { files: ['sw.js'], env: { serviceworker: true }, globals: { CACHE: 'readonly', FILES: 'readonly' }, rules: Object.fromEntries(['argument', 'assignment', 'call', 'member-access', 'return'].map((r) => [`typescript/no-unsafe-${r}`, 'off'])) },
     ],
   },

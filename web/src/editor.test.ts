@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, vi } from 'vite-plus/test'
 import { ACTIONS, type ActionId } from './commands'
-import { Editor, onTrap } from './editor'
+import { Editor, MM, onTrap } from './editor'
 import { Engine, initSync } from './engine/engine'
 import { onKey } from './keys'
 import type { Command, EngineError, Snapshot } from './model'
@@ -216,4 +216,26 @@ test('a gesture ends its undo group on pointerup and on pointercancel', () => {
   window.dispatchEvent(new Event('pointerup'))
   expect(editor.groups).toBe(1)
   vi.unstubAllGlobals()
+})
+
+test('arrow nudges in a row undo as one step and close after a pause', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  vi.useFakeTimers()
+  const editor = new Editor(Engine.sample())
+  const [id] = editor.apply({ type: 'create', parent: editor.snapshot.pages[0]!.id, kind: 'rect', x: 10, y: 10, w: 20, h: 20 })
+  editor.set({ selection: [id!] })
+  const x = () => editor.nodes.get(id!)!.node.x
+  const start = x()
+  for (let i = 0; i < 5; i++) editor.nudge(MM, 0)
+  expect(x()).toBeCloseTo(start + 5 * MM, 3)
+  expect(editor.groups).toBe(1)
+  vi.advanceTimersByTime(1000)
+  expect(editor.groups).toBe(0)
+  editor.nudge(MM, 0)
+  editor.nudge(MM, 0)
+  editor.apply({ type: 'undo' })
+  expect(x()).toBeCloseTo(start + 5 * MM, 3)
+  editor.apply({ type: 'undo' })
+  expect(x()).toBeCloseTo(start, 3)
+  vi.useRealTimers()
 })

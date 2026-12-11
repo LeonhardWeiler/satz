@@ -1,6 +1,6 @@
 import { able, ACTION_LIST, actionOf, siblings, type Action } from './commands'
-import { MM, type Editor } from './editor'
-import { setSettings, settings } from './settings'
+import { type Editor } from './editor'
+import { nudgeStep, setSettings, settings } from './settings'
 import { MAC } from './textEdit'
 import { remove } from './vector'
 
@@ -107,11 +107,8 @@ function context(editor: Editor, e: KeyboardEvent) {
   } else if (!ids.length) return false
   else if (e.key === 'Enter') enter(editor, e.shiftKey)
   else if (arrow) {
-    const step = (e.shiftKey ? 1 : 0.1) * MM
-    const [dx, dy] = arrow
-    editor.batch(() => {
-      for (const n of editor.changeable()) editor.apply({ type: 'setFrame', id: n.id, x: n.x + dx * step, y: n.y + dy * step, w: n.w, h: n.h })
-    })
+    const step = nudgeStep(e.shiftKey)
+    editor.nudge(arrow[0] * step, arrow[1] * step)
   } else return false
   return true
 }

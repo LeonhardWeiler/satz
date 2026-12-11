@@ -277,6 +277,7 @@ export class Editor {
   }
 
   apply(cmd: Command): string[] {
+    this.endNudge()
     if (cmd.type === 'undo' || cmd.type === 'redo') {
       this.typing = false
       this.w.groups = 0
@@ -304,7 +305,40 @@ export class Editor {
 
   fail = (status: ReactNode) => this.say(status, null, true)
 
+  private nudged: string | null = null
+  private nudging = false
+  private nudgeTimer?: ReturnType<typeof setTimeout>
+
+  private endNudge() {
+    if (this.nudged === null || this.nudging) return
+    clearTimeout(this.nudgeTimer)
+    this.nudged = null
+    this.endGroup()
+  }
+
+  nudge(dx: number, dy: number) {
+    const key = this.selection.join()
+    this.nudging = true
+    try {
+      if (this.nudged !== key) {
+        this.nudging = false
+        this.endNudge()
+        this.nudging = true
+        this.beginGroup()
+        this.nudged = key
+      }
+      this.batch(() => {
+        for (const n of this.changeable()) this.apply({ type: 'setFrame', id: n.id, x: n.x + dx, y: n.y + dy, w: n.w, h: n.h })
+      })
+    } finally {
+      this.nudging = false
+    }
+    clearTimeout(this.nudgeTimer)
+    this.nudgeTimer = setTimeout(() => this.endNudge(), 1000)
+  }
+
   beginGroup() {
+    this.endNudge()
     if (this.w.groups++ === 0) this.engine.apply({ type: 'beginUndoGroup' })
   }
 
