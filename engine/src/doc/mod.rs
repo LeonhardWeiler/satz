@@ -784,6 +784,7 @@ pub struct Doc {
     notes: RefCell<Vec<String>>,
     message: Cell<Option<&'static str>>,
     today: Cell<[u32; 3]>,
+    replay: RefCell<Option<history::Replay>>,
 }
 
 fn today() -> [u32; 3] {
@@ -1114,6 +1115,7 @@ impl Doc {
             shown: RefCell::default(),
             frames: RefCell::default(),
             today: Cell::new(today()),
+            replay: RefCell::default(),
         }
     }
 
