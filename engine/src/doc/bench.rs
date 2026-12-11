@@ -235,11 +235,9 @@ fn fuzz() {
             let id = |r: usize| json!(ids[r % ids.len()]);
             let n = NUMBERS[rand(NUMBERS.len())];
             cmd[f] = match f {
-                "ids" | "above" => json!(
-                    (0..1 + rand(3))
-                        .map(|_| id(rand(1 << 30)))
-                        .collect::<Vec<_>>()
-                ),
+                "ids" | "above" => {
+                    json!((0..=rand(3)).map(|_| id(rand(1 << 30))).collect::<Vec<_>>())
+                }
                 "kind" => {
                     json!(["rect", "ellipse", "star", "line", "path", "text", "frame"][rand(7)])
                 }
