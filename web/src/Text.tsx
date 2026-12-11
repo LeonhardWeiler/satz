@@ -351,7 +351,7 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
             label="Insert character"
             onClose={() => setAt(null)}
             items={[
-              { label: <span data-glyph="#">Page number</span>, run: () => put(PAGE_NUMBER), keys: keysFor('Insert page number') },
+              { label: <span data-glyph="#">Page number</span>, run: () => put(PAGE_NUMBER), keys: keysFor('insertPageNumber') },
               { label: <span data-glyph="#">Date</span>, run: () => put(DATE) },
               null,
               ...CHARACTERS.map(([name, c]) => ({ label: <span data-glyph={c.trim() || '␣'}>{name}</span>, run: () => put(c) })),

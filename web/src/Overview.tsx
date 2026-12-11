@@ -402,7 +402,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         <header className="ov-head">
           <h2>Pages</h2>
           <Field label="Columns" unit="" int min={0} max={12} zero="Auto" value={columns} onCommit={(v) => resize({ columns: v })} />
-          <Button variant="icon" action="Add page" onClick={() => addPage(editor)} icon="plus" />
+          <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />
         </header>
         <div className="ov-col">
           <Listbox

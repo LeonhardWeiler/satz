@@ -1,5 +1,6 @@
 import { Fragment, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { ACTIONS, type ActionId } from './commands'
 import { keyName } from './keys'
 import { MAC } from './textEdit'
 import { ContextMenu } from './ContextMenu'
@@ -142,8 +143,8 @@ export function Button({
   className,
   children,
   ...props
-}: { variant?: keyof typeof VARIANTS; label?: string; tip?: string; action?: string; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
-  const name = label ?? action
+}: { variant?: keyof typeof VARIANTS; label?: string; tip?: string; action?: ActionId; icon?: IconName; danger?: boolean } & Omit<ComponentProps<'button'>, 'title' | 'aria-label'>) {
+  const name = label ?? (action && ACTIONS[action].title)
   return (
     <button
       type="button"

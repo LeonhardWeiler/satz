@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ACTIONS, type Action } from './commands'
+import { ACTION_LIST, type Action } from './commands'
 import { comboOf, keysOf } from './keys'
 import { Button, Keys } from './controls'
 import { setSettings, settings, useSettings } from './settings'
@@ -50,7 +50,7 @@ const GESTURES: Record<string, [string, string][]> = {
   ],
 }
 const GROUPS = ['Canvas', 'Tools', 'Edit', 'Arrange', 'Align', 'Text', 'Layers', 'Pages', 'View', 'Fields', 'File'].map(
-  (g) => [g, [...ACTIONS.filter((a) => a.group === g && a.keys), ...(GESTURES[g] ?? []).map(([keys, title]) => ({ keys, title }))]] as const,
+  (g) => [g, [...ACTION_LIST.filter((a) => a.group === g && a.keys), ...(GESTURES[g] ?? []).map(([keys, title]) => ({ keys, title }))]] as const,
 )
 
 const mark = (text: string, q: string) => {
@@ -60,9 +60,9 @@ const mark = (text: string, q: string) => {
 
 const assign = (a: Action, keys: string | null) => {
   const old = keysOf(a)
-  const other = ACTIONS.find((b) => b !== a && b.group && keysOf(b) === (keys ?? a.keys))
+  const other = ACTION_LIST.find((b) => b !== a && b.group && keysOf(b) === (keys ?? a.keys))
   const next = new Map(Object.entries(settings.keys))
-  const put = (x: Action, k: string) => (k === x.keys ? next.delete(x.title) : next.set(x.title, k))
+  const put = (x: Action, k: string) => (k === x.keys ? next.delete(x.id) : next.set(x.id, k))
   put(a, keys ?? a.keys)
   if (other) put(other, old)
   setSettings({ keys: Object.fromEntries(next) })

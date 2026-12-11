@@ -69,7 +69,7 @@ export function AutoLayout({ editor, node, set }: { editor: Editor; node: Node &
       actions={
         <>
           {toggle}
-          <Button variant="icon" action="Remove auto layout" onClick={() => set({ direction: 'none' })} icon="minus" />
+          <Button variant="icon" action="removeAutoLayout" onClick={() => set({ direction: 'none' })} icon="minus" />
         </>
       }
     >

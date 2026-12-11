@@ -24,7 +24,7 @@ export function Switcher({ editor }: { editor: Editor }) {
   const go = (i: number) => show(spreads[i]?.[0])
   return (
     <nav className="switcher" aria-label="Spreads">
-      <Button variant="icon" action="Previous spread" disabled={k <= 0} onClick={() => go(k - 1)} icon="left" />
+      <Button variant="icon" action="previousSpread" disabled={k <= 0} onClick={() => go(k - 1)} icon="left" />
       <span className="switcher-at">
         {spreads[k]?.map((id, i) => {
           const name = pageName(snapshot, id)
@@ -39,8 +39,8 @@ export function Switcher({ editor }: { editor: Editor }) {
         })}
         <span className="switcher-total">/ {pages.length}</span>
       </span>
-      <Button variant="icon" action="Next spread" disabled={k >= spreads.length - 1} onClick={() => go(k + 1)} icon="chevron" />
-      <Button variant="icon" action="Add page" onClick={() => addPage(editor)} icon="plus" />
+      <Button variant="icon" action="nextSpread" disabled={k >= spreads.length - 1} onClick={() => go(k + 1)} icon="chevron" />
+      <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />
     </nav>
   )
 }

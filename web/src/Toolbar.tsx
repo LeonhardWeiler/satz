@@ -3,16 +3,17 @@ import { useEditor, type Editor, type Shape, type Tool } from './editor'
 import { Icon, type IconName } from './icons'
 import { smooth } from './vector'
 import { Button, Keys, Menu, MenuItem } from './controls'
+import type { ActionId } from './commands'
 import { keysFor } from './keys'
 
-type Entry = { tool: Tool; label: string; action?: string; icon: IconName }
+type Entry = { tool: Tool; label: string; action?: ActionId; icon: IconName }
 
-const SHAPES: (Entry & { tool: Shape; action: string })[] = [
-  { tool: 'rect', label: 'Rectangle', action: 'Rectangle tool', icon: 'rect' },
-  { tool: 'line', label: 'Line', action: 'Line tool', icon: 'line' },
-  { tool: 'ellipse', label: 'Ellipse', action: 'Ellipse tool', icon: 'ellipse' },
-  { tool: 'polygon', label: 'Polygon', action: 'Polygon tool', icon: 'polygon' },
-  { tool: 'star', label: 'Star', action: 'Star tool', icon: 'star' },
+const SHAPES: (Entry & { tool: Shape; action: ActionId })[] = [
+  { tool: 'rect', label: 'Rectangle', action: 'rectangleTool', icon: 'rect' },
+  { tool: 'line', label: 'Line', action: 'lineTool', icon: 'line' },
+  { tool: 'ellipse', label: 'Ellipse', action: 'ellipseTool', icon: 'ellipse' },
+  { tool: 'polygon', label: 'Polygon', action: 'polygonTool', icon: 'polygon' },
+  { tool: 'star', label: 'Star', action: 'starTool', icon: 'star' },
 ]
 const POINTS = [
   { mode: 'move', label: 'Move point', key: 'V', icon: 'move' },
@@ -20,12 +21,12 @@ const POINTS = [
   { mode: 'delete', label: 'Delete point', key: '-', icon: 'deletePoint' },
   { mode: 'fill', label: 'Fill area', key: 'B', icon: 'bucket' },
 ] as const
-const MOVE: Entry = { tool: 'move', label: 'Move', action: 'Move tool', icon: 'move' }
-const FRAME: Entry = { tool: 'frame', label: 'Frame', action: 'Frame tool', icon: 'frame' }
-const PEN: Entry = { tool: 'pen', label: 'Pen', action: 'Pen tool', icon: 'pen' }
-const TEXT: Entry = { tool: 'text', label: 'Text', action: 'Text tool', icon: 'text' }
+const MOVE: Entry = { tool: 'move', label: 'Move', action: 'moveTool', icon: 'move' }
+const FRAME: Entry = { tool: 'frame', label: 'Frame', action: 'frameTool', icon: 'frame' }
+const PEN: Entry = { tool: 'pen', label: 'Pen', action: 'penTool', icon: 'pen' }
+const TEXT: Entry = { tool: 'text', label: 'Text', action: 'textTool', icon: 'text' }
 const TABLE: Entry = { tool: 'table', label: 'Table', icon: 'table' }
-const EYEDROPPER: Entry = { tool: 'eyedropper', label: 'Eyedropper', action: 'Eyedropper', icon: 'eyedropper' }
+const EYEDROPPER: Entry = { tool: 'eyedropper', label: 'Eyedropper', action: 'eyedropper', icon: 'eyedropper' }
 
 function ToolButton({ entry, active, editor }: { entry: Entry; active: Tool; editor: Editor }) {
   const { tool, label, action, icon } = entry
@@ -134,7 +135,7 @@ export function Toolbar({ editor, onPlaceImage }: { editor: Editor; onPlaceImage
       <ToolButton entry={TEXT} active={active} editor={editor} />
       <ToolButton entry={TABLE} active={active} editor={editor} />
       <ToolButton entry={EYEDROPPER} active={active} editor={editor} />
-      <Button variant="tool" aria-pressed={placing} action="Place image" onClick={onPlaceImage} icon="image" />
+      <Button variant="tool" aria-pressed={placing} action="placeImage" onClick={onPlaceImage} icon="image" />
     </div>
   )
 }

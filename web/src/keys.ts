@@ -1,6 +1,6 @@
-import { able, ACTIONS, siblings, type Action } from './commands'
+import { able, ACTION_LIST, actionOf, siblings, type Action } from './commands'
 import { MM, type Editor } from './editor'
-import { settings } from './settings'
+import { setSettings, settings } from './settings'
 import { MAC } from './textEdit'
 import { remove } from './vector'
 
@@ -30,10 +30,19 @@ const KEYS: Record<string, [key: string, code: string]> = {
 }
 const SYMBOLS: Record<string, string> = { Ctrl: '⌘', Alt: '⌥', Shift: '⇧' }
 
+export const byId = (keys: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(keys).flatMap(([k, v]) => {
+      const a = actionOf(k) ?? ACTION_LIST.find((a) => a.title === k)
+      return a ? [[a.id, v]] : []
+    }),
+  )
+if (Object.keys(settings.keys).some((k) => !actionOf(k))) setSettings({ keys: byId(settings.keys) })
+
 export const keyName = (k: string) => (MAC ? (SYMBOLS[k] ?? k) : k)
-export const keysOf = (a: Action) => settings.keys[a.title] ?? a.keys
-export const keysFor = (title: string) => {
-  const a = ACTIONS.find((a) => a.title === title)
+export const keysOf = (a: Action) => settings.keys[a.id] ?? a.keys
+export const keysFor = (id: string) => {
+  const a = actionOf(id)
   return a ? keysOf(a) : ''
 }
 export const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
@@ -113,7 +122,7 @@ export function onKey(editor: Editor, e: KeyboardEvent) {
   const free = !text && !field
   if (free && mode(editor, e)) return e.preventDefault()
   const combo = comboOf(e)
-  const a = combo ? ACTIONS.find((a) => keysOf(a) === combo) : undefined
+  const a = combo ? ACTION_LIST.find((a) => keysOf(a) === combo) : undefined
   if (a && combo && allowed(editor, a, combo, field, text)) {
     if (!e.repeat || a.group !== 'Tools') a.run(editor)
     return e.preventDefault()

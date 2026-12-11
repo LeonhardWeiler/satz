@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, vi } from 'vite-plus/test'
-import { ACTIONS } from './commands'
+import { ACTIONS, type ActionId } from './commands'
 import { Editor, onTrap } from './editor'
 import { Engine, initSync } from './engine/engine'
 import { onKey } from './keys'
@@ -115,16 +115,16 @@ test('commands that move or resize the selection leave its locked layers alone',
   vi.stubGlobal('document', { querySelector: () => null })
   vi.stubGlobal('Element', Object)
   vi.stubGlobal('HTMLElement', Object)
-  const run = (title: string) => (editor: Editor) => ACTIONS.find((a) => a.title === title)!.run(editor)
+  const run = (id: ActionId) => (editor: Editor) => ACTIONS[id].run(editor)
   const key = (k: string) => (editor: Editor) => onKey(editor, { key: k, code: k, preventDefault: () => {} } as unknown as KeyboardEvent)
   const commands = {
     nudge: key('ArrowRight'),
     'nudge down': key('ArrowDown'),
-    'align left': run('Align left'),
-    'align bottom': run('Align bottom'),
-    distribute: run('Distribute horizontal spacing'),
-    tidy: run('Tidy up'),
-    flip: run('Flip horizontal'),
+    'align left': run('alignLeft'),
+    'align bottom': run('alignBottom'),
+    distribute: run('alignDistributeX'),
+    tidy: run('alignTidy'),
+    flip: run('flipHorizontal'),
   }
   for (const [name, command] of Object.entries(commands)) {
     const editor = new Editor(Engine.sample())
