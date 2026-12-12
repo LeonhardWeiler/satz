@@ -781,7 +781,10 @@ pub(super) fn random_commands(seed: u64, n: usize, check: impl Fn(&Doc)) {
             16 => Command::TableDelete {
                 id: table.clone(),
                 column: rand(2) == 0,
-                at: rand(3),
+                range: {
+                    let at = rand(3);
+                    [at, at + 1 + rand(2)]
+                },
             },
             17 if rand(2) == 0 => Command::SplitCell { id },
             17 => Command::MergeCells {

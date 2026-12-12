@@ -177,17 +177,36 @@ impl Doc {
         Ok(vec![])
     }
 
-    pub(super) fn table_delete(&self, id: &str, column: bool, at: usize) -> Res<Vec<String>> {
+    pub(super) fn table_delete(
+        &self,
+        id: &str,
+        column: bool,
+        range: [usize; 2],
+    ) -> Res<Vec<String>> {
+        let (_, t) = self.table_of(id)?;
+        let len = if column {
+            t.columns.len()
+        } else {
+            t.rows.len()
+        };
+        let [from, to] = range;
+        if !(from < to && to <= len) {
+            return Err(Error::IndexOutsideTable);
+        }
+        if to - from == len {
+            return Err(Error::TableKeepsOne);
+        }
+        for at in (from..to).rev() {
+            self.delete_line(id, column, at)?;
+        }
+        Ok(vec![])
+    }
+
+    fn delete_line(&self, id: &str, column: bool, at: usize) -> Res<()> {
         let (n, old) = self.table_of(id)?;
         let mut t = old.clone();
         let a = usize::from(!column);
         let sizes = if column { &mut t.columns } else { &mut t.rows };
-        if at >= sizes.len() {
-            return Err(Error::IndexOutsideTable);
-        }
-        if sizes.len() == 1 {
-            return Err(Error::TableKeepsOne);
-        }
         sizes.remove(at);
         for (c, mut cell) in self.cells(n, &old) {
             let (pos, span) = (cell[a], cell[a + 2]);
@@ -202,7 +221,7 @@ impl Doc {
             }
             self.put_cell(c, cell)?;
         }
-        self.put_table(n, &t).map(|()| vec![])
+        self.put_table(n, &t)
     }
 
     pub(super) fn merge_cells(&self, ids: &[String]) -> Res<Vec<String>> {
@@ -371,6 +390,31 @@ mod tests {
     }
 
     #[test]
+    fn rows_are_deleted_together_and_one_always_stays() {
+        let (mut d, p) = empty();
+        let id = create(&mut d, &p, NewKind::Table, [10.0, 10.0, 300.0, 90.0]);
+        let rows = grid(&d, &id).iter().map(|g| g.0[1]).max().unwrap() + 1;
+        let delete = |d: &mut Doc, range| {
+            d.apply(Command::TableDelete {
+                id: id.clone(),
+                column: false,
+                range,
+            })
+        };
+        assert_eq!(delete(&mut d, [0, rows]).err(), Some(Error::TableKeepsOne));
+        assert_eq!(
+            delete(&mut d, [1, rows + 1]).err(),
+            Some(Error::IndexOutsideTable)
+        );
+        assert_eq!(delete(&mut d, [1, 1]).err(), Some(Error::IndexOutsideTable));
+        let before = grid(&d, &id).len();
+        delete(&mut d, [1, rows]).unwrap();
+        assert_eq!(grid(&d, &id).len(), before / rows);
+        d.apply(Command::Undo).unwrap();
+        assert_eq!(grid(&d, &id).len(), before);
+    }
+
+    #[test]
     fn a_table_grows_its_rows_to_their_text_and_inserts_deletes_merges_and_splits() {
         let (mut d, p) = empty();
         let id = create(&mut d, &p, NewKind::Table, [10.0, 10.0, 300.0, 90.0]);
@@ -448,11 +492,11 @@ mod tests {
         insert(&mut d, false, 2).unwrap();
         assert_eq!(at(&d).0, [1, 1, 1, 3]);
         assert_eq!(grid(&d, &id).len(), 18);
-        let delete = |d: &mut Doc, column, at| {
+        let delete = |d: &mut Doc, column, at: usize| {
             d.apply(Command::TableDelete {
                 id: id.clone(),
                 column,
-                at,
+                range: [at, at + 1],
             })
         };
         delete(&mut d, false, 2).unwrap();

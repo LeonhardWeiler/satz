@@ -55,10 +55,7 @@ const act = (title: string, run: (editor: Editor, s: Span) => void, can: (s: Spa
   },
 })
 const insert = (column: boolean, at: (s: Span) => number) => (editor: Editor, s: Span) => editor.apply({ type: 'tableInsert', id: s.t.id, column, at: at(s) })
-const remove = (column: boolean) => (editor: Editor, s: Span) =>
-  editor.batch(() => {
-    for (let i = (column ? s.c1 : s.r1) - 1; i >= (column ? s.c0 : s.r0); i--) editor.apply({ type: 'tableDelete', id: s.t.id, column, at: i })
-  })
+const remove = (column: boolean) => (editor: Editor, s: Span) => editor.apply({ type: 'tableDelete', id: s.t.id, column, range: column ? [s.c0, s.c1] : [s.r0, s.r1] })
 export const picked = (s: Span) => s.cells.length > 0
 const some = (column: boolean) => (s: Span) => picked(s) && (column ? s.c1 - s.c0 < s.table.columns.length : s.r1 - s.r0 < s.table.rows.length)
 
