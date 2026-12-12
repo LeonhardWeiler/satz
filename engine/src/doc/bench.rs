@@ -264,17 +264,3 @@ fn fuzz() {
         }
     }
 }
-
-#[test]
-#[ignore = "tmp"]
-fn tmp_save() {
-    AUDIT.set(false);
-    let (mut d, _, shape, frame) = heavy_page(32);
-    let t = std::time::Instant::now(); let a = d.save(); println!("fresh save {:?} {} bytes", t.elapsed(), a.len());
-    let at = flow(&d, &frame).1 + 10;
-    for i in 0..21 { edit(&mut d, &frame, [at, at], "X").unwrap(); let cmd = Command::SetFrame { id: shape.clone(), x: i as f64, y: 0.0, w: 40.0, h: 40.0, crop: false }; d.apply(cmd).unwrap(); }
-    let t = std::time::Instant::now(); let u = d.used_images(); println!("used {:?} {}", t.elapsed(), u.len());
-    let t = std::time::Instant::now(); let a = d.doc.export(ExportMode::state_only(None)).unwrap(); println!("state_only {:?} {}", t.elapsed(), a.len());
-    let t = std::time::Instant::now(); let a = d.doc.export(ExportMode::Snapshot).unwrap(); println!("snapshot {:?} {}", t.elapsed(), a.len());
-    let t = std::time::Instant::now(); let a = d.doc.export(ExportMode::state_only(None)).unwrap(); println!("state_only again {:?} {}", t.elapsed(), a.len());
-}
