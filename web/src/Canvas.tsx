@@ -6,7 +6,7 @@ import type { Container, NewKind, Node, Page, TextNode } from './model'
 import { radii, rounded } from './model'
 import { penPath } from './pen'
 import { rowOf, setGap, type Row } from './align'
-import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, resized, spin, upright } from './handles'
+import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, upright } from './handles'
 import { Renderer, fitView, HANDLE, type Box, type View } from './renderer'
 import { marqueed, pick, type Entry } from './select'
 import { edgeScroll } from './scroll'
@@ -18,7 +18,7 @@ import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
-import { angle, drawTo, gapAt, moveBy, moveEnd, panImage, rotate, round } from './gesture'
+import { angle, drawTo, gapAt, moveBy, moveEnd, panImage, resizeTo, rotate, round, spun } from './gesture'
 import './Canvas.css'
 
 const DRAG = 3
@@ -58,10 +58,6 @@ const DEFAULT_SIZE: Record<Exclude<Tool, 'move' | 'pen' | 'eyedropper'>, [number
 }
 
 const outset = (n: Node) => (n.kind === 'text' || !n.strokes.some((s) => s.visible) ? 0 : n.strokeAlign === 'outside' ? n.strokeWeight : n.strokeAlign === 'center' ? n.strokeWeight / 2 : 0)
-const spun = <T extends Box>(b: T, by: number): T => {
-  const c = spin({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, by)
-  return { ...b, x: c.x - b.w / 2, y: c.y - b.h / 2 }
-}
 const grow = <T extends Box>(b: T, m: number): T => ({ ...b, x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m })
 
 type Pointer = { offsetX: number; offsetY: number; ctrlKey: boolean }
@@ -1194,24 +1190,9 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       } else if (drag.kind === 'end') {
         editor.apply(moveEnd({ ...drag, dx: editor.dx(drag.id) }, p, e.shiftKey))
       } else {
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const { box: b, handle: h, snaps, own } = drag
-        const edge = (side: string, at: number) => (h.includes(side) ? [at] : [])
-        if (!drag.turn) {
-          d.x += snap([...edge('w', b.x + d.x), ...edge('e', b.x + b.w + d.x)], snaps.lines.x, SNAP / view.zoom)
-          d.y += snap([...edge('n', b.y + d.y), ...edge('s', b.y + b.h + d.y)], snaps.lines.y, SNAP / view.zoom)
-        }
-        const turned = resized(
-          b,
-          h,
-          d,
-          { altKey: e.altKey, shiftKey: e.shiftKey || drag.frames.some((n) => n.keepRatio) },
-          drag.frames.map((n) => spun(placed(n), -own)),
-        )
-        const boxes = turned.map((f) => spun(f, own))
-        const r = bounds(turned)
-        snapped = !drag.turn ? guides(r, snaps.lines, [...edge('w', r.x), ...edge('e', r.x + r.w)], [...edge('n', r.y), ...edge('s', r.y + r.h)]) : []
-        const by = h === 'e' || h === 'w' ? r.w / b.w : r.h / b.h
+        const h = drag.handle
+        const { boxes, guides: lines, by } = resizeTo({ ...drag, frames: drag.frames.map(placed), lines: drag.snaps.lines, tolerance: SNAP / view.zoom }, p, { alt: e.altKey, ratio: e.shiftKey || drag.frames.some((n) => n.keepRatio) })
+        snapped = lines
         const scale = (e.ctrlKey || e.metaKey) && by > 0 ? by / drag.by : 1
         drag.by *= scale
         drag.frames.forEach((n, i) => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { drawTo, gapAt, moveBy, moveEnd, panImage, rotate, round } from './gesture'
+import { drawTo, gapAt, moveBy, moveEnd, panImage, resizeTo, rotate, round } from './gesture'
 import type { Node } from './model'
 
 test('a rotate drag turns by the change since the last move about the centre on its page', () => {
@@ -66,4 +66,14 @@ test('a move drag locks an axis with shift and snaps to a line within the tolera
   expect(moveBy(m, { x: 39, y: 3 }, true)).toMatchObject({ dx: 40, dy: 0 })
   expect(moveBy({ ...m, free: false }, { x: 39, y: 3 }, false)).toMatchObject({ dx: 39, dy: 3, guides: [] })
   expect(moveBy(m, { x: 30, y: 3 }, false).dx).toBe(30)
+})
+
+test('a resize drag snaps a free edge, keeps the ratio when asked and reports the scale', () => {
+  const box = { x: 0, y: 0, w: 100, h: 50 }
+  const drag = { start: { x: 100, y: 50 }, box, handle: 'se', frames: [box], turn: 0, own: 0, lines: { x: [{ at: 151, from: 0, to: 100 }], y: [] }, tolerance: 2 }
+  expect(resizeTo(drag, { x: 150, y: 60 }, { alt: false, ratio: false })).toMatchObject({ boxes: [{ x: 0, y: 0, w: 151, h: 60 }], by: 1.2 })
+  expect(resizeTo({ ...drag, handle: 'e' }, { x: 200, y: 60 }, { alt: false, ratio: false })).toMatchObject({ boxes: [{ w: 200, h: 50 }], by: 2 })
+  const kept = resizeTo({ ...drag, handle: 'e' }, { x: 200, y: 50 }, { alt: false, ratio: true }).boxes[0]
+  expect((kept?.w ?? 0) / (kept?.h ?? 1)).toBeCloseTo(2)
+  expect(resizeTo({ ...drag, turn: 30 }, { x: 150, y: 60 }, { alt: false, ratio: false }).guides).toEqual([])
 })
