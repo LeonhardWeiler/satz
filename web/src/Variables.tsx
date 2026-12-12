@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Chip, ColorPicker } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
 import { neutral } from './color'
-import { Button, Check, Field, FontSelect, Listbox, Menu, MenuItem, NameInput, nextName, Section, Select } from './controls'
+import { Button, Check, Field, FontSelect, Listbox, Menu, MenuItem, NameInput, Section, Select } from './controls'
 import { scopeOf, useEditor, type Editor } from './editor'
 import { Icon } from './icons'
 import { BINDABLE, type Bindable as Prop, type Modes, type Typeface, type Value, type Variable } from './model'
@@ -34,10 +34,7 @@ export function Variables({ editor }: { editor: Editor }) {
       const collection = collections[0]?.id ?? editor.apply({ type: 'addCollection', name: 'Variables' })[0]
       if (!collection) return
       const value: Value = kind === 'color' ? { color: neutral('black', colorMode) } : kind === 'number' ? { number: 0 } : kind === 'boolean' ? { boolean: true } : { font: null }
-      const name = nextName(
-        KINDS[kind],
-        variables.map((v) => v.name),
-      )
+      const name = { next: KINDS[kind] }
       setOpen(editor.apply({ type: 'addVariable', collection, name, value })[0] ?? null)
     })
   const remove = (id: string) => {
@@ -54,10 +51,7 @@ export function Variables({ editor }: { editor: Editor }) {
       const [mode, ...modes] = collections.find((c) => c.id === v?.collection)?.modes ?? []
       const value = mode && v?.values[mode.id]
       if (!v || !value) return
-      const name = nextName(
-        v.name.replace(/ \d+$/, ''),
-        variables.map((v) => v.name),
-      )
+      const name = { next: v.name.replace(/ \d+$/, '') }
       const [copy] = editor.apply({ type: 'addVariable', collection: v.collection, name, value })
       if (copy) for (const m of modes) editor.apply({ type: 'setVariable', id: copy, mode: m.id, value: v.values[m.id] ?? null })
     })
@@ -184,10 +178,7 @@ function VariableEditor({ editor, id, fonts, onClose }: { editor: Editor; id: st
             editor.apply({
               type: 'addMode',
               collection: c.id,
-              name: nextName(
-                'Mode',
-                c.modes.map((m) => m.name),
-              ),
+              name: { next: 'Mode' },
             })
           }
         >
@@ -234,10 +225,7 @@ export function Bindable({ editor, id, prop, title, label, children }: { editor:
       const [made] = editor.apply({
         type: 'addVariable',
         collection,
-        name: nextName(
-          title,
-          snapshot.variables.map((v) => v.name),
-        ),
+        name: { next: title },
         value: { number },
       })
       if (made) bind(made)

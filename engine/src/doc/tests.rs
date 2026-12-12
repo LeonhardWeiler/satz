@@ -531,7 +531,7 @@ pub(super) fn booklet() -> Booklet {
         let name = format!("Page {}", i + 1);
         let add = Command::AddMode {
             collection: c.clone(),
-            name,
+            name: name.into(),
         };
         modes.push(d.apply(add).unwrap().remove(0));
     }

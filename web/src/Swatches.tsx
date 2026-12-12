@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { fromRgb, rgb, type Color } from './color'
 import { Chip, NO_SCOPE, Picker, SwatchOption } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
-import { Button, Check, Listbox, NameInput, nextName, Section } from './controls'
+import { Button, Check, Listbox, NameInput, Section } from './controls'
 import { ACTIONS } from './commands'
 import { scopeOf, useEditor, type Editor } from './editor'
 import { docked } from './Popover'
@@ -31,10 +31,7 @@ export function Swatches({ editor }: { editor: Editor }) {
     const s = swatches.find((s) => s.id === id)!
     editor.apply({
       type: 'addSwatch',
-      name: nextName(
-        s.name.replace(/ \d+$/, ''),
-        swatches.map((s) => s.name),
-      ),
+      name: { next: s.name.replace(/ \d+$/, '') },
       color: s.color,
       spot: s.spot,
     })

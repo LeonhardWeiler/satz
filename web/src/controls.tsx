@@ -329,8 +329,6 @@ export function NameInput({ label, value, autoFocus, blank, onCommit }: { label:
   )
 }
 
-export const nextName = (prefix: string, names: string[]) => `${prefix} ${Math.max(0, ...names.map((n) => (n.startsWith(`${prefix} `) ? Number(n.slice(prefix.length + 1)) || 0 : 0))) + 1}`
-
 export function Select<T extends string>({
   label,
   value,

@@ -6,7 +6,6 @@ import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
 import { open, placeImages } from './file'
 import { cycleFocus, quickExport, saveFile, showDialog, showPanel, togglePanel } from './session'
 import { alpha, neutral, resolve, withAlpha } from './color'
-import { nextName } from './controls'
 import { scopeOf } from './editor'
 
 export type ActionDef = {
@@ -61,10 +60,7 @@ function fillToSwatch(editor: Editor) {
   const { node, at } = loose
   const fill = node.fills[at]!
   const color = resolve(fill.color, scopeOf(editor.snapshot, node.activeModes))
-  const name = nextName(
-    'Swatch',
-    editor.snapshot.swatches.map((s) => s.name),
-  )
+  const name = { next: 'Swatch' }
   editor.batch(() => {
     const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(color, 100), spot: false })
     if (swatch) editor.apply({ type: 'set', id: node.id, fills: node.fills.with(at, { ...fill, color: { swatch, tint: 1, alpha: alpha(color) / 100 } }) })
@@ -75,10 +71,7 @@ function newSwatch(editor: Editor) {
   const [node] = editor.selected()
   const fill = node?.fills.find((f) => f.type === 'solid')
   const color = node && fill ? resolve(fill.color, scopeOf(editor.snapshot, node.activeModes)) : neutral('black', editor.snapshot.colorMode)
-  const name = nextName(
-    'Swatch',
-    editor.snapshot.swatches.map((s) => s.name),
-  )
+  const name = { next: 'Swatch' }
   const [id] = editor.apply({ type: 'addSwatch', name, color, spot: false })
   if (!id) return
   showPanel(editor, 'left', 'Assets')

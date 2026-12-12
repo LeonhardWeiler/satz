@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { alpha, cmykText, colorText, css, fromHsv, fromRgb, parseCmyk, parseHex, resolve, rgb as screen, toHsv, withAlpha, type Color, type ColorMode, type Hsv } from './color'
-import { Button, Field, Listbox, nextName, Select, Tabs, type Option } from './controls'
+import { Button, Field, Listbox, Select, Tabs, type Option } from './controls'
 import type { Editor } from './editor'
 import { Icon } from './icons'
 import type { Scope, Swatch } from './model'
@@ -229,10 +229,7 @@ export function Picker({
             variant="icon"
             label="Add to swatches"
             onClick={() => {
-              const name = nextName(
-                'Swatch',
-                scope.swatches.map((s) => s.name),
-              )
+              const name = { next: 'Swatch' }
               const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(process, 100), spot: false })
               if (!swatch) return
               onChange({ swatch, tint: 1, alpha: alpha(process) / 100 })
@@ -258,10 +255,8 @@ export function Picker({
               variant="secondary"
               onClick={() =>
                 editor.batch(() => {
-                  const names = scope.swatches.map((s) => s.name)
                   for (const c of harmony(state.hsv, rule)) {
-                    names.push(nextName('Swatch', names))
-                    editor.apply({ type: 'addSwatch', name: names.at(-1)!, color: withAlpha(fromRgb(fromHsv(c), process, mode), 100), spot: false })
+                    editor.apply({ type: 'addSwatch', name: { next: 'Swatch' }, color: withAlpha(fromRgb(fromHsv(c), process, mode), 100), spot: false })
                   }
                   setTab('swatches')
                 })
