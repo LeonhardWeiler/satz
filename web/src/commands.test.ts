@@ -110,3 +110,46 @@ test('dialogs, find and panels open through the editor without a mounted app', (
   expect(editor.found).toEqual([])
   vi.unstubAllGlobals()
 })
+
+test('a panel sends only commands an action covers or that edit one item in it', () => {
+  const sent = /(?:apply|batch)\(\s*\[?\s*\{\s*type: '(\w+)'/g
+  const types = (files: string[]) => new Set(files.flatMap((f) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(sent)].map((m) => m[1]!)))
+  const panels = Object.keys(import.meta.glob('./*.tsx'))
+  const actions = types(['./commands.ts'])
+  const item = new Set([
+    'addCollection',
+    'addMode',
+    'addTextStyle',
+    'addVariable',
+    'bind',
+    'create',
+    'deleteMode',
+    'deleteSwatch',
+    'deleteTextStyle',
+    'deleteVariable',
+    'editText',
+    'embed',
+    'fitImage',
+    'format',
+    'move',
+    'movePages',
+    'override',
+    'placeImage',
+    'restore',
+    'scaleText',
+    'setFrame',
+    'setMaster',
+    'setMode',
+    'setPath',
+    'setSection',
+    'setSwatch',
+    'setVariable',
+    'sizeTable',
+    'unanchor',
+    'undo',
+    'unthread',
+    'useMaster',
+    'useMode',
+  ])
+  expect([...types(panels)].filter((t) => !actions.has(t) && !item.has(t))).toEqual([])
+})

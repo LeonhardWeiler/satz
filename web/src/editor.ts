@@ -15,7 +15,7 @@ import { matches, NO_QUERY, type Match, type Query } from './find'
 export type Shape = 'rect' | 'line' | 'ellipse' | 'polygon' | 'star'
 export type Tool = 'move' | 'frame' | 'text' | 'pen' | 'eyedropper' | 'table' | Shape
 export type Pen = { id: string; anchors: Anchor[] }
-export type Dialog = 'palette' | 'help' | 'settings' | 'history'
+export type Dialog = 'palette' | 'help' | 'settings' | 'history' | 'glyphs'
 export type Menu = { x: number; y: number; sub?: 'transform' | 'table' | 'zoom' }
 export type Viewport = { fit(): void; fitSelection(): void; zoomTo(zoom: number): void; zoomBy(factor: number): void }
 export const SHOWN = { left: false, right: false, leftNarrow: true, rightNarrow: true, ui: false, rulers: false }
@@ -148,6 +148,9 @@ export class Editor {
   readonly hidden = SHOWN
   readonly tab: 'Layers' | 'Assets' = 'Layers'
   readonly style: Props = {}
+  readonly editingSwatch: string | null = null
+  readonly renamingPage: string | null = null
+  readonly openStyles: readonly string[] = []
   readonly viewport: Viewport | null = null
   readonly threading: { id: string; before: boolean } | null = null
   readonly placing: { hash: string; name: string; w: number; h: number; url: string }[] = []
@@ -210,7 +213,25 @@ export class Editor {
 
   load(bytes: Uint8Array, file = UNTITLED, dirty = false, updates: Uint8Array[] = []) {
     this.engine.load(bytes, updates)
-    Object.assign(this, { selection: [], tool: 'move', renaming: null, hover: null, guide: null, pen: null, editing: null, threading: null, overview: null, cropping: null, vector: null, copied: null, clip: null, copies: null })
+    Object.assign(this, {
+      selection: [],
+      tool: 'move',
+      renaming: null,
+      editingSwatch: null,
+      renamingPage: null,
+      openStyles: [],
+      hover: null,
+      guide: null,
+      pen: null,
+      editing: null,
+      threading: null,
+      overview: null,
+      cropping: null,
+      vector: null,
+      copied: null,
+      clip: null,
+      copies: null,
+    })
     this.set({ placing: [] })
     this.typing = false
     this.w.groups = 0
@@ -498,6 +519,9 @@ export class Editor {
         | 'hidden'
         | 'tab'
         | 'style'
+        | 'editingSwatch'
+        | 'renamingPage'
+        | 'openStyles'
         | 'home'
         | 'project'
         | 'autosaves'

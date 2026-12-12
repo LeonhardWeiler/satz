@@ -33,6 +33,10 @@ export function showDialog(editor: Editor, dialog: Dialog) {
   editor.set({ dialog })
 }
 
+export function showPanel(editor: Editor, panel: 'left' | 'right', tab = editor.tab) {
+  editor.set({ hidden: { ...editor.hidden, ui: false, [side(panel)]: false }, tab })
+}
+
 export function togglePanel(editor: Editor, panel: Panel) {
   const key = side(panel)
   if (panel === 'ui')

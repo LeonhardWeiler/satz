@@ -4,8 +4,8 @@ import type { BooleanOp, Node, Props } from './model'
 import { TABLE_ACTIONS, type TableActionId } from './cells'
 import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
 import { open, placeImages } from './file'
-import { cycleFocus, quickExport, saveFile, showDialog, togglePanel } from './session'
-import { alpha, resolve, withAlpha } from './color'
+import { cycleFocus, quickExport, saveFile, showDialog, showPanel, togglePanel } from './session'
+import { alpha, neutral, resolve, withAlpha } from './color'
 import { nextName } from './controls'
 import { scopeOf } from './editor'
 
@@ -69,6 +69,39 @@ function fillToSwatch(editor: Editor) {
     const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(color, 100), spot: false })
     if (swatch) editor.apply({ type: 'set', id: node.id, fills: node.fills.with(at, { ...fill, color: { swatch, tint: 1, alpha: alpha(color) / 100 } }) })
   })
+}
+
+function newSwatch(editor: Editor) {
+  const [node] = editor.selected()
+  const fill = node?.fills.find((f) => f.type === 'solid')
+  const color = node && fill ? resolve(fill.color, scopeOf(editor.snapshot, node.activeModes)) : neutral('black', editor.snapshot.colorMode)
+  const name = nextName(
+    'Swatch',
+    editor.snapshot.swatches.map((s) => s.name),
+  )
+  const [id] = editor.apply({ type: 'addSwatch', name, color, spot: false })
+  if (!id) return
+  showPanel(editor, 'left', 'Assets')
+  editor.set({ editingSwatch: id })
+}
+
+function styleHere(editor: Editor) {
+  const e = editor.editing
+  const [only, ...rest] = editor.selected()
+  const node = e ? editor.nodes.get(e.id)?.node : !rest.length ? only : undefined
+  if (node?.kind !== 'text') return undefined
+  let at = e ? Math.min(e.anchor, e.focus) : 0
+  const span = editor.storyOf(node).spans.find((s) => (at -= s.len) < 0) ?? editor.storyOf(node).spans.at(-1)
+  return editor.snapshot.textStyles.find((s) => s.id === span?.textStyle)
+}
+
+function addGrep(editor: Editor) {
+  const style = styleHere(editor)
+  const other = editor.snapshot.textStyles.find((s) => s.id !== style?.id)
+  if (!style || !other) return
+  editor.apply({ type: 'setTextStyle', id: style.id, grep: [...style.grep, { pattern: '\\d+', style: other.id }] })
+  showPanel(editor, 'left', 'Assets')
+  if (!editor.openStyles.includes(style.id)) editor.set({ openStyles: [...editor.openStyles, style.id] })
 }
 
 function history(editor: Editor, type: 'undo' | 'redo') {
@@ -269,6 +302,28 @@ const DEFINED = {
     run: (editor) => {
       const { grids } = editor.page
       editor.batch(() => editor.snapshot.pages.forEach((p) => editor.apply({ type: 'setGrids', id: p.id, grids })))
+    },
+  },
+  newSwatch: { title: 'New swatch', keys: '', group: 'Edit', run: newSwatch },
+  addGrepStyle: { title: 'Add GREP style', keys: '', group: 'Text', can: (editor) => !!styleHere(editor) && editor.snapshot.textStyles.length > 1, run: addGrep },
+  insertCharacter: {
+    title: 'Insert character',
+    keys: '',
+    group: 'Text',
+    can: (editor) => !!editor.editing,
+    run: (editor) => {
+      showPanel(editor, 'right')
+      showDialog(editor, 'glyphs')
+    },
+  },
+  renameMaster: {
+    title: 'Rename master',
+    keys: '',
+    group: 'Pages',
+    can: (editor) => targets(editor).masters.length > 0,
+    run: (editor) => {
+      const [m] = targets(editor).masters
+      if (m) editor.set({ overview: [m], renamingPage: m })
     },
   },
   addFillToSwatches: { title: 'Add fill to swatches', keys: '', group: 'Edit', can: (editor) => looseFill(editor) !== null, run: fillToSwatch },

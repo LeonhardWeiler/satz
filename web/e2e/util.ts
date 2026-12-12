@@ -215,3 +215,12 @@ export async function assets(page: Page) {
   await page.getByRole('tab', { name: 'Assets' }).click()
   return page.getByRole('tabpanel', { name: 'Assets' })
 }
+
+export async function command(page: Page, name: string) {
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Command palette' })
+  await palette.getByRole('textbox', { name: 'Search' }).fill(name)
+  await expect(palette.getByRole('option').first()).toHaveText(new RegExp(`^${name}`))
+  await page.keyboard.press('Enter')
+  await expect(palette).toHaveCount(0)
+}
