@@ -6,18 +6,19 @@ import type { Container, NewKind, Node, Page, TextNode } from './model'
 import { radii, rounded } from './model'
 import { penPath } from './pen'
 import { rowOf, setGap, type Row } from './align'
-import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, resized, spin, upright } from './handles'
+import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, upright } from './handles'
 import { Renderer, SOFTWARE, fitView, HANDLE, type Box, type View } from './renderer'
 import { marqueed, pick, type Entry } from './select'
 import { edgeScroll } from './scroll'
 import { length, settings, subscribeSettings, UNITS } from './settings'
-import { equals, guides, measure, nearest, snap, spacings, targets, type Guide, type Lines, type Measure } from './snap'
+import { guides, measure, snap, targets, type Guide, type Lines, type Measure } from './snap'
 import { curved, nearest as nearestSegment, remove, shift, smooth, split, type At, type Contour, type Knot } from './vector'
 import { handleTextKey, insert, select, wordAt } from './textEdit'
 import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
+import { angle, drawTo, gapAt, knotsIn, moveBy, moveEnd, panImage, penHandle, resizeTo, rotate, round, spun } from './gesture'
 import './Canvas.css'
 
 const DRAG = 3
@@ -57,10 +58,6 @@ const DEFAULT_SIZE: Record<Exclude<Tool, 'move' | 'pen' | 'eyedropper'>, [number
 }
 
 const outset = (n: Node) => (n.kind === 'text' || !n.strokes.some((s) => s.visible) ? 0 : n.strokeAlign === 'outside' ? n.strokeWeight : n.strokeAlign === 'center' ? n.strokeWeight / 2 : 0)
-const spun = <T extends Box>(b: T, by: number): T => {
-  const c = spin({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, by)
-  return { ...b, x: c.x - b.w / 2, y: c.y - b.h / 2 }
-}
 const grow = <T extends Box>(b: T, m: number): T => ({ ...b, x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m })
 
 type Pointer = { offsetX: number; offsetY: number; ctrlKey: boolean }
@@ -81,16 +78,6 @@ type Drag =
   | { kind: 'swap'; id: string; at: Point }
   | { kind: 'image'; start: Point; node: Node; turn: number }
   | { kind: 'guide'; axis: 'x' | 'y'; id: string; dx: number; index: number; grouped: boolean }
-
-function angle(c: Point, p: Point) {
-  return (Math.atan2(c.y - p.y, p.x - c.x) * 180) / Math.PI
-}
-
-function snap45(dx: number, dy: number) {
-  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
-  const d = Math.hypot(dx, dy)
-  return [Math.cos(a) * d, Math.sin(a) * d] as const
-}
 
 const RULER = 20
 
@@ -1120,9 +1107,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         drag.end = p
         const m = rect(drag.start, p)
         const dx = editor.dx(editor.vector.id)
-        const inside = editor.knots().flatMap(({ knots }, c) => knots.flatMap((k, i): At[] => (k.x + dx >= m.x && k.x + dx <= m.x + m.w && k.y >= m.y && k.y <= m.y + m.h ? [[c, i]] : [])))
-        const base = drag.knots.filter((a) => !inside.some((b) => a[0] === b[0] && a[1] === b[1]))
-        editor.set({ vector: { ...editor.vector, at: [...base, ...inside] } })
+        editor.set({ vector: { ...editor.vector, at: knotsIn(editor.knots(), dx, m, drag.knots) } })
       } else if (drag.kind === 'marquee') {
         drag.end = p
         const m = rect(drag.start, p)
@@ -1136,37 +1121,18 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       } else if (drag.kind === 'pen') {
         const pen = editor.pen
         if (!pen || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.zoom <= DRAG) return
-        const anchors = [...pen.anchors]
-        anchors[anchors.length - 1] = { ...anchors.at(-1)!, hx: p.x - drag.start.x, hy: p.y - drag.start.y }
+        const { anchors, command } = penHandle(pen.id, pen.anchors, drag.start, p)
         editor.set({ pen: { ...pen, anchors } })
-        editor.apply({ type: 'setPath', id: pen.id, path: penPath(anchors, false) })
+        editor.apply(command)
       } else if (drag.kind === 'draw') {
         drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.zoom > DRAG
         if (!drag.moved) return
         if (!drag.id) draw(drag)
         const s = snapPoint(p, drag.snaps, !free || e.shiftKey)
         snapped = s.guides
-        let dx = s.p.x - drag.start.x
-        let dy = s.p.y - drag.start.y
-        if (drag.tool === 'line') {
-          if (e.shiftKey) [dx, dy] = snap45(dx, dy)
-          const [x, y] = [drag.start.x - drag.dx, drag.start.y]
-          editor.apply({ type: 'setPath', id: drag.id, path: [0, x, y, 1, x + dx, y + dy] })
-          return
-        }
-        if (e.shiftKey) {
-          const d = Math.max(Math.abs(dx), Math.abs(dy))
-          dx = Math.sign(dx || 1) * d
-          dy = Math.sign(dy || 1) * d
-        }
-        const a = e.altKey ? { x: drag.start.x - dx, y: drag.start.y - dy } : drag.start
-        const r = rect(a, { x: drag.start.x + dx, y: drag.start.y + dy })
-        editor.apply({ type: 'setFrame', id: drag.id, ...r, x: r.x - drag.dx })
+        editor.apply(drawTo({ ...drag, line: drag.tool === 'line' }, s.p, { shift: e.shiftKey, alt: e.altKey }))
       } else if (drag.kind === 'image') {
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const { id, fills, w, h } = drag.node
-        const moved = (t: number[]) => t.map((v, k) => (k === 4 ? v + d.x / w : k === 5 ? v + d.y / h : v))
-        editor.apply({ type: 'set', id, fills: fills.map((f) => (f.type === 'image' ? { ...f, transform: moved(f.transform) } : f)) })
+        editor.apply(panImage(drag, p))
       } else if (drag.kind === 'move') {
         let dx = p.x - drag.start.x
         let dy = p.y - drag.start.y
@@ -1200,84 +1166,30 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           drag.box = bounds(drag.frames.map(covered))
           dx = dy = 0
         }
-        const lock = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? 'y' : 'x') : undefined
-        if (lock === 'y') dy = 0
-        if (lock === 'x') dx = 0
-        const { lines, others } = drag.snaps!
-        const b = drag.box!
-        const xs = (d: number) => (lock === 'x' ? [] : [b.x + d, b.x + d + b.w / 2, b.x + d + b.w])
-        const ys = (d: number) => (lock === 'y' ? [] : [b.y + d, b.y + d + b.h / 2, b.y + d + b.h])
-        if (free) {
-          const tolerance = SNAP / view.zoom
-          const by = (axis: 'x' | 'y', values: number[]) => {
-            const line = snap(values, lines[axis], tolerance)
-            const [first] = values
-            if (first === undefined) return line
-            const gap = snap(
-              [first],
-              spacings({ ...b, x: b.x + dx, y: b.y + dy }, others, axis).map((at) => ({ at, from: 0, to: 0 })),
-              tolerance,
-            )
-            return gap && (!line || Math.abs(gap) < Math.abs(line)) ? gap : line
-          }
-          dx += by('x', xs(dx))
-          dy += by('y', ys(dy))
-        }
-        const moved = { ...b, x: b.x + dx, y: b.y + dy }
-        snapped = free ? guides(moved, lines, xs(dx), ys(dy)) : []
-        const all = [...nearest(moved, others).flatMap((o) => measure(moved, o)), ...equals(moved, others, 'x'), ...equals(moved, others, 'y')]
-        measures = [...new Map(all.map((m) => [`${m.x1} ${m.y1} ${m.x2} ${m.y2}`, m])).values()]
+        const m = moveBy({ box: drag.box!, ...drag.snaps!, free, tolerance: SNAP / view.zoom }, { x: dx, y: dy }, e.shiftKey)
+        ;({ dx, dy } = m)
+        snapped = m.guides
+        measures = m.measures
         for (const n of drag.frames) editor.apply({ type: 'setFrame', id: n.id, x: n.x + dx, y: n.y + dy, w: n.w, h: n.h })
       } else if (drag.kind === 'knot') {
         editor.setKnots(shift(drag.cs, drag.at, drag.part, p.x - drag.start.x, p.y - drag.start.y), editor.vector?.at)
       } else if (drag.kind === 'rotate') {
-        let by = angle(drag.c, p) - drag.from
-        if (e.shiftKey) by = Math.round(by / 15) * 15
-        editor.turn(
-          drag.nodes.map((n) => n.id),
-          ((((by - drag.by) % 360) + 540) % 360) - 180,
-          drag.c,
-        )
+        const ids = drag.nodes.map((n) => n.id)
+        const { by, command } = rotate({ ...drag, ids, dx: editor.dx(ids[0] ?? '') }, p, e.shiftKey)
+        if (command) editor.apply(command)
         drag.by = by
         canvas.style.cursor = cursorOf(drag.handle, drag.turn + by)
       } else if (drag.kind === 'gap') {
         const { row, index, start } = drag
-        setGap(editor, row, Math.max(0, (row.gaps[index] ?? 0) + p[row.axis] - start[row.axis]))
+        setGap(editor, row, gapAt(row.gaps[index] ?? 0, row.axis, start, p))
       } else if (drag.kind === 'radius') {
-        const { box: b, index: i } = drag
-        const [sx, sy] = [i === 1 || i === 2 ? -1 : 1, i < 2 ? 1 : -1]
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const r = Math.max(0, Math.min((drag.radii[i] ?? 0) + (d.x * sx + d.y * sy) / 2, b.w / 2, b.h / 2))
-        const corners = drag.radii.map((v, j) => (j === i ? r : v))
-        editor.apply({ type: 'set', id: drag.id, ...(e.ctrlKey || e.metaKey ? { corners } : { radius: r, corners: [] }) })
+        editor.apply(round(drag, p, e.ctrlKey || e.metaKey))
       } else if (drag.kind === 'end') {
-        const [from, fixed] = drag.index ? [drag.ends[1], drag.ends[0]] : drag.ends
-        let dx = from.x + p.x - drag.start.x - fixed.x
-        let dy = from.y + p.y - drag.start.y - fixed.y
-        if (e.shiftKey) [dx, dy] = snap45(dx, dy)
-        const moved = { x: fixed.x + dx, y: fixed.y + dy }
-        const [a, b] = drag.index ? [fixed, moved] : [moved, fixed]
-        const off = editor.dx(drag.id)
-        editor.apply({ type: 'setPath', id: drag.id, path: [0, a.x - off, a.y, 1, b.x - off, b.y] })
+        editor.apply(moveEnd({ ...drag, dx: editor.dx(drag.id) }, p, e.shiftKey))
       } else {
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const { box: b, handle: h, snaps, own } = drag
-        const edge = (side: string, at: number) => (h.includes(side) ? [at] : [])
-        if (!drag.turn) {
-          d.x += snap([...edge('w', b.x + d.x), ...edge('e', b.x + b.w + d.x)], snaps.lines.x, SNAP / view.zoom)
-          d.y += snap([...edge('n', b.y + d.y), ...edge('s', b.y + b.h + d.y)], snaps.lines.y, SNAP / view.zoom)
-        }
-        const turned = resized(
-          b,
-          h,
-          d,
-          { altKey: e.altKey, shiftKey: e.shiftKey || drag.frames.some((n) => n.keepRatio) },
-          drag.frames.map((n) => spun(placed(n), -own)),
-        )
-        const boxes = turned.map((f) => spun(f, own))
-        const r = bounds(turned)
-        snapped = !drag.turn ? guides(r, snaps.lines, [...edge('w', r.x), ...edge('e', r.x + r.w)], [...edge('n', r.y), ...edge('s', r.y + r.h)]) : []
-        const by = h === 'e' || h === 'w' ? r.w / b.w : r.h / b.h
+        const h = drag.handle
+        const { boxes, guides: lines, by } = resizeTo({ ...drag, frames: drag.frames.map(placed), lines: drag.snaps.lines, tolerance: SNAP / view.zoom }, p, { alt: e.altKey, ratio: e.shiftKey || drag.frames.some((n) => n.keepRatio) })
+        snapped = lines
         const scale = (e.ctrlKey || e.metaKey) && by > 0 ? by / drag.by : 1
         drag.by *= scale
         drag.frames.forEach((n, i) => {

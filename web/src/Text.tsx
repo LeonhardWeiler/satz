@@ -12,8 +12,8 @@ import { keysFor } from './keys'
 import { Dialog } from './Popover'
 import { MAX_LENGTH, length } from './settings'
 import { DATE, PAGE_NUMBER, insert, range, within } from './textEdit'
-import { FALLBACK } from './types'
-import { STYLED, type Attrs, type Grep, type Modes, type Props, type Span, type Styled, type Tab, type TextNode, type TextProps, type TextStyle, type Typeface } from './model'
+import { FALLBACK, type Restyle } from './types'
+import { STYLED, type Attrs, type Grep, type Modes, type Props, type Styled, type Tab, type TextNode, type TextProps, type TextStyle, type Typeface } from './model'
 import { Bindable, kindOf } from './Variables'
 import namesUrl from './unicode-names.txt?url'
 import './Text.css'
@@ -151,26 +151,7 @@ function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; f
   )
 }
 
-export const eachOf =
-  (editor: Editor, id: string, spans: Span[], r: [number, number] | null): Each =>
-  (key, f) => {
-    const [a, b] = r ?? [0, Infinity]
-    let at = 0
-    const runs = spans.flatMap((s) => {
-      const from = Math.max(at, a)
-      at += s.len
-      return from < Math.min(at, b) ? [{ range: [from, Math.min(at, b)] as [number, number], [key]: f(s[key]) }] : []
-    })
-    const [s] = spans
-    if (!s) return
-    const all = runs[0]?.[key] ?? f(s[key])
-    editor.batch(() => {
-      editor.apply({ type: 'format', id, range: r, [key]: all })
-      runs.filter((x) => JSON.stringify(x[key]) !== JSON.stringify(all)).forEach((x) => editor.apply({ type: 'format', id, ...x }))
-    })
-  }
-
-type Each = <K extends 'features' | 'axes' | 'size'>(key: K, f: (old: Attrs[K]) => Attrs[K]) => void
+type Each = (change: Restyle) => void
 
 const typeOptionsUsed = (spans: Pick<Attrs, Styled>[]) =>
   (
@@ -197,7 +178,7 @@ function TypeOptions({ editor, spans, set, each, paragraph }: { editor: Editor; 
   const tab = chosen === 'Variable' && !axes ? 'Character' : chosen
   const same = <T,>(get: (a: Pick<Attrs, Styled>) => T) => sameOf(spans, get)
   const on = (tag: string, dflt?: boolean) => (a: Pick<Attrs, Styled>) => (dflt ? !a.features.includes(`${tag}=0`) : a.features.includes(tag))
-  const put = (drop: string[], add: string[]) => each('features', (old) => [...old.filter((f) => !drop.some((t) => f === t || f === `${t}=0`)), ...add].sort())
+  const put = (drop: string[], add: string[]) => each({ kind: 'features', drop, add })
   const fold = (key: 'textCase' | 'position', options: Record<string, string>, tags: Record<string, string>, plain: string) => {
     const known = [...new Set(Object.keys(tags).flatMap((t) => t.split(' ')))]
     const tagged = (a: Pick<Attrs, Styled>) => known.filter((t) => a.features.includes(t)).join(' ')
@@ -296,7 +277,7 @@ function TypeOptions({ editor, spans, set, each, paragraph }: { editor: Editor; 
           {tab === 'Variable' && axes && (
             <Group title="Axes">
               {axes.map((x) => (
-                <Field key={x.tag} label={x.name} title={x.name} unit="" min={x.min} max={x.max} reset={x.default} value={same((a) => a.axes[x.tag] ?? x.default)} onCommit={(v) => each('axes', (old) => ({ ...old, [x.tag]: v }))} />
+                <Field key={x.tag} label={x.name} title={x.name} unit="" min={x.min} max={x.max} reset={x.default} value={same((a) => a.axes[x.tag] ?? x.default)} onCommit={(v) => each({ kind: 'axis', tag: x.tag, value: v })} />
               ))}
             </Group>
           )}
@@ -471,7 +452,7 @@ export function TextSection({ editor, nodes }: { editor: Editor; nodes: TextNode
   const spans = one && r ? within(spansOf(one), r) : nodes.flatMap(spansOf)
   const same = <T,>(get: (a: Attrs) => T) => sameOf(spans, get)
   const format = (props: TextProps) => editor.batch(() => nodes.forEach((n) => editor.apply({ type: 'format', id: n.id, range: r, ...props })))
-  const each: Each = (key, f) => editor.batch(() => nodes.forEach((n) => eachOf(editor, n.id, spansOf(n), r)(key, f)))
+  const each: Each = (change) => editor.apply({ type: 'restyle', ids: nodes.map((n) => n.id), range: r, change })
   const align = same((a) => a.textAlign)
   const hyphenate = same((a) => a.hyphenate)
   const lang = same((a) => a.lang)
@@ -551,7 +532,7 @@ function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
       <div className="row">
         <Button variant="icon" className="chevron" data-open={open || undefined} aria-expanded={open} label={`Edit ${style.name}`} tip={open ? 'Close' : 'Edit'} onClick={() => setOpen(!open)} icon="chevron" />
         <NameInput label="Text style name" value={style.name} onCommit={(name) => editor.apply({ type: 'setTextStyle', id: style.id, name })} />
-        {open && <TypeOptions editor={editor} spans={[style]} set={(p) => editor.apply({ type: 'setTextStyle', id: style.id, ...p })} each={(key, f) => editor.apply({ type: 'setTextStyle', id: style.id, [key]: f(style[key]) })} />}
+        {open && <TypeOptions editor={editor} spans={[style]} set={(p) => editor.apply({ type: 'setTextStyle', id: style.id, ...p })} each={(change) => editor.apply({ type: 'restyle', ids: [style.id], range: null, change })} />}
         <Button variant="icon" label={`Delete text style ${style.name}`} tip="Delete text style" onClick={() => editor.apply({ type: 'deleteTextStyle', id: style.id })} icon="minus" />
       </div>
       {!open && <small className="text-style-sum">{`${style.font?.family ?? FALLBACK.family} ${style.font?.style ?? FALLBACK.style} · ${sizeOf(style)}`}</small>}
