@@ -1010,7 +1010,9 @@ impl<'de> Deserializer<'de> for De {
             LoroValue::Bool(b) => v.visit_bool(b),
             LoroValue::Double(d) => v.visit_f64(d),
             LoroValue::I64(i) => v.visit_i64(i),
-            LoroValue::Binary(b) => v.visit_bytes(&b),
+            LoroValue::Binary(b) => {
+                v.visit_seq(SeqDeserializer::new(b.iter().map(|&x| u64::from(x))))
+            }
             LoroValue::String(s) => v.visit_str(&s),
             LoroValue::List(l) => v.visit_seq(SeqDeserializer::new(l.iter().cloned().map(De))),
             LoroValue::Map(m) => v.visit_map(MapDeserializer::new(
@@ -1453,34 +1455,32 @@ impl Doc {
     }
 
     fn check_file(&self) -> Res<()> {
-        let json = |v: LoroValue| serde_json::to_value(v).map_err(err);
-        let text = |v: &serde_json::Value| TextProps::deserialize(v)?.check();
+        let text = |v: &LoroValue| typed::<TextProps>(v.clone())?.check();
         let mut all = Vec::new();
         for r in self.tree.roots() {
             self.walk(r, &mut all);
         }
         for n in all {
-            let v = json(self.meta(n).get_deep_value())?;
-            Props::deserialize(&v)?.check()?;
+            let v = self.meta(n).get_deep_value();
+            typed::<Props>(v.clone())?.check()?;
             text(&v)?;
             match self.kind(n) {
                 Some(NodeKind::Page | NodeKind::Master) => {
-                    pages::Sheet::deserialize(&v)?.check()?;
+                    typed::<pages::Sheet>(v)?.check()?;
                 }
                 Some(NodeKind::Group | NodeKind::Trash) => {}
                 _ => check_frame(self.bounds(n))?,
             }
             for d in self.own_text(n).map_or_default(|t| t.to_delta()) {
                 if let TextDelta::Insert { attributes: Some(a), .. } = d {
-                    text(&json(a.into())?)?;
+                    text(&a.into())?;
                 }
             }
         }
-        json(self.doc.get_list("textStyles").get_deep_value())?
-            .as_array()
-            .into_iter()
-            .flatten()
-            .try_for_each(text)
+        match self.doc.get_list("textStyles").get_deep_value() {
+            LoroValue::List(l) => l.iter().try_for_each(text),
+            _ => Ok(()),
+        }
     }
 
     #[cfg(test)]
