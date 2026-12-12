@@ -19,11 +19,11 @@ use std::hash::Hash;
 use std::rc::Rc;
 use std::thread::LocalKey;
 
-const SERIF: [(&[u8], &str); 4] = [
-    (include_bytes!("../fonts/SourceSerif4-Regular.woff2"), "df961dca6fac77ab"),
-    (include_bytes!("../fonts/SourceSerif4-Bold.woff2"), "08ef6fa8de066a1b"),
-    (include_bytes!("../fonts/SourceSerif4-It.woff2"), "76aac00707766ff0"),
-    (include_bytes!("../fonts/SourceSerif4-BoldIt.woff2"), "7f40b6d52fe8438f"),
+const SERIF: [(&[u8], &str, &str); 4] = [
+    (include_bytes!("../fonts/SourceSerif4-Regular.woff2"), "Regular", "df961dca6fac77ab"),
+    (include_bytes!("../fonts/SourceSerif4-Bold.woff2"), "Bold", "08ef6fa8de066a1b"),
+    (include_bytes!("../fonts/SourceSerif4-It.woff2"), "Italic", "76aac00707766ff0"),
+    (include_bytes!("../fonts/SourceSerif4-BoldIt.woff2"), "Bold Italic", "7f40b6d52fe8438f"),
 ];
 pub const BUNDLED: usize = SERIF.len();
 #[cfg(test)]
@@ -44,9 +44,10 @@ pub struct Typeface {
 
 thread_local! {
     static FONTS: RefCell<Vec<(Typeface, Rc<[u8]>)>> =
-        RefCell::new(SERIF.iter().map(|(w, hash)| {
-            let b = wuff::decompress_woff2(w).unwrap();
-            (Typeface { hash: hash.to_string(), ..typeface(&b).unwrap() }, Rc::from(b))
+        RefCell::new(SERIF.iter().map(|&(w, style, hash)| {
+            let family = "Source Serif 4".to_string();
+            let name = if style == "Regular" { family.clone() } else { format!("{family} {style}") };
+            (Typeface { name, family, style: style.into(), hash: hash.into() }, Rc::from(w))
         }).collect());
     static INSTANCES: RefCell<Vec<(u32, Location)>> = RefCell::default();
 }
@@ -195,8 +196,13 @@ pub fn located(id: u32) -> (u32, Location) {
 
 pub fn font_bytes(id: u32) -> Rc<[u8]> {
     let id = located(id).0;
-    FONTS.with_borrow(|f| {
-        let (_, b) = f.get(id as usize).filter(|(_, b)| !b.is_empty()).unwrap_or(&f[0]);
+    FONTS.with_borrow_mut(|f| {
+        let at =
+            if f.get(id as usize).is_some_and(|(_, b)| !b.is_empty()) { id as usize } else { 0 };
+        let b = &mut f[at].1;
+        if b.starts_with(b"wOF2") {
+            *b = wuff::decompress_woff2(b).unwrap().into();
+        }
         b.clone()
     })
 }
