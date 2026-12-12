@@ -435,12 +435,7 @@ impl Doc {
         self.put(
             "variables",
             None,
-            Variable {
-                id: id.clone(),
-                collection: c.id,
-                name,
-                values: values.collect(),
-            },
+            Variable { id: id.clone(), collection: c.id, name, values: values.collect() },
         )?;
         Ok(vec![id])
     }
@@ -451,15 +446,7 @@ impl Doc {
         let base = base.strip_suffix(' ').unwrap_or(&v.name);
         let name = self.variable_name(Name::Next { next: base.into() });
         let id = self.new_id();
-        self.put(
-            "variables",
-            None,
-            Variable {
-                id: id.clone(),
-                name,
-                ..v
-            },
-        )?;
+        self.put("variables", None, Variable { id: id.clone(), name, ..v })?;
         Ok(vec![id])
     }
 
@@ -930,9 +917,7 @@ mod tests {
         let add = |d: &mut Doc| {
             d.apply(Command::AddVariable {
                 collection: None,
-                name: Name::Next {
-                    next: "Number".into(),
-                },
+                name: Name::Next { next: "Number".into() },
                 value: Value::Number(1.0),
             })
             .unwrap()
@@ -943,28 +928,19 @@ mod tests {
         let c = cs[0].id.clone();
         assert_eq!(cs[0].name, "Variables");
         let mode = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Dark".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Dark".into() })
             .unwrap()
             .remove(0);
         set_value(&mut d, &v, &mode, Value::Number(2.0)).unwrap();
         add(&mut d);
         assert_eq!(d.list::<Collection>("collections").len(), 1);
-        let copy = d
-            .apply(Command::DuplicateVariable { id: v.clone() })
-            .unwrap()
-            .remove(0);
+        let copy = d.apply(Command::DuplicateVariable { id: v.clone() }).unwrap().remove(0);
         let all = d.list::<Variable>("variables");
         let names: Vec<&str> = all.iter().map(|v| v.name.as_str()).collect();
         assert_eq!(names, ["Number 1", "Number 2", "Number 3"]);
         let copy = all.iter().find(|x| x.id == copy).unwrap();
         assert_eq!(copy.values.get(&mode), Some(&Value::Number(2.0)));
-        assert!(
-            d.apply(Command::DuplicateVariable { id: "x".into() })
-                .is_err()
-        );
+        assert!(d.apply(Command::DuplicateVariable { id: "x".into() }).is_err());
     }
 
     #[test]

@@ -103,12 +103,8 @@ pub(super) fn collection(d: &mut Doc, name: &str) -> (String, String) {
 }
 
 pub(super) fn variable(d: &mut Doc, collection: &str, name: &str, value: Value) -> Res<String> {
-    d.apply(Command::AddVariable {
-        collection: Some(collection.into()),
-        name: name.into(),
-        value,
-    })
-    .map(|mut ids| ids.remove(0))
+    d.apply(Command::AddVariable { collection: Some(collection.into()), name: name.into(), value })
+        .map(|mut ids| ids.remove(0))
 }
 
 pub(super) fn set_value(d: &mut Doc, id: &str, mode: &str, value: Value) -> Res<Vec<String>> {
@@ -1595,10 +1591,7 @@ fn deleting_a_master_whose_frame_heads_a_thread_takes_it_off_the_pages_until_und
     let right = fixed_text(&mut b.d, &b.master, [40.0, 20.0, 60.0, 300.0]);
     set_text(&mut b.d, &left, "Running\nhead");
     thread(&mut b.d, &left, &right).unwrap();
-    b.d.apply(Command::DeleteMasters {
-        ids: vec![b.master.clone()],
-    })
-    .unwrap();
+    b.d.apply(Command::DeleteMasters { ids: vec![b.master.clone()] }).unwrap();
     let s = b.d.snapshot();
     assert_eq!(s.masters, [] as [std::rc::Rc<crate::doc::draw::Page>; 0]);
     assert!(s.pages.iter().all(|p| p.master.is_none()));

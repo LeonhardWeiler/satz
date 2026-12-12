@@ -627,10 +627,7 @@ impl Doc {
     }
 
     pub(super) fn delete_masters(&self, ids: &[String]) -> Res<Vec<String>> {
-        let masters = ids
-            .iter()
-            .map(|id| self.master(id))
-            .collect::<Res<Vec<_>>>()?;
+        let masters = ids.iter().map(|id| self.master(id)).collect::<Res<Vec<_>>>()?;
         if (1..masters.len()).any(|i| masters[..i].contains(&masters[i])) {
             return Err(Error::PageTwice);
         }
@@ -1174,14 +1171,8 @@ mod tests {
         };
         assert_eq!(masters(&d), [Some(m.clone()), Some(m.clone()), Some(m.clone())]);
         assert_eq!(page_ids(&d)[1], dup);
-        d.apply(Command::DeleteMasters {
-            ids: vec![m.clone()],
-        })
-        .unwrap();
-        assert_eq!(
-            d.snapshot().masters,
-            [] as [std::rc::Rc<crate::doc::draw::Page>; 0]
-        );
+        d.apply(Command::DeleteMasters { ids: vec![m.clone()] }).unwrap();
+        assert_eq!(d.snapshot().masters, [] as [std::rc::Rc<crate::doc::draw::Page>; 0]);
         assert_eq!(masters(&d), [None, None, None]);
         d.apply(Command::Undo).unwrap();
         assert_eq!(masters(&d)[0], Some(m));
@@ -1191,27 +1182,12 @@ mod tests {
     fn masters_are_deleted_together_as_one_step_or_not_at_all() {
         let (mut d, _) = empty();
         let add = |d: &mut Doc| {
-            d.apply(Command::AddMaster {
-                like: None,
-                layers: false,
-            })
-            .unwrap()
-            .remove(0)
+            d.apply(Command::AddMaster { like: None, layers: false }).unwrap().remove(0)
         };
         let (a, b) = (add(&mut d), add(&mut d));
         let count = |d: &Doc| d.snapshot().masters.len();
-        assert!(
-            d.apply(Command::DeleteMasters {
-                ids: vec![a.clone(), "x".into()]
-            })
-            .is_err()
-        );
-        assert!(
-            d.apply(Command::DeleteMasters {
-                ids: vec![a.clone(), a.clone()]
-            })
-            .is_err()
-        );
+        assert!(d.apply(Command::DeleteMasters { ids: vec![a.clone(), "x".into()] }).is_err());
+        assert!(d.apply(Command::DeleteMasters { ids: vec![a.clone(), a.clone()] }).is_err());
         assert_eq!(count(&d), 2);
         d.apply(Command::DeleteMasters { ids: vec![a, b] }).unwrap();
         assert_eq!(count(&d), 0);

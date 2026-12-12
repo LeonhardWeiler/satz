@@ -1693,18 +1693,13 @@ impl Doc {
             Command::AddMode { collection, name } => {
                 self.add_mode(&collection, self.mode_name(&collection, name)?)
             }
-            Command::AddVariable {
-                collection,
-                name,
-                value,
-            } => self.add_variable(collection, self.variable_name(name), &value),
+            Command::AddVariable { collection, name, value } => {
+                self.add_variable(collection, self.variable_name(name), &value)
+            }
             Command::DuplicateVariable { id } => self.duplicate_variable(&id),
-            Command::SetVariable {
-                id,
-                name,
-                mode,
-                value,
-            } => self.set_variable(&id, name, mode, value),
+            Command::SetVariable { id, name, mode, value } => {
+                self.set_variable(&id, name, mode, value)
+            }
             Command::Bind { id, prop, variable } => self.bind(&id, prop, variable),
             Command::UseMode { id, collection, mode } => self.use_mode(&id, collection, mode),
             Command::Copy { ids } => self.copy(&ids),
