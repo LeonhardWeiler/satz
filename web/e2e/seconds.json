@@ -4,7 +4,7 @@
   "anchor.spec.ts": 5,
   "autolayout.spec.ts": 42,
   "axe.spec.ts": 13,
-  "canvas.spec.ts": 153,
+  "canvas.spec.ts": 75,
   "color.spec.ts": 118,
   "constraints.spec.ts": 4,
   "edit.spec.ts": 108,
@@ -38,5 +38,6 @@
   "toc.spec.ts": 3,
   "touch.spec.ts": 8,
   "variables.spec.ts": 23,
+  "view.spec.ts": 78,
   "webgl.spec.ts": 10
 }
