@@ -41,6 +41,7 @@ const verbs: Record<Command['type'], string> = {
   setFrame: 'move or resize the layer',
   setText: 'change the text',
   editText: 'edit the text',
+  replaceAll: 'replace all',
   format: 'format the text',
   scaleText: 'scale the text',
   addTextStyle: 'add the text style',

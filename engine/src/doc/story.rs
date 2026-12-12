@@ -917,6 +917,29 @@ impl Doc {
         Ok(vec![])
     }
 
+    pub(super) fn replace_all(&self, ranges: &[Caret], text: &str) -> Res<Vec<String>> {
+        let mut edits = Vec::new();
+        for c in ranges {
+            let n = self.node(&c.id)?;
+            let [a, b] = c.range;
+            if !(a <= b && b <= self.text(n)?.len_utf16()) {
+                return Err(Error::RangeOutsideText);
+            }
+            edits.push((n, a, b, &c.id));
+        }
+        edits.sort_by(|x, y| (x.0, y.1).cmp(&(y.0, x.1)));
+        if edits
+            .windows(2)
+            .any(|w| w[0].0 == w[1].0 && w[1].2 > w[0].1)
+        {
+            return Err(Error::RangeOutsideText);
+        }
+        for (_, a, b, id) in edits {
+            self.edit_text(id, [a, b], text)?;
+        }
+        Ok(vec![])
+    }
+
     fn scaled(&self, n: TreeID, by: f64) -> Res<Vec<(Option<[usize; 2]>, TextProps)>> {
         let head = self.story(n);
         self.text(head)?;
@@ -1919,6 +1942,33 @@ mod tests {
         assert_eq!(text[2], 390.0);
         assert!(close(text[3], LEADING), "{text:?}");
         assert!(close(outer[3], LEADING + 10.0), "{outer:?}");
+    }
+
+    #[test]
+    fn replace_all_edits_back_to_front_in_one_step_and_checks_every_range_first() {
+        let (mut d, _) = empty();
+        let t = text(&mut d, "a cat and a cat");
+        let content = |d: &Doc| match &page(d).children[0].kind {
+            Kind::Text { content, .. } => content.text.clone(),
+            _ => String::new(),
+        };
+        let all = |ranges: &[[usize; 2]]| Command::ReplaceAll {
+            ranges: ranges
+                .iter()
+                .map(|&range| Caret {
+                    id: t.clone(),
+                    range,
+                })
+                .collect(),
+            text: "dog".into(),
+        };
+        assert!(d.apply(all(&[[2, 5], [12, 99]])).is_err());
+        assert!(d.apply(all(&[[2, 5], [4, 6]])).is_err());
+        assert_eq!(content(&d), "a cat and a cat");
+        d.apply(all(&[[2, 5], [12, 15]])).unwrap();
+        assert_eq!(content(&d), "a dog and a dog");
+        d.apply(Command::Undo).unwrap();
+        assert_eq!(content(&d), "a cat and a cat");
     }
 
     #[test]

@@ -35,9 +35,7 @@ export function Find({ editor }: { editor: Editor }) {
     if (following) show(following)
   }
   const replaceAll = () => {
-    editor.batch(() => {
-      for (const m of all.toReversed()) editor.apply({ type: 'editText', id: m.story, range: [m.at, m.end], text: replace })
-    })
+    editor.apply({ type: 'replaceAll', ranges: all.map((m) => ({ id: m.story, range: [m.at, m.end] })), text: replace })
     input.current!.focus()
     editor.say(`Replaced ${all.length} ${all.length === 1 ? 'match' : 'matches'}.`)
   }
