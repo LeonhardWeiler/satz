@@ -1,8 +1,7 @@
 import type { Editor } from './editor'
 import type { Span, TextNode, TextProps, Typeface } from './model'
 import { tab } from './cells'
-import { eachOf } from './Text'
-import type { TextAlign, TextDecoration } from './types'
+import type { Restyle, TextAlign, TextDecoration } from './types'
 
 export const PAGE_NUMBER = '\u0018'
 export const DATE = '\u0019'
@@ -101,17 +100,18 @@ export function format(editor: Editor, f: Format) {
   const spans = r ? within(all[0] ?? [], r) : all.flat()
   if (!spans.length) return
   const set = (props: TextProps) => nodes.forEach((n) => editor.apply({ type: 'format', id: n.id, range: r, ...props }))
+  const restyle = (change: Restyle) => editor.apply({ type: 'restyle', ids: nodes.map((n) => n.id), range: r, change })
   editor.endTyping()
   editor.batch(() => {
     if ('textAlign' in f) set(f)
-    else if ('textDecoration' in f) set({ textDecoration: spans.every((s) => s.textDecoration === f.textDecoration) ? 'none' : f.textDecoration })
+    else if ('textDecoration' in f) restyle({ kind: 'decoration', to: f.textDecoration })
     else if ('face' in f) {
       const font = spans[0]?.font ?? editor.snapshot.fonts[0]
       if (!font) return
       const [to, name] = face(editor.snapshot.fonts, font, f.face)
       if (to) set({ font: to })
       else editor.say(`No ${name} in this document.`)
-    } else nodes.forEach((n, i) => eachOf(editor, n.id, all[i] ?? [], r)('size', (v) => Math.min(5000, Math.max(1, v + f.size))))
+    } else restyle({ kind: 'size', by: f.size })
   })
 }
 
