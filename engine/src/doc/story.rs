@@ -203,24 +203,17 @@ fn part(story: &Story, b: Range<usize>, u: [usize; 2]) -> Story {
 }
 
 pub(super) fn paragraphs(text: &str, r: &Range<usize>) -> Range<usize> {
-    let breaks: Vec<usize> = text
-        .encode_utf16()
-        .enumerate()
-        .filter(|&(_, c)| c == '\n' as u16)
-        .map(|(i, _)| i + 1)
-        .collect();
-    let last = if r.end > r.start { r.end - 1 } else { r.end };
-    let start = breaks
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let nl = |c: &u16| *c == '\n' as u16;
+    let last = if r.end > r.start { r.end - 1 } else { r.end }.min(units.len());
+    let start = units[..r.start.min(units.len())]
         .iter()
-        .rev()
-        .find(|&&b| b <= r.start)
-        .copied()
-        .unwrap_or(0);
-    let end = breaks
+        .rposition(nl)
+        .map_or(0, |i| i + 1);
+    let end = units[last..]
         .iter()
-        .find(|&&b| b > last)
-        .copied()
-        .unwrap_or(text.encode_utf16().count());
+        .position(nl)
+        .map_or(units.len(), |i| last + i + 1);
     start..end
 }
 
@@ -258,20 +251,13 @@ pub(super) fn clean(text: &str) -> String {
 impl Doc {
     pub fn add_font(&mut self, bytes: &[u8]) -> Res<Typeface> {
         let face = text::add_font(bytes)?;
-        self.changed.lock().unwrap().take();
-        self.invalidate();
-        self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        self.finish(vec![], false)?;
+        self.relayout(false)?;
         Ok(face)
     }
 
     pub fn remove_font(&mut self, hash: &str) -> Res<()> {
         text::remove_font(hash);
-        self.sets.take();
-        self.changed.lock().unwrap().take();
-        self.invalidate();
-        self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        self.finish(vec![], false).map(drop)
+        self.relayout(true)
     }
 
     pub fn set_today(&mut self, y: u32, m: u32, d: u32) -> Res<()> {
@@ -281,7 +267,13 @@ impl Doc {
         if self.today.replace([y, m, d]) == [y, m, d] {
             return Ok(());
         }
-        self.sets.take();
+        self.relayout(true)
+    }
+
+    fn relayout(&self, sets: bool) -> Res<()> {
+        if sets {
+            self.sets.take();
+        }
         self.changed.lock().unwrap().take();
         self.invalidate();
         self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
@@ -384,16 +376,18 @@ impl Doc {
         Ok(holder)
     }
 
-    pub fn text_frame(&self, id: &str, index: usize) -> Res<String> {
+    fn byte_at(&self, id: &str, index: usize) -> Res<(TreeID, usize)> {
         let n = self.node(id)?;
-        let t = self.text(n)?.to_string();
-        Ok(self.holding(n, byte_of(&t, index)?)?.to_string())
+        Ok((n, byte_of(&self.text(n)?.to_string(), index)?))
+    }
+
+    pub fn text_frame(&self, id: &str, index: usize) -> Res<String> {
+        let (n, at) = self.byte_at(id, index)?;
+        Ok(self.holding(n, at)?.to_string())
     }
 
     pub fn caret(&self, id: &str, index: usize) -> Res<[f64; 3]> {
-        let n = self.node(id)?;
-        let t = self.text(n)?.to_string();
-        let at = byte_of(&t, index)?;
+        let (n, at) = self.byte_at(id, index)?;
         let (story, lines) = self.frame_lines(self.holding(n, at)?)?;
         Ok(text::caret(&story.text, &lines, at).map(f64::from))
     }
@@ -410,9 +404,7 @@ impl Doc {
     }
 
     pub fn text_line(&self, id: &str, index: usize) -> Res<[usize; 2]> {
-        let n = self.node(id)?;
-        let t = self.text(n)?.to_string();
-        let at = byte_of(&t, index)?;
+        let (n, at) = self.byte_at(id, index)?;
         let (story, lines) = self.frame_lines(self.holding(n, at)?)?;
         Ok(match lines.get(text::line_of(&lines, at)) {
             Some(l) => [l.start, l.end].map(|b| utf16_of(&story.text, b)),
