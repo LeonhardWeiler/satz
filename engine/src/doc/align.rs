@@ -1,4 +1,4 @@
-use super::{Doc, MM, NodeKind, Res, check_frame, num, union, value};
+use super::{Doc, MAX_LENGTH, MM, NodeKind, Res, check_frame, num, union, value, within};
 use loro::{TreeID, TreeParentId};
 use serde::Deserialize;
 
@@ -166,6 +166,32 @@ impl Doc {
     }
 }
 
+impl Doc {
+    pub(super) fn space(&self, ids: &[String], vertical: bool, gap: f64) -> Res<Vec<String>> {
+        within(Some(gap), 0.0, MAX_LENGTH, "gap")?;
+        let nodes = ids
+            .iter()
+            .map(|id| Ok((self.layer(id)?, self.bounds(self.layer(id)?))))
+            .collect::<Res<Vec<_>>>()?;
+        let k = usize::from(vertical);
+        let mut at = nodes.first().map_or(0.0, |n| n.1[k]);
+        let mut moves = Vec::new();
+        for (id, b) in nodes {
+            if b[k] != at {
+                let mut to = b;
+                to[k] = at;
+                check_frame(to)?;
+                moves.push((id, to));
+            }
+            at += b[k + 2] + gap;
+        }
+        for (id, [x, y, w, h]) in moves {
+            self.reframe(&id.to_string(), x, y, w, h, false)?;
+        }
+        Ok(vec![])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::{children, create, empty, frame, page, set};
@@ -199,6 +225,24 @@ mod tests {
             how,
         })
         .unwrap();
+    }
+
+    #[test]
+    fn spacing_lines_layers_up_from_the_first_with_the_gap_between() {
+        let (mut d, p) = empty();
+        let ids = rects(&mut d, &p);
+        let space = |d: &mut Doc, gap| {
+            d.apply(Command::Space {
+                ids: ids.clone(),
+                vertical: false,
+                gap,
+            })
+        };
+        space(&mut d, 4.0).unwrap();
+        let xs: Vec<f64> = frames(&d, &ids).iter().map(|f| f[0]).collect();
+        assert_eq!(xs, [10.0, 34.0, 63.0, 97.0]);
+        assert!(space(&mut d, -1.0).is_err());
+        assert!(space(&mut d, f64::NAN).is_err());
     }
 
     #[test]

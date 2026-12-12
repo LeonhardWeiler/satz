@@ -255,7 +255,7 @@ export function Properties({ editor }: { editor: Editor }) {
                 prefix="Master"
                 value={master}
                 options={Object.fromEntries([['', 'None'] as const, ...snapshot.masters.map((m) => [m.id, m.name] as const)])}
-                onChange={(m) => editor.batch(() => targets.forEach((id) => editor.apply({ type: 'useMaster', page: id, master: m || null })))}
+                onChange={(m) => editor.apply({ type: 'useMaster', pages: targets, master: m || null })}
               />
             )}
             <ModeSelects editor={editor} id={page.id} own={page.modes} inherited={{}} />

@@ -220,6 +220,11 @@ pub enum Command {
         ids: Vec<String>,
         how: Alignment,
     },
+    Space {
+        ids: Vec<String>,
+        vertical: bool,
+        gap: f64,
+    },
     FillArea {
         id: String,
         x: f64,
@@ -324,7 +329,7 @@ pub enum Command {
         id: String,
     },
     UseMaster {
-        page: String,
+        pages: Vec<String>,
         master: Option<String>,
     },
     Override {
@@ -1842,6 +1847,7 @@ impl Doc {
             Command::Flatten { id } => self.flatten(&id),
             Command::Boolean { ids, op } => self.boolean(&ids, op),
             Command::Align { ids, how } => self.align(&ids, how),
+            Command::Space { ids, vertical, gap } => self.space(&ids, vertical, gap),
             Command::FillArea { id, x, y } => self.fill_area(&id, x, y),
             Command::Delete { ids } => self.delete(&ids),
             Command::Group { ids, frame } => {
@@ -1943,7 +1949,7 @@ impl Doc {
             Command::AddMaster { like, layers } => self.add_master(like, layers),
             Command::SetMaster { id, name } => self.set_master(&id, name),
             Command::DeleteMaster { id } => self.delete_master(&id),
-            Command::UseMaster { page, master } => self.use_master(&page, master),
+            Command::UseMaster { pages, master } => self.use_master(&pages, master),
             Command::Override { page, id } => self.override_layer(&page, id),
             Command::ResetToMaster { ids } => self.reset_to_master(ids),
             Command::Thread { from, to } => self.thread_after(&from, &to),

@@ -485,7 +485,7 @@ pub(crate) fn booklet() -> Doc {
     for (i, p) in pages.iter().enumerate() {
         let inner = (1..6).contains(&i);
         b.run(Command::UseMaster {
-            page: p.clone(),
+            pages: vec![p.clone()],
             master: Some(if inner { &body } else { &cover }.clone()),
         });
         b.run(Command::UseMode {
@@ -738,7 +738,7 @@ pub(crate) fn heavy(n: usize) -> Doc {
         b.text(&master, [x, 285.0, 180.0, 0.0], &number, small());
     }
     b.run(Command::UseMaster {
-        page: first.clone(),
+        pages: vec![first.clone()],
         master: Some(master),
     });
     let p = &first;
