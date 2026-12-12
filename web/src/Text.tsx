@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ACTIONS } from './commands'
 import { ContextMenu } from './ContextMenu'
-import { Button, Check, Field, FontSelect, Group, NameInput, nextName, Section, Segmented, Select, Sides, Tabs, useMore, useRowKeys, useSides } from './controls'
+import { Button, Check, Field, FontSelect, Group, NameInput, Section, Segmented, Select, Sides, Tabs, useMore, useRowKeys, useSides } from './controls'
 import { ColorPicker } from './ColorPicker'
 import { neutral, type Color } from './color'
 import { scopeOf, useEditor, type Editor } from './editor'
@@ -113,10 +113,7 @@ function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; f
     if (!first) return
     const [id] = editor.apply({
       type: 'addTextStyle',
-      name: nextName(
-        'Text style',
-        styles.map((s) => s.name),
-      ),
+      name: { next: 'Text style' },
       ...own(first),
     })
     if (id) format({ textStyle: id })
@@ -534,10 +531,7 @@ export function TextStyles({ editor }: { editor: Editor }) {
       onAdd={() =>
         editor.apply({
           type: 'addTextStyle',
-          name: nextName(
-            'Text style',
-            styles.map((s) => s.name),
-          ),
+          name: { next: 'Text style' },
         })
       }
     >

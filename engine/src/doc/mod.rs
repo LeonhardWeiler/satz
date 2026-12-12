@@ -44,6 +44,7 @@ mod clipboard;
 mod draw;
 mod history;
 mod link;
+mod names;
 mod pages;
 mod palette;
 mod story;
@@ -58,6 +59,7 @@ pub use changes::changes;
 pub use clipboard::Caret;
 use clipboard::*;
 pub use draw::*;
+pub use names::Name;
 use pages::*;
 use story::*;
 pub use table::Table;
@@ -146,7 +148,7 @@ pub enum Command {
         by: f64,
     },
     AddTextStyle {
-        name: String,
+        name: Name,
         #[serde(flatten)]
         props: TextProps,
     },
@@ -361,7 +363,7 @@ pub enum Command {
         id: String,
     },
     AddSwatch {
-        name: String,
+        name: Name,
         color: Color,
         spot: bool,
     },
@@ -398,11 +400,11 @@ pub enum Command {
     },
     AddMode {
         collection: String,
-        name: String,
+        name: Name,
     },
     AddVariable {
         collection: String,
-        name: String,
+        name: Name,
         value: Value,
     },
     SetVariable {
@@ -1832,7 +1834,9 @@ impl Doc {
                 self.scale_text(self.node(&id)?, by)?;
                 Ok(vec![])
             }
-            Command::AddTextStyle { name, props } => self.add_text_style(name, props),
+            Command::AddTextStyle { name, props } => {
+                self.add_text_style(self.text_style_name(name), props)
+            }
             Command::SetTextStyle {
                 id,
                 name,
@@ -1898,7 +1902,9 @@ impl Doc {
             Command::SetDocument(s) => self.set_document(&s),
             Command::Relink { image, to, name } => self.relink_image(image, &to, name),
             Command::Embed { images } => self.embed(&images),
-            Command::AddSwatch { name, color, spot } => self.add_swatch(name, color, spot),
+            Command::AddSwatch { name, color, spot } => {
+                self.add_swatch(self.swatch_name(name), color, spot)
+            }
             Command::SetSwatch {
                 id,
                 name,
@@ -1919,12 +1925,14 @@ impl Doc {
                 Ok(vec![])
             }
             Command::AddCollection { name } => self.add_collection(name),
-            Command::AddMode { collection, name } => self.add_mode(&collection, name),
+            Command::AddMode { collection, name } => {
+                self.add_mode(&collection, self.mode_name(&collection, name)?)
+            }
             Command::AddVariable {
                 collection,
                 name,
                 value,
-            } => self.add_variable(collection, name, &value),
+            } => self.add_variable(collection, self.variable_name(name), &value),
             Command::SetVariable {
                 id,
                 name,
