@@ -12,6 +12,7 @@ const GLOBALS: Record<string, string> = {
   atob: 'Base64 becomes bytes through Uint8Array.fromBase64.',
   matchMedia: MEDIA,
 }
+const PURE = ['gesture', 'App.logic', 'snap', 'handles', 'select', 'pen', 'vector', 'find']
 const restricted = (allowed?: string) => Object.entries(GLOBALS).flatMap(([name, message]) => (name === allowed ? [] : [{ name, message }]))
 
 export default defineConfig({
@@ -185,6 +186,16 @@ export default defineConfig({
       },
       { files: ['src/**'], excludeFiles: ['src/settings.ts', 'src/media.ts'], rules: { 'eslint/no-restricted-globals': ['error', ...restricted()] } },
       { files: ['src/settings.ts'], rules: { 'eslint/no-restricted-globals': ['error', ...restricted('localStorage')] } },
+      {
+        files: PURE.map((f) => `src/${f}.ts`),
+        rules: {
+          'eslint/no-restricted-globals': [
+            'error',
+            ...restricted(),
+            ...['window', 'document', 'navigator', 'requestAnimationFrame'].map((name) => ({ name, message: 'A pure module gets what it needs as arguments, so it runs in a unit test without a DOM.' })),
+          ],
+        },
+      },
       { files: ['src/media.ts'], rules: { 'eslint/no-restricted-globals': ['error', ...restricted('matchMedia')] } },
       { files: ['src/ContextMenu.tsx'], rules: { 'react/no-array-index-key': 'off' } },
       {
