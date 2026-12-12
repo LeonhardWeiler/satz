@@ -763,3 +763,13 @@ fn a_paragraph_breaks_into_as_many_rows_as_its_width_needs() {
     assert_eq!(para(25.0), [0, 6]);
     assert_eq!(para(11.0), [0, 3, 6]);
 }
+
+#[test]
+fn the_bundled_faces_are_named_as_their_files_say() {
+    for (id, face) in fonts().into_iter().take(BUNDLED).enumerate() {
+        assert_eq!(
+            face,
+            Typeface { hash: face.hash.clone(), ..typeface(&font_bytes(id as u32)).unwrap() }
+        );
+    }
+}
