@@ -18,7 +18,7 @@ import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
-import { angle, gapAt, moveEnd, rotate, round, snap45 } from './gesture'
+import { angle, drawTo, gapAt, moveEnd, panImage, rotate, round } from './gesture'
 import './Canvas.css'
 
 const DRAG = 3
@@ -1137,27 +1137,9 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         if (!drag.id) draw(drag)
         const s = snapPoint(p, drag.snaps, !free || e.shiftKey)
         snapped = s.guides
-        let dx = s.p.x - drag.start.x
-        let dy = s.p.y - drag.start.y
-        if (drag.tool === 'line') {
-          if (e.shiftKey) [dx, dy] = snap45(dx, dy)
-          const [x, y] = [drag.start.x - drag.dx, drag.start.y]
-          editor.apply({ type: 'setPath', id: drag.id, path: [0, x, y, 1, x + dx, y + dy] })
-          return
-        }
-        if (e.shiftKey) {
-          const d = Math.max(Math.abs(dx), Math.abs(dy))
-          dx = Math.sign(dx || 1) * d
-          dy = Math.sign(dy || 1) * d
-        }
-        const a = e.altKey ? { x: drag.start.x - dx, y: drag.start.y - dy } : drag.start
-        const r = rect(a, { x: drag.start.x + dx, y: drag.start.y + dy })
-        editor.apply({ type: 'setFrame', id: drag.id, ...r, x: r.x - drag.dx })
+        editor.apply(drawTo({ ...drag, line: drag.tool === 'line' }, s.p, { shift: e.shiftKey, alt: e.altKey }))
       } else if (drag.kind === 'image') {
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const { id, fills, w, h } = drag.node
-        const moved = (t: number[]) => t.map((v, k) => (k === 4 ? v + d.x / w : k === 5 ? v + d.y / h : v))
-        editor.apply({ type: 'set', id, fills: fills.map((f) => (f.type === 'image' ? { ...f, transform: moved(f.transform) } : f)) })
+        editor.apply(panImage(drag, p))
       } else if (drag.kind === 'move') {
         let dx = p.x - drag.start.x
         let dy = p.y - drag.start.y

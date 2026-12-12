@@ -1,12 +1,12 @@
 import type { Point } from './editor'
-import { spin } from './handles'
-import type { Command } from './model'
+import { rect, spin } from './handles'
+import type { Command, Node } from './model'
 
 export function angle(c: Point, p: Point) {
   return (Math.atan2(c.y - p.y, p.x - c.x) * 180) / Math.PI
 }
 
-export function snap45(dx: number, dy: number) {
+function snap45(dx: number, dy: number) {
   const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
   const d = Math.hypot(dx, dy)
   return [Math.cos(a) * d, Math.sin(a) * d] as const
@@ -45,3 +45,30 @@ export function moveEnd(drag: LineEnd, p: Point, shift: boolean): Command {
 }
 
 export const gapAt = (gap: number, axis: 'x' | 'y', start: Point, p: Point) => Math.max(0, gap + p[axis] - start[axis])
+
+export type Drawing = { start: Point; id: string; dx: number; line: boolean }
+
+export function drawTo(drag: Drawing, to: Point, keys: { shift: boolean; alt: boolean }): Command {
+  let dx = to.x - drag.start.x
+  let dy = to.y - drag.start.y
+  if (drag.line) {
+    if (keys.shift) [dx, dy] = snap45(dx, dy)
+    const [x, y] = [drag.start.x - drag.dx, drag.start.y]
+    return { type: 'setPath', id: drag.id, path: [0, x, y, 1, x + dx, y + dy] }
+  }
+  if (keys.shift) {
+    const d = Math.max(Math.abs(dx), Math.abs(dy))
+    dx = Math.sign(dx || 1) * d
+    dy = Math.sign(dy || 1) * d
+  }
+  const a = keys.alt ? { x: drag.start.x - dx, y: drag.start.y - dy } : drag.start
+  const r = rect(a, { x: drag.start.x + dx, y: drag.start.y + dy })
+  return { type: 'setFrame', id: drag.id, ...r, x: r.x - drag.dx }
+}
+
+export function panImage(drag: { start: Point; node: Node; turn: number }, p: Point): Command {
+  const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
+  const { id, fills, w, h } = drag.node
+  const moved = (t: number[]) => t.map((v, k) => (k === 4 ? v + d.x / w : k === 5 ? v + d.y / h : v))
+  return { type: 'set', id, fills: fills.map((f) => (f.type === 'image' ? { ...f, transform: moved(f.transform) } : f)) }
+}
