@@ -96,6 +96,7 @@ fn prof() {
     let (mut d, page, shape, frame) = heavy_page(n);
     let at = flow(&d, &frame).1 + 10;
     let saved = d.save();
+    let printed = pdf(&Doc::sample());
     let phase = std::env::var("PHASE").unwrap_or_default();
     let start = Instant::now();
     let mut runs = 0;
@@ -118,6 +119,12 @@ fn prof() {
             }
             "pdf" => {
                 pdf(&d);
+            }
+            "import" => {
+                crate::import::import(&printed, "a.pdf").unwrap();
+            }
+            "sample" => {
+                Doc::sample();
             }
             _ => {
                 let cmd = Command::SetFrame {
@@ -263,4 +270,40 @@ fn fuzz() {
             d = Doc::load(&d.save()).unwrap();
         }
     }
+}
+
+#[test]
+#[ignore = "benchmark, run on demand"]
+fn bench_import() {
+    AUDIT.set(false);
+    for n in [25usize, 100, 400] {
+        let (mut d, p) = empty();
+        for i in 0..n {
+            let at = [(i % 20) as f64 * 20.0, (i / 20) as f64 * 20.0, 10.0, 10.0];
+            create(&mut d, &p, NewKind::Rect, at);
+        }
+        let printed = pdf(&d);
+        let start = Instant::now();
+        crate::import::import(&printed, "a.pdf").unwrap();
+        println!(
+            "import of a pdf page with {n} shapes {:.0} ms",
+            start.elapsed().as_secs_f64() * 1e3
+        );
+    }
+}
+
+#[test]
+#[ignore = "benchmark, run on demand"]
+fn bench_start() {
+    let cold = |f: fn()| {
+        let start = Instant::now();
+        std::thread::spawn(f).join().unwrap();
+        start.elapsed().as_secs_f64() * 1e3
+    };
+    let cms = cold(|| _ = crate::color::to_cmyk([0.5; 3]));
+    let blank = cold(|| drop(Doc::default()));
+    let sample = cold(|| drop(Doc::sample()));
+    println!(
+        "on a new thread: colour transforms {cms:.1} ms, blank document {blank:.1} ms, sample {sample:.1} ms"
+    );
 }

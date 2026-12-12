@@ -336,7 +336,7 @@ impl Doc {
         self.json(p, DETACHED)
     }
 
-    pub(super) fn set_document(&self, s: &Settings) -> Res<Vec<String>> {
+    pub(super) fn set_document(&self, mut s: Settings) -> Res<Vec<String>> {
         if s.raster_ppi.is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi)) {
             return Err(Error::RasterPpi);
         }
@@ -355,7 +355,7 @@ impl Doc {
             return Err(Error::PdfX1aNeedsCmyk);
         }
         let m = self.doc.get_map("document");
-        match s.facing_pages {
+        match s.facing_pages.take() {
             Some(true) if !self.facing_pages() => {
                 m.insert("facingPages", true)?;
                 self.split_masters()?;
@@ -366,39 +366,12 @@ impl Doc {
             }
             _ => {}
         }
-        if let Some(ppi) = s.raster_ppi {
-            m.insert("rasterPpi", ppi)?;
+        if let Some(mode) = s.color_mode
+            && mode != self.color_mode()
+        {
+            self.convert(mode)?;
         }
-        if let Some(mode) = s.color_mode {
-            if mode != self.color_mode() {
-                self.convert(mode)?;
-            }
-            m.insert("colorMode", loro(mode)?)?;
-        }
-        if let Some(limit) = s.ink_limit {
-            m.insert("inkLimit", limit)?;
-        }
-        if let Some(preset) = s.preset {
-            m.insert("preset", loro(preset)?)?;
-        }
-        if let Some(on) = s.crop_marks {
-            m.insert("cropMarks", on)?;
-        }
-        if let Some(on) = s.include_bleed {
-            m.insert("includeBleed", on)?;
-        }
-        if let Some(ppi) = s.image_ppi {
-            m.insert("imagePpi", ppi)?;
-        }
-        if let Some(q) = s.jpeg_quality {
-            m.insert("jpegQuality", i64::from(q))?;
-        }
-        if let Some(on) = s.link_images {
-            m.insert("linkImages", on)?;
-        }
-        if let Some(f) = s.date_format {
-            m.insert("dateFormat", loro(f)?)?;
-        }
+        write(&m, s)?;
         Ok(vec![])
     }
 

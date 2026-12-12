@@ -10,10 +10,13 @@ Rust engine (`engine/`, WASM) owns the Loro document; the React UI (`web/`) send
 Before a commit: `./check build` and the affected specs; CI runs the full `./check` on the PR.
 `./check web` also checks formatting (`vp fmt` in `web` writes it), copies (jscpd) and unused exports (knip).
 The dev shell runs rustc through sccache, shared by all worktrees; it fails on `CARGO_INCREMENTAL=1`.
+CI enters the smaller shells `.#rust`, `.#web` and `.#e2e`, one per job; a tool a job needs goes into its shell.
 Its wrapper moves a build script's `OUT_DIR` to `~/.cache/satz/out/<hash>`, so the paths in the
 cache keys match across worktrees. `./check web` takes the wasm from `~/.cache/satz` while the
 files hashed by its key in `check` are unchanged; a file the engine includes from elsewhere
 belongs in that key.
+CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files by their seconds in `web/e2e/seconds.json`;
+`tools/e2e-seconds [run]` measures them again from a CI run, worth it when a spec file is added or grows.
 `SATZ_WRITE_FIXTURES=1 cargo test fixture` writes the generated files in `web/src`
 (`types.ts`, `testdata`, `unicode-names.txt`); `cargo test` fails when one is stale.
 

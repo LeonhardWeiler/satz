@@ -144,14 +144,7 @@ impl Engine {
     }
 
     pub fn separation(&self) -> Vec<u8> {
-        const N: usize = 33;
-        let v = |i: usize| ((i * 255 + (N - 1) / 2) / (N - 1)) as u8;
-        let rgba: Vec<u8> = (0..N.pow(3))
-            .flat_map(|i| {
-                let (x, b) = (i % (N * N), i / (N * N));
-                [v(x % N), v(x / N), v(b), 255]
-            })
-            .collect();
+        let rgba: Vec<u8> = grid(33, 3).chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
         let cmyk = color::separate_pixels(&rgba);
         let cmy = cmyk.chunks(4).flat_map(|p| [p[0], p[1], p[2], 255]);
         let k = cmyk.chunks(4).flat_map(|p| [p[3], p[3], p[3], 255]);
@@ -159,15 +152,10 @@ impl Engine {
     }
 
     pub fn lut(&self) -> Vec<u8> {
-        const N: usize = 17;
-        let v = |i: usize| ((i * 255 + (N - 1) / 2) / (N - 1)) as u8;
-        let cmyk: Vec<u8> = (0..N.pow(4))
-            .flat_map(|i| {
-                let (x, y) = (i % (N * N), i / (N * N));
-                [v(x % N), v(x / N), v(y % N), v(y / N)]
-            })
-            .collect();
-        color::preview_pixels(&cmyk).chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
+        color::preview_pixels(&grid(17, 4))
+            .chunks(3)
+            .flat_map(|p| [p[0], p[1], p[2], 255])
+            .collect()
     }
 
     pub fn caret(&self, id: &str, index: u32) -> Result<Vec<f64>, JsValue> {
@@ -361,6 +349,11 @@ impl Engine {
     pub fn image_file(&self, hash: &str) -> Option<Uint8Array> {
         image::id(hash).map(|id| self.image(id))
     }
+}
+
+fn grid(n: usize, dims: u32) -> Vec<u8> {
+    let v = move |i: usize| ((i * 255 + (n - 1) / 2) / (n - 1)) as u8;
+    (0..n.pow(dims)).flat_map(|i| (0..dims).map(move |d| v(i / n.pow(d) % n))).collect()
 }
 
 pub(crate) fn content_hash(bytes: &[u8]) -> String {

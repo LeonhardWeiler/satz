@@ -910,10 +910,8 @@ impl Doc {
                 return Err(Error::ConditionNotBoolean);
             }
         }
-        let serde_json::Value::Object(set) = serde_json::to_value(props)? else {
-            return Err(Error::PropsNotAMap);
-        };
-        let set: Vec<_> = set.into_iter().filter(|(k, v)| !v.is_null() || k == "shading").collect();
+        let set: Vec<_> =
+            fields(props)?.into_iter().filter(|(k, v)| !v.is_null() || k == "shading").collect();
         let text = t.to_string();
         let m = self.meta(n);
         let styled = value(&m, "textStyle").is_some_and(|v| v.as_string().is_some_and(|s| !s.is_empty()))
@@ -1133,10 +1131,7 @@ impl Doc {
 fn restyle(s: &mut TextStyle, props: TextProps) -> Res<()> {
     props.check()?;
     let mut attrs = serde_json::to_value(&s.attrs)?;
-    let serde_json::Value::Object(set) = serde_json::to_value(props)? else {
-        return Err(Error::PropsNotAMap);
-    };
-    for (k, v) in set.into_iter().filter(|(_, v)| !v.is_null()) {
+    for (k, v) in fields(props)?.into_iter().filter(|(_, v)| !v.is_null()) {
         if !STYLED.contains(&k.as_str()) {
             return Err(Error::NotInTextStyle { key: k });
         }

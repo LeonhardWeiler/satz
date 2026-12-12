@@ -21,6 +21,7 @@ if run web; then
     tar -xf "$wasm" -C web/src
     touch "$wasm"
   else
+    mkdir -p target/io
     wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack -- --no-default-features &
     CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack
     wait $!
