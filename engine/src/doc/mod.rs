@@ -1060,6 +1060,7 @@ impl Doc {
         doc.config_default_text_style(Some(StyleConfig { expand: ExpandType::After }));
         doc.set_record_timestamp(true);
         doc.set_change_merge_interval(60);
+        doc.set_decoded_value_cache_limit(usize::MAX);
         let tree = doc.get_tree("nodes");
         tree.enable_fractional_index(0);
         let changed = Arc::new(Mutex::new(None));
