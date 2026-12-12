@@ -21,8 +21,9 @@ if run web; then
     tar -xf "$wasm" -C web/src
     touch "$wasm"
   else
-    wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack -- --no-default-features
-    wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack
+    wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack -- --no-default-features &
+    CARGO_TARGET_DIR=target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack
+    wait $!
     mkdir -p "${wasm%/*}"
     tar -cf "$wasm.$$" -C web/src engine engine-io
     mv "$wasm.$$" "$wasm"

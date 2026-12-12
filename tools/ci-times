@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+import json, subprocess, sys
+from datetime import datetime
+from statistics import median
+
+repo = "LeonhardWeiler/satz"
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+count = int(args[0]) if args else 10
+branch = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--branch=")), None)
+
+
+def api(path):
+    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+
+
+def t(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+query = f"repos/{repo}/actions/workflows/ci.yml/runs?per_page={count}&status=success"
+if branch:
+    query += f"&branch={branch}"
+walls, jobs_by_name = [], {}
+for run in api(query)["workflow_runs"]:
+    jobs = [j for j in api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"] if j["name"] != "deploy" and j["completed_at"]]
+    if not jobs:
+        continue
+    start = min(t(j["started_at"]) for j in jobs)
+    end = max(t(j["completed_at"]) for j in jobs)
+    wall = (end - start).total_seconds()
+    walls.append(wall)
+    parts = []
+    for j in sorted(jobs, key=lambda j: j["name"]):
+        d = (t(j["completed_at"]) - t(j["started_at"])).total_seconds()
+        jobs_by_name.setdefault(j["name"], []).append(d)
+        parts.append(f"{j['name']} {d / 60:.1f}")
+    print(f"{run['head_sha'][:7]} {run['event']:12} {wall / 60:5.1f} min  " + ", ".join(parts))
+if walls:
+    print(f"median wall {median(walls) / 60:.1f} min over {len(walls)} runs")
+    for name, ds in sorted(jobs_by_name.items()):
+        print(f"  {name:10} median {median(ds) / 60:.1f} min")
