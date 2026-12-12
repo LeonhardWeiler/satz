@@ -1,5 +1,7 @@
 import { expect, test, addPage, choose, colors, current, drag, exportButton, near, open, openExample, pixels, preflight, screen } from './util'
 
+test.use({ gpu: true })
+
 test('preflight of an rgb document leaves out the inks and lists a layer short of the bleed and a click selects it on its page', async ({ page }) => {
   await open(page)
   await page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle', exact: true }).last().click()
