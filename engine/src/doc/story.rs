@@ -837,10 +837,7 @@ impl Doc {
             edits.push((n, a, b, &c.id));
         }
         edits.sort_by(|x, y| (x.0, y.1).cmp(&(y.0, x.1)));
-        if edits
-            .windows(2)
-            .any(|w| w[0].0 == w[1].0 && w[1].2 > w[0].1)
-        {
+        if edits.windows(2).any(|w| w[0].0 == w[1].0 && w[1].2 > w[0].1) {
             return Err(Error::RangeOutsideText);
         }
         for (_, a, b, id) in edits {
@@ -1645,13 +1642,7 @@ mod tests {
             _ => String::new(),
         };
         let all = |ranges: &[[usize; 2]]| Command::ReplaceAll {
-            ranges: ranges
-                .iter()
-                .map(|&range| Caret {
-                    id: t.clone(),
-                    range,
-                })
-                .collect(),
+            ranges: ranges.iter().map(|&range| Caret { id: t.clone(), range }).collect(),
             text: "dog".into(),
         };
         assert!(d.apply(all(&[[2, 5], [12, 99]])).is_err());

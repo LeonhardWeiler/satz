@@ -182,7 +182,7 @@ pub enum Command {
     TableDelete {
         id: String,
         column: bool,
-        at: usize,
+        range: [usize; 2],
     },
     MergeCells {
         ids: Vec<String>,
@@ -1638,7 +1638,7 @@ impl Doc {
             Command::Anchor { id, text, at } => self.anchor(id, &text, at),
             Command::Unanchor { id } => self.unanchor(id),
             Command::TableInsert { id, column, at } => self.table_insert(&id, column, at),
-            Command::TableDelete { id, column, at } => self.table_delete(&id, column, at),
+            Command::TableDelete { id, column, range } => self.table_delete(&id, column, range),
             Command::MergeCells { ids } => self.merge_cells(&ids),
             Command::SplitCell { id } => self.split_cell(id),
             Command::SizeTable { id, columns, rows } => {
