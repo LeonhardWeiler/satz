@@ -35,7 +35,6 @@ test('a grep style of a text style sets its matches in another text style', asyn
   await layer.click()
   await expect(size).toHaveValue('Mixed')
   await page.getByRole('tab', { name: 'Assets' }).click()
-  await left.getByRole('button', { name: 'Edit Text style 1' }).click()
   await first.getByRole('button', { name: 'Remove GREP style 1' }).click()
   await page.getByRole('tab', { name: 'Layers' }).click()
   await layer.click()

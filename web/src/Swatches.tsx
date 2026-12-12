@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fromRgb, neutral, resolve, rgb, type Color } from './color'
+import { fromRgb, rgb, type Color } from './color'
 import { Chip, NO_SCOPE, Picker, SwatchOption } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
 import { Button, Check, Listbox, NameInput, nextName, Section } from './controls'
+import { ACTIONS } from './commands'
 import { scopeOf, useEditor, type Editor } from './editor'
 import { docked } from './Popover'
 
@@ -11,22 +12,13 @@ export function Swatches({ editor }: { editor: Editor }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const swatches = snapshot.swatches
   const mode = useEditor(editor, (e) => e.snapshot.colorMode)
-  const [editing, setEditing] = useState<string | null>(null)
+  const editing = useEditor(editor, (e) => e.editingSwatch)
+  const setEditing = (editingSwatch: string | null) => editor.set({ editingSwatch })
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const swatch = swatches.find((s) => s.id === editing)
 
-  const add = () => {
-    const node = editor.selected()[0]
-    const fill = node?.fills.find((f) => f.type === 'solid')
-    const color = node && fill ? resolve(fill.color, scopeOf(snapshot, node.activeModes)) : neutral('black', mode)
-    const name = nextName(
-      'Swatch',
-      swatches.map((s) => s.name),
-    )
-    setEditing(editor.apply({ type: 'addSwatch', name, color, spot: false })[0] ?? null)
-  }
   const remove = (id: string) => {
     editor.apply({ type: 'deleteSwatch', id })
     if (editing === id) setEditing(null)
@@ -50,7 +42,7 @@ export function Swatches({ editor }: { editor: Editor }) {
   const set = (patch: { name?: string; color?: Color; spot?: boolean }) => editing && editor.apply({ type: 'setSwatch', id: editing, ...patch })
 
   return (
-    <Section title="Swatches" onAdd={add}>
+    <Section title="Swatches" onAdd={() => ACTIONS.newSwatch.run(editor)}>
       <Listbox ref={list} label="Swatches" className="swatch-list" items={swatches.map((s) => s.id)} selected={(id) => id === editing}>
         {(option) =>
           swatches.map((s) => (

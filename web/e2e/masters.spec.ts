@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Page } from '@playwright/test'
-import { expect, test, addMaster, addPage, colors, current, drag, exportButton, open, overview, screen, showPage, choose, type RGB } from './util'
+import { expect, test, addMaster, addPage, colors, current, drag, exportButton, open, overview, screen, showPage, choose, command, type RGB } from './util'
 
 const gray = ([r, g, b]: RGB) => [r, g, b].every((c) => Math.abs(c - 0xd9) < 8)
 
@@ -71,17 +71,9 @@ test('delete and duplicate page on an open master act on the master and keep the
   await open(page)
   await addPage(page)
   await addMaster(page)
-  const command = async (name: string) => {
-    await page.keyboard.press('Control+k')
-    const palette = page.getByRole('dialog', { name: 'Command palette' })
-    await palette.getByRole('textbox', { name: 'Search' }).fill(name)
-    await expect(palette.getByRole('option').first()).toHaveText(new RegExp(`^${name}`))
-    await page.keyboard.press('Enter')
-    await expect(palette).toHaveCount(0)
-  }
-  await command('Duplicate page')
+  await command(page, 'Duplicate page')
   await expect(page.getByText(/Editing master/)).toContainText('B-Master')
-  await command('Delete selected pages')
+  await command(page, 'Delete selected pages')
   const pages = await overview(page)
   await expect(pages.getByRole('option', { name: 'B-Master', exact: true })).toHaveCount(0)
   await expect(pages.getByRole('option', { name: 'A-Master', exact: true })).toHaveCount(1)

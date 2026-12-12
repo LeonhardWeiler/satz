@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test'
-import { expect, test, assets, current, open, screen } from './util'
+import { expect, test, addMaster, assets, command, current, open, screen } from './util'
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' })
 async function run(page: Page, query: string, name: string | RegExp) {
@@ -157,4 +157,34 @@ test('a command that opens a dialog keeps it open, and its close button closes i
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expect(dialog).toHaveCount(0)
   }
+})
+
+test('commands from a panel open that panel from the palette', async ({ page }) => {
+  await open(page)
+  await command(page, 'New swatch')
+  await expect(page.getByRole('tab', { name: 'Assets' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('listbox', { name: 'Swatches' }).getByRole('option', { selected: true })).toHaveCount(1)
+
+  await page.getByRole('tab', { name: 'Layers' }).click()
+  const text = page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: /^Satz sets type/ })
+  await text.click()
+  await page.getByRole('complementary', { name: 'Properties' }).getByTitle('Text style', { exact: true }).first().click()
+  await page.getByRole('menuitem', { name: 'New text style' }).click()
+  await (await assets(page)).getByRole('button', { name: 'Add text style' }).click()
+  await page.getByRole('tab', { name: 'Layers' }).click()
+  await text.click()
+  await command(page, 'Add GREP style')
+  await expect(page.getByRole('tab', { name: 'Assets' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('textbox', { name: 'GREP pattern 1' })).toHaveValue('\\d+')
+
+  await page.getByRole('tab', { name: 'Layers' }).click()
+  await text.click()
+  await page.keyboard.press('Enter')
+  await command(page, 'Insert character')
+  await expect(page.getByRole('dialog', { name: 'All characters' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await addMaster(page)
+  await command(page, 'Rename master')
+  await expect(page.getByRole('textbox', { name: 'Master name' })).toBeFocused()
 })

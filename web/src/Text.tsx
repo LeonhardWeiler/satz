@@ -357,7 +357,8 @@ const CHARACTERS = [
 
 function Characters({ editor, node, font }: { editor: Editor; node: TextNode; font?: string | undefined }) {
   const [at, setAt] = useState<Element | null>(null)
-  const [all, setAll] = useState<Element | null>(null)
+  const [button, setButton] = useState<Element | null>(null)
+  const all = useEditor(editor, (e) => e.dialog === 'glyphs')
   const put = (c: string) => {
     const end = editor.storyOf(node).text.length
     if (editor.editing?.id !== node.id) editor.set({ editing: { id: node.id, anchor: end, focus: end } })
@@ -365,7 +366,7 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
   }
   return (
     <>
-      <Button variant="icon" label="Insert character" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => setAt(e.currentTarget)} icon="omega" />
+      <Button ref={setButton} variant="icon" label="Insert character" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => setAt(e.currentTarget)} icon="omega" />
       {at &&
         createPortal(
           <ContextMenu
@@ -379,12 +380,12 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
               null,
               ...CHARACTERS.map(([name, c]) => ({ label: name, glyph: c.trim() || '␣', run: () => put(c) })),
               null,
-              { label: 'All characters…', run: () => setAll(at) },
+              { label: 'All characters…', run: () => editor.set({ dialog: 'glyphs' }) },
             ]}
           />,
           document.body,
         )}
-      {all && <Glyphs editor={editor} font={font} at={all} put={put} onClose={() => setAll(null)} />}
+      {all && button && <Glyphs editor={editor} font={font} at={button} put={put} onClose={() => editor.set({ dialog: null })} />}
     </>
   )
 }
@@ -548,7 +549,9 @@ export function TextStyles({ editor }: { editor: Editor }) {
 }
 
 function StyleRow({ editor, style }: { editor: Editor; style: TextStyle }) {
-  const [open, setOpen] = useState(false)
+  const opened = useEditor(editor, (e) => e.openStyles)
+  const open = opened.includes(style.id)
+  const setOpen = (on: boolean) => editor.set({ openStyles: on ? [...opened, style.id] : opened.filter((id) => id !== style.id) })
   return (
     <div role="group" aria-label={style.name} className="text-style">
       <div className="row">

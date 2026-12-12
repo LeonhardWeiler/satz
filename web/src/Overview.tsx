@@ -163,7 +163,8 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const list = useRef<HTMLDivElement>(null)
   const masterList = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
-  const [renaming, setRenaming] = useState<string | null>(null)
+  const renaming = useEditor(editor, (e) => e.renamingPage)
+  const setRenaming = (renamingPage: string | null) => editor.set({ renamingPage })
   const [dragging, setDragging] = useState<string[] | null>(null)
   const [drop, setDrop] = useState<{ id: string; before: boolean } | null>(null)
   const [band, setBand] = useState<DOMRect | null>(null)
@@ -175,7 +176,10 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
   const width = (p: Page) => Math.round((PAGE * p.width) / p.height)
   const scroller = useRef<HTMLDivElement>(null)
 
-  useEffect(() => list.current?.focus(), [])
+  const [focusList] = useState(() => !editor.renamingPage)
+  useEffect(() => {
+    if (focusList) list.current?.focus()
+  }, [focusList])
   useEffect(() => {
     const el = scroller.current!
     const wheel = (e: WheelEvent) => {
@@ -461,7 +465,7 @@ export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
             onClose={() => setMenu(null)}
             items={
               menu.master
-                ? [{ label: 'Rename master', run: () => setRenaming(menu.id) }, actionItem(editor, ACTIONS.duplicatePage, 'Duplicate master'), actionItem(editor, ACTIONS.deleteSelectedPages, 'Delete master')]
+                ? [actionItem(editor, ACTIONS.renameMaster), actionItem(editor, ACTIONS.duplicatePage, 'Duplicate master'), actionItem(editor, ACTIONS.deleteSelectedPages, 'Delete master')]
                 : [
                     { label: 'Insert page', run: () => show(editor.apply({ type: 'addPage', after: menu.id })[0]) },
                     actionItem(editor, ACTIONS.duplicatePage),
