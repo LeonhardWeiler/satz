@@ -68,10 +68,13 @@ const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiu
   ' ',
 )
 
-const lorem = (n: number) =>
-  `L${Array.from({ length: n }, (_, i) => LOREM[i % LOREM.length])
-    .join(' ')
-    .slice(1)}.`
+export function lorem(before: string) {
+  const m = /\blorem(\d+)?$/i.exec(before)
+  if (!m) return null
+  const n = Math.min(Math.max(Number(m[1] ?? 10), 1), 10000)
+  const words = Array.from({ length: n }, (_, i) => LOREM[i % LOREM.length]).join(' ')
+  return { length: m[0].length, text: `L${words.slice(1)}.` }
+}
 
 function move(editor: Editor, to: number, extend: boolean) {
   const e = editor.editing!
@@ -158,10 +161,10 @@ export function handleTextKey(editor: Editor, e: KeyboardEvent): boolean {
   } else if (e.key === 'Enter') insert(editor, '\n')
   else if (mod && key === 'a') select(editor, 0, text.length)
   else if (e.key === 'Tab') {
-    const m = a === b && /\blorem(\d+)?$/i.exec(text.slice(0, a))
+    const m = a === b && lorem(text.slice(0, a))
     if (m) {
-      select(editor, a - m[0].length, a)
-      insert(editor, lorem(Math.min(Math.max(Number(m[1] ?? 10), 1), 10000)))
+      select(editor, a - m.length, a)
+      insert(editor, m.text)
     } else if (!tab(editor, ed.id, e.shiftKey) && !e.shiftKey) insert(editor, '\t')
   } else return false
   return true
