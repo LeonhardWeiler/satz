@@ -9,6 +9,7 @@ mod examples;
 #[cfg(feature = "io")]
 mod fig;
 mod geom;
+mod hyph;
 mod image;
 #[cfg(feature = "io")]
 mod import;
@@ -53,7 +54,7 @@ impl From<error::Error> for JsValue {
 }
 
 #[wasm_bindgen(typescript_custom_section)]
-const TYPES: &str = r#"import type { Changes, Color, ColorMode, Command, ImageInfo, Process, Scope, Typeface, Version } from "../types";"#;
+const TYPES: &str = r#"import type { Changes, Color, ColorMode, Command, ImageInfo, Lang, Process, Scope, Typeface, Version } from "../types";"#;
 
 #[wasm_bindgen]
 #[derive(Default)]
@@ -319,6 +320,16 @@ impl Engine {
     #[wasm_bindgen(js_name = removeFont)]
     pub fn remove_font(&mut self, hash: &str) -> Result<(), JsValue> {
         Ok(self.doc.remove_font(hash)?)
+    }
+
+    #[wasm_bindgen(js_name = addPatterns)]
+    pub fn add_patterns(&mut self, lang: &str, bytes: &[u8]) -> Result<(), JsValue> {
+        Ok(self.doc.add_patterns(lang, bytes)?)
+    }
+
+    #[wasm_bindgen(js_name = wantedPatterns, unchecked_return_type = "Lang[]")]
+    pub fn wanted_patterns(&self) -> Vec<String> {
+        hyph::wanted().into_iter().map(String::from).collect()
     }
 
     #[wasm_bindgen(js_name = fontsAdded)]

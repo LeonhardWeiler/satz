@@ -18,7 +18,6 @@ crc32fast = { version = "1.5.2", optional = true }
 flate2 = { version = "1.1.10", features = ["zlib-rs"] }
 harfrust = "0.13.3"
 hayro-interpret = { version = "0.9", default-features = false, optional = true }
-hypher = { version = "0.1.8", default-features = false, features = ["alloc", "english", "german", "french", "italian", "spanish", "dutch"] }
 jpeg-encoder = "0.7.1"
 js-sys = "=0.3.107"
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
@@ -44,6 +43,7 @@ zune-core = "0.5.3"
 zune-jpeg = "0.5.15"
 
 [dev-dependencies]
+hypher = { version = "0.1.8", default-features = false, features = ["alloc", "english", "german", "french", "italian", "spanish", "dutch"] }
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 unicode_names2 = "4.0.0"
 

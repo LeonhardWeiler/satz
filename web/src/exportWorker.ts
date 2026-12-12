@@ -1,4 +1,5 @@
 import init, { Engine, zip, type Inks } from './engine-io/engine_io'
+import { patterns } from './hyph'
 import type { Snapshot } from './model'
 import type { Out, Previewed, Replies, Reply, Request, Sheet } from './exportProtocol'
 
@@ -58,6 +59,8 @@ onmessage = async ({ data }: MessageEvent<Request>) => {
     for (const bytes of images) e.registerImage(bytes)
     const now = new Date()
     e.setToday(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    let wanted = e.wantedPatterns()
+    while (wanted.length && (await patterns(wanted, (lang, bytes) => e.addPatterns(lang, bytes)))) wanted = e.wantedPatterns()
     const date = now.toISOString().slice(0, 19) + 'Z'
     if (data.kind === 'source') {
       const file = Engine.importFile(data.source.bytes, data.source.name)
