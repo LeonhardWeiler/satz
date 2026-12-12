@@ -1049,7 +1049,7 @@ impl Doc {
             kept_one => {
                 let f = TextFrame {
                     wrap: self.wrap_of(n),
-                    ..from_loro(self.meta(n).get_deep_value()).unwrap_or_default()
+                    ..from_loro(self.meta(n).get_value()).unwrap_or_default()
                 };
                 if let Some(k) = kept_one {
                     assert_eq!(k, f, "a kept text frame differs from the one read again");
@@ -1079,18 +1079,17 @@ impl Doc {
     }
 
     fn wrap_of(&self, n: TreeID) -> Vec<([f32; 4], bool)> {
-        if self.layout(n).sizing.horizontal == Size::Hug {
-            return Vec::new();
-        }
         let all = self.shown(self.root(n));
         let Some(i) = all.iter().position(|&(id, _)| id == n) else {
             return Vec::new();
         };
+        let mut after = all[i + 1..].iter().filter(|(_, wraps)| *wraps).peekable();
+        if after.peek().is_none() || self.layout(n).sizing.horizontal == Size::Hug {
+            return Vec::new();
+        }
         let back = geom::invert(self.turn(n));
         let [fx, fy, ..] = self.bounds(n);
-        all[i + 1..]
-            .iter()
-            .filter(|(_, wraps)| *wraps)
+        after
             .filter_map(|&(id, _)| {
                 let m = self.meta(id);
                 let jump = match value(&m, "wrap")?.into_string().ok()?.as_str() {
