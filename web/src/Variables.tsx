@@ -29,14 +29,10 @@ export function Variables({ editor }: { editor: Editor }) {
   const scope = { ...scopeOf(snapshot), variables: [] }
   const fonts = [...snapshot.fonts, ...snapshot.missingFonts.map((m) => m.font)]
 
-  const add = (kind: Kind) =>
-    editor.batch(() => {
-      const collection = collections[0]?.id ?? editor.apply({ type: 'addCollection', name: 'Variables' })[0]
-      if (!collection) return
-      const value: Value = kind === 'color' ? { color: neutral('black', colorMode) } : kind === 'number' ? { number: 0 } : kind === 'boolean' ? { boolean: true } : { font: null }
-      const name = { next: KINDS[kind] }
-      setOpen(editor.apply({ type: 'addVariable', collection, name, value })[0] ?? null)
-    })
+  const add = (kind: Kind) => {
+    const value: Value = kind === 'color' ? { color: neutral('black', colorMode) } : kind === 'number' ? { number: 0 } : kind === 'boolean' ? { boolean: true } : { font: null }
+    setOpen(editor.apply({ type: 'addVariable', name: { next: KINDS[kind] }, value })[0] ?? null)
+  }
   const remove = (id: string) => {
     editor.apply({ type: 'deleteVariable', id })
     if (open === id) setOpen(null)
@@ -45,16 +41,7 @@ export function Variables({ editor }: { editor: Editor }) {
     setOpen(null)
     setRenaming(id)
   }
-  const duplicate = (id: string) =>
-    editor.batch(() => {
-      const v = variables.find((v) => v.id === id)
-      const [mode, ...modes] = collections.find((c) => c.id === v?.collection)?.modes ?? []
-      const value = mode && v?.values[mode.id]
-      if (!v || !value) return
-      const name = { next: v.name.replace(/ \d+$/, '') }
-      const [copy] = editor.apply({ type: 'addVariable', collection: v.collection, name, value })
-      if (copy) for (const m of modes) editor.apply({ type: 'setVariable', id: copy, mode: m.id, value: v.values[m.id] ?? null })
-    })
+  const duplicate = (id: string) => editor.apply({ type: 'duplicateVariable', id })
   const preview = (variable: Variable) => {
     const mode = collections.find((c) => c.id === variable.collection)?.modes[0]
     const v = mode && variable.values[mode.id]
@@ -217,19 +204,11 @@ export function Bindable({ editor, id, prop, title, label, children }: { editor:
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const field = isValidElement<{ unit?: string; value?: number | null }>(children) ? children.props : {}
   const unit = field.unit
-  const create = () =>
-    editor.batch(() => {
-      const collection = snapshot.collections[0]?.id ?? editor.apply({ type: 'addCollection', name: 'Variables' })[0]
-      if (!collection) return
-      const number = (unit === '%' ? field.value! / 100 : field.value!) / ((BINDABLE as Record<string, number>)[prop] ?? 1)
-      const [made] = editor.apply({
-        type: 'addVariable',
-        collection,
-        name: { next: title },
-        value: { number },
-      })
-      if (made) bind(made)
-    })
+  const create = () => {
+    const number = (unit === '%' ? field.value! / 100 : field.value!) / ((BINDABLE as Record<string, number>)[prop] ?? 1)
+    const [made] = editor.apply({ type: 'addVariable', name: { next: title }, value: { number } })
+    if (made) bind(made)
+  }
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const bound = (snapshot.textStyles.find((s) => s.id === id)?.bindings ?? editor.nodes.get(id)?.node.bindings)?.[prop]
