@@ -2425,8 +2425,8 @@ fn deleting_a_master_whose_frame_heads_a_thread_takes_it_off_the_pages_until_und
     let right = fixed_text(&mut b.d, &b.master, [40.0, 20.0, 60.0, 300.0]);
     set_text(&mut b.d, &left, "Running\nhead");
     thread(&mut b.d, &left, &right).unwrap();
-    b.d.apply(Command::DeleteMaster {
-        id: b.master.clone(),
+    b.d.apply(Command::DeleteMasters {
+        ids: vec![b.master.clone()],
     })
     .unwrap();
     let s = b.d.snapshot();
