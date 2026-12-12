@@ -39,7 +39,7 @@ pub(super) struct Reach {
 pub(super) struct Set {
     story: Rc<Story>,
     frames: Vec<(TreeID, [f32; 4], TextFrame)>,
-    fonts: usize,
+    added: [usize; 2],
     out: Vec<Placing>,
 }
 
@@ -66,10 +66,10 @@ impl<'a> Tail<'a> {
         text: &str,
         spans: &[Span],
         frames: &[(TreeID, [f32; 4], TextFrame)],
-        fonts: usize,
+        added: [usize; 2],
     ) -> Option<Tail<'a>> {
         let o = &old.story;
-        if old.fonts != fonts
+        if old.added != added
             || old.frames.len() != frames.len()
             || spans.iter().chain(&o.spans).any(|s| s.attrs.list == text::List::Number)
         {
@@ -227,6 +227,11 @@ impl Doc {
         Ok(face)
     }
 
+    pub fn add_patterns(&mut self, lang: &str, bytes: &[u8]) -> Res<()> {
+        crate::hyph::add(lang, bytes)?;
+        self.relayout(false)
+    }
+
     pub fn remove_font(&mut self, hash: &str) -> Res<()> {
         text::remove_font(hash);
         self.relayout(true)
@@ -270,9 +275,9 @@ impl Doc {
             .into_iter()
             .map(|f| (f, self.bounds(f).map(|v| v as f32), self.text_frame_of(f)))
             .collect();
-        let fonts = text::fonts_added();
+        let added = [text::fonts_added(), crate::hyph::loaded()];
         let set = |t: &str, spans: &[Span], old: Option<&Set>| {
-            let tail = old.and_then(|o| Tail::of(o, t, spans, &frames, fonts));
+            let tail = old.and_then(|o| Tail::of(o, t, spans, &frames, added));
             let mut out = Vec::new();
             let mut from = Some(0);
             for (j, (f, frame, tf)) in frames.iter().enumerate() {
@@ -296,7 +301,7 @@ impl Doc {
             out
         };
         if let Some(s) = self.sets.borrow().get(&head).filter(|s| {
-            s.story.text == text && s.story.spans == spans && s.frames == frames && s.fonts == fonts
+            s.story.text == text && s.story.spans == spans && s.frames == frames && s.added == added
         }) {
             debug_assert_eq!(
                 s.out,
@@ -311,7 +316,7 @@ impl Doc {
             "a story set on from its last setting differs from one set anew"
         );
         let story = Rc::new(Story { text, spans });
-        let s = Set { story: story.clone(), frames, fonts, out: out.clone() };
+        let s = Set { story: story.clone(), frames, added, out: out.clone() };
         self.sets.borrow_mut().insert(head, s);
         Ok((story, out))
     }
@@ -1155,6 +1160,27 @@ mod tests {
             d.sets.replace(kept);
             assert_eq!(*d.flows(), fresh);
         });
+    }
+
+    #[test]
+    fn patterns_that_arrive_late_set_the_text_again() {
+        crate::hyph::forget(Lang::De);
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 60.0, 300.0]);
+        let words = "Donaudampfschifffahrtsgesellschaft Eingabeaufforderung";
+        d.apply(Command::SetText { id: t.clone(), text: words.into() }).unwrap();
+        let narrow =
+            Command::SetFrame { id: t.clone(), x: 0.0, y: 0.0, w: 80.0, h: 300.0, crop: false };
+        d.apply(narrow).unwrap();
+        let german =
+            TextProps { hyphenate: Some(true), lang: Some(Lang::De), ..TextProps::default() };
+        format(&mut d, &t, None, german).unwrap();
+        let before = d.render(&p);
+        assert_eq!(crate::hyph::wanted(), ["de"]);
+        d.add_patterns("de", include_bytes!("../../../web/src/hyph/de.bin")).unwrap();
+        assert_eq!(crate::hyph::wanted(), [] as [&str; 0]);
+        assert_ne!(d.render(&p), before);
+        assert_eq!(d.render(&p), Doc::load(&d.save()).unwrap().render(&p));
     }
 
     #[test]

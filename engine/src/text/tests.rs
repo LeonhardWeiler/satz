@@ -465,7 +465,7 @@ fn french_italian_spanish_and_dutch_hyphenate() {
         ("electroencefalografista", Lang::Es),
         ("ziekenhuisopname", Lang::Nl),
     ] {
-        assert!(syllables(word, lang).len() > 2, "{word}");
+        assert!(syllables(word, lang, &crate::hyph::trie(lang).unwrap()).len() > 2, "{word}");
     }
 }
 
@@ -473,7 +473,7 @@ fn french_italian_spanish_and_dutch_hyphenate() {
 fn a_word_longer_than_45_bytes_hyphenates() {
     let word = "Donaudampfschifffahrtsgesellschaftskapitänswitwenrentenkasse";
     assert!(word.len() > 45);
-    assert!(syllables(word, Lang::De).len() > 10);
+    assert!(syllables(word, Lang::De, &crate::hyph::trie(Lang::De).unwrap()).len() > 10);
 }
 
 fn baselines(text: &str, frame: [f32; 4], tf: &TextFrame) -> Vec<[f32; 2]> {

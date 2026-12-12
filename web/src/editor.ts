@@ -3,6 +3,7 @@ import { Engine } from './engine/engine'
 import { textSizing, type Command, type Props, type Container, type Modes, type Node, type Page, type Palette, type Resizing, type Scope, type Sheet, type Snapshot, type TextNode, type Typeface, type Version } from './model'
 import type { Previewed } from './exportProtocol'
 import type { Handle } from './file'
+import { patterns } from './hyph'
 import { penPath, type Anchor } from './pen'
 import type { Box } from './renderer'
 import { index, type Entry } from './select'
@@ -213,6 +214,7 @@ export class Editor {
     this.pageId = firstPage(this.snapshot).id
     this.nodes = this.index()
     this.savedAt = engine.version()
+    this.hyphenate()
   }
 
   load(bytes: Uint8Array, file = UNTITLED, dirty = false, updates: Uint8Array[] = []) {
@@ -243,6 +245,7 @@ export class Editor {
     this.w.pageId = firstPage(this.snapshot).id
     this.w.nodes = this.index()
     this.saved(file, dirty ? '' : this.engine.version())
+    this.hyphenate()
   }
 
   saved(file: Editor['file'], version: string) {
@@ -476,7 +479,19 @@ export class Editor {
       this.follow()
       this.settle()
       this.emit()
+      this.hyphenate()
     }
+  }
+
+  private hyphenate() {
+    const wanted = this.engine.wantedPatterns()
+    if (!wanted.length) return
+    void patterns(wanted, (lang, bytes) => {
+      if (!this.engine.wantedPatterns().includes(lang)) return
+      const clean = !this.dirty
+      this.change(() => this.engine.addPatterns(lang, bytes))
+      if (clean) this.saved(this.file, this.engine.version())
+    })
   }
 
   set(

@@ -2,6 +2,7 @@ use crate::color::Color;
 use crate::content_hash;
 use crate::display_list::{CLOSE, CUBIC, LINE, MOVE, Op, Paint, rect};
 use crate::error::{Error, Res};
+use crate::hyph;
 use crate::linebreak::{Item, break_lines};
 use crate::style::{Cap, Join, Style, paints};
 use crate::variable::{Scope, Value};
@@ -576,29 +577,14 @@ impl TextStyle {
     }
 }
 
-fn syllables(para: &str, lang: Lang) -> Vec<usize> {
-    let lang = match lang {
-        Lang::En => hypher::Lang::English,
-        Lang::De => hypher::Lang::German,
-        Lang::Fr => hypher::Lang::French,
-        Lang::It => hypher::Lang::Italian,
-        Lang::Es => hypher::Lang::Spanish,
-        Lang::Nl => hypher::Lang::Dutch,
-    };
+fn syllables(para: &str, lang: Lang, trie: &[u8]) -> Vec<usize> {
     let mut out = Vec::new();
     let mut rest = para;
     while let Some(i) = rest.find(char::is_alphabetic) {
         let word_start = para.len() - rest.len() + i;
         let word = &rest[i..];
         let len = word.find(|c: char| !c.is_alphabetic()).unwrap_or(word.len());
-        let mut at = word_start;
-        let mut parts = hypher::hyphenate(&word[..len], lang).peekable();
-        while let Some(s) = parts.next() {
-            at += s.len();
-            if parts.peek().is_some() {
-                out.push(at);
-            }
-        }
+        out.extend(hyph::splits(&word[..len], lang, trie).into_iter().map(|s| word_start + s));
         rest = &word[len..];
     }
     out
@@ -1569,12 +1555,11 @@ fn rows(
             );
             let shaped =
                 kept(&SHAPED, (para.to_string(), shown, runs), || sh.shape_para(para, start));
-            let breaks = if first.hyphenate {
-                kept(&SYLLABLES, (para.to_string(), first.lang), || {
-                    syllables(para, first.lang).into()
-                })
-            } else {
-                Rc::default()
+            let breaks = match first.hyphenate.then(|| hyph::trie(first.lang)).flatten() {
+                Some(trie) => kept(&SYLLABLES, (para.to_string(), first.lang), || {
+                    syllables(para, first.lang, &trie).into()
+                }),
+                None => Rc::default(),
             };
             let lines = first.drop_lines as usize;
             let dropped = match para.char_indices().nth(first.drop_chars as usize) {
