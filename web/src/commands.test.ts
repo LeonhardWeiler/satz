@@ -49,7 +49,7 @@ test('page commands on an open master act on that master', () => {
   ACTIONS.deleteSelectedPages.run(editor)
   ACTIONS.duplicatePage.run(editor)
   expect(applied).toEqual([
-    { type: 'deleteMaster', id: 'm' },
+    { type: 'deleteMasters', ids: ['m'] },
     { type: 'addMaster', like: 'm', layers: true },
   ])
 })
@@ -72,7 +72,7 @@ test('page commands in the overview act on the pages and masters selected there'
   expect(applied).toEqual([
     { type: 'addMaster', like: 'p2', layers: true },
     { type: 'addMaster', like: 'm', layers: true },
-    { type: 'deleteMaster', id: 'm' },
+    { type: 'deleteMasters', ids: ['m'] },
   ])
 })
 
@@ -127,6 +127,7 @@ test('a panel sends only commands an action covers or that edit one item in it',
     'deleteSwatch',
     'deleteTextStyle',
     'deleteVariable',
+    'duplicateVariable',
     'editText',
     'embed',
     'fitImage',

@@ -410,21 +410,55 @@ impl Doc {
 
     pub(super) fn add_variable(
         &self,
-        collection: String,
+        collection: Option<String>,
         name: String,
         value: &Value,
     ) -> Res<Vec<String>> {
-        let (_, c) = self.find::<Collection>("collections", &collection)?;
         check_value(value)?;
-        if self.variables(&collection).any(|(_, v)| v.name == name) {
+        let collection = match collection {
+            Some(c) => Some(self.find::<Collection>("collections", &c)?.1),
+            None => self.list::<Collection>("collections").into_iter().next(),
+        };
+        if let Some(c) = &collection
+            && self.variables(&c.id).any(|(_, v)| v.name == name)
+        {
             return Err(Error::VariableExists { name });
         }
+        let c = if let Some(c) = collection {
+            c
+        } else {
+            let id = self.add_collection("Variables".into())?.remove(0);
+            self.find::<Collection>("collections", &id)?.1
+        };
         let id = self.new_id();
         let values = c.modes.into_iter().map(|m| (m.id, value.clone()));
         self.put(
             "variables",
             None,
-            Variable { id: id.clone(), collection, name, values: values.collect() },
+            Variable {
+                id: id.clone(),
+                collection: c.id,
+                name,
+                values: values.collect(),
+            },
+        )?;
+        Ok(vec![id])
+    }
+
+    pub(super) fn duplicate_variable(&self, id: &str) -> Res<Vec<String>> {
+        let (_, v) = self.find::<Variable>("variables", id)?;
+        let base = v.name.trim_end_matches(|c: char| c.is_ascii_digit());
+        let base = base.strip_suffix(' ').unwrap_or(&v.name);
+        let name = self.variable_name(Name::Next { next: base.into() });
+        let id = self.new_id();
+        self.put(
+            "variables",
+            None,
+            Variable {
+                id: id.clone(),
+                name,
+                ..v
+            },
         )?;
         Ok(vec![id])
     }
@@ -888,6 +922,49 @@ mod tests {
         );
         let color = variable(&mut d, &c, "Ink", Value::Color(Color::Rgb(0))).unwrap();
         assert_eq!(bind(&mut d, &r, "w", Some(&color)).err(), Some(Error::BindType));
+    }
+
+    #[test]
+    fn the_first_variable_makes_its_collection_and_a_copy_keeps_every_mode() {
+        let (mut d, _) = empty();
+        let add = |d: &mut Doc| {
+            d.apply(Command::AddVariable {
+                collection: None,
+                name: Name::Next {
+                    next: "Number".into(),
+                },
+                value: Value::Number(1.0),
+            })
+            .unwrap()
+            .remove(0)
+        };
+        let v = add(&mut d);
+        let cs = d.list::<Collection>("collections");
+        let c = cs[0].id.clone();
+        assert_eq!(cs[0].name, "Variables");
+        let mode = d
+            .apply(Command::AddMode {
+                collection: c.clone(),
+                name: "Dark".into(),
+            })
+            .unwrap()
+            .remove(0);
+        set_value(&mut d, &v, &mode, Value::Number(2.0)).unwrap();
+        add(&mut d);
+        assert_eq!(d.list::<Collection>("collections").len(), 1);
+        let copy = d
+            .apply(Command::DuplicateVariable { id: v.clone() })
+            .unwrap()
+            .remove(0);
+        let all = d.list::<Variable>("variables");
+        let names: Vec<&str> = all.iter().map(|v| v.name.as_str()).collect();
+        assert_eq!(names, ["Number 1", "Number 2", "Number 3"]);
+        let copy = all.iter().find(|x| x.id == copy).unwrap();
+        assert_eq!(copy.values.get(&mode), Some(&Value::Number(2.0)));
+        assert!(
+            d.apply(Command::DuplicateVariable { id: "x".into() })
+                .is_err()
+        );
     }
 
     #[test]

@@ -333,8 +333,8 @@ pub enum Command {
         id: String,
         name: String,
     },
-    DeleteMaster {
-        id: String,
+    DeleteMasters {
+        ids: Vec<String>,
     },
     UseMaster {
         pages: Vec<String>,
@@ -399,9 +399,12 @@ pub enum Command {
         name: Name,
     },
     AddVariable {
-        collection: String,
+        collection: Option<String>,
         name: Name,
         value: Value,
+    },
+    DuplicateVariable {
+        id: String,
     },
     SetVariable {
         id: String,
@@ -1690,12 +1693,18 @@ impl Doc {
             Command::AddMode { collection, name } => {
                 self.add_mode(&collection, self.mode_name(&collection, name)?)
             }
-            Command::AddVariable { collection, name, value } => {
-                self.add_variable(collection, self.variable_name(name), &value)
-            }
-            Command::SetVariable { id, name, mode, value } => {
-                self.set_variable(&id, name, mode, value)
-            }
+            Command::AddVariable {
+                collection,
+                name,
+                value,
+            } => self.add_variable(collection, self.variable_name(name), &value),
+            Command::DuplicateVariable { id } => self.duplicate_variable(&id),
+            Command::SetVariable {
+                id,
+                name,
+                mode,
+                value,
+            } => self.set_variable(&id, name, mode, value),
             Command::Bind { id, prop, variable } => self.bind(&id, prop, variable),
             Command::UseMode { id, collection, mode } => self.use_mode(&id, collection, mode),
             Command::Copy { ids } => self.copy(&ids),
@@ -1714,7 +1723,7 @@ impl Doc {
             Command::MovePages { ids, index } => self.move_pages(&ids, index),
             Command::AddMaster { like, layers } => self.add_master(like, layers),
             Command::SetMaster { id, name } => self.set_master(&id, name),
-            Command::DeleteMaster { id } => self.delete_master(&id),
+            Command::DeleteMasters { ids } => self.delete_masters(&ids),
             Command::UseMaster { pages, master } => self.use_master(&pages, master),
             Command::Override { page, id } => self.override_layer(&page, id),
             Command::ResetToMaster { ids } => self.reset_to_master(ids),
