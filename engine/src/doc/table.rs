@@ -103,11 +103,13 @@ impl Doc {
         let n = self.new_node(table, Some(i.map_or(0, |i| i + 1)))?;
         let m = self.meta(n);
         let from = self.meta(like);
-        for (k, v) in from.get_value().into_map().ok().into_iter().flat_map(|m| {
-            m.iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect::<Vec<_>>()
-        }) {
+        for (k, v) in from
+            .get_value()
+            .into_map()
+            .ok()
+            .into_iter()
+            .flat_map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>())
+        {
             if !["text", "name", CELL, NEXT, OVERRIDE_OF, ANCHORED].contains(&&*k) {
                 m.insert(&k, v)?;
             }
@@ -121,17 +123,9 @@ impl Doc {
     fn table_of(&self, id: &str) -> Res<(TreeID, Table)> {
         let mut n = self.layer(id)?;
         if self.table(n).is_none() && value(&self.meta(n), CELL).is_some() {
-            n = self
-                .tree
-                .parent(n)
-                .and_then(parent_node)
-                .ok_or(Error::NoTable)?;
+            n = self.tree.parent(n).and_then(parent_node).ok_or(Error::NoTable)?;
         }
-        Ok((
-            n,
-            self.table(n)
-                .ok_or_else(|| Error::NotInATable { id: id.into() })?,
-        ))
+        Ok((n, self.table(n).ok_or_else(|| Error::NotInATable { id: id.into() })?))
     }
 
     pub(super) fn table_insert(&self, id: &str, column: bool, at: usize) -> Res<Vec<String>> {
@@ -146,11 +140,7 @@ impl Doc {
             return Err(Error::TableTooBig);
         }
         sizes.insert(at, sizes[at.saturating_sub(1).min(sizes.len() - 1)]);
-        let across = if column {
-            old.rows.len()
-        } else {
-            old.columns.len()
-        };
+        let across = if column { old.rows.len() } else { old.columns.len() };
         let (mut covered, mut like) = (vec![false; across], vec![None; across]);
         for (c, mut cell) in self.cells(n, &old) {
             let (pos, span) = (cell[a], cell[a + 2]);
@@ -246,10 +236,7 @@ impl Doc {
                     text.insert_utf16(at, "\n")?;
                     at += 1;
                 }
-                let mut delta = vec![TextDelta::Retain {
-                    retain: at,
-                    attributes: None,
-                }];
+                let mut delta = vec![TextDelta::Retain { retain: at, attributes: None }];
                 delta.extend(own.to_delta());
                 text.apply_delta(&delta)?;
             }
@@ -272,10 +259,7 @@ impl Doc {
             return Err(Error::NotMerged { id });
         }
         self.put_cell(c, [x, y, 1, 1])?;
-        for (i, j) in (y..y + h)
-            .flat_map(|j| (x..x + w).map(move |i| (i, j)))
-            .skip(1)
-        {
+        for (i, j) in (y..y + h).flat_map(|j| (x..x + w).map(move |i| (i, j))).skip(1) {
             self.new_cell(n, [i, j, 1, 1], c)?;
         }
         Ok(vec![])
@@ -317,9 +301,7 @@ impl Doc {
         let rows = self.row_heights(id, &t)?;
         let (sw, sh): (f64, f64) = (t.columns.iter().sum(), rows.iter().sum());
         if w > 0.0 {
-            t.columns
-                .iter_mut()
-                .for_each(|c| *c = (*c * w / sw).max(1e-3));
+            t.columns.iter_mut().for_each(|c| *c = (*c * w / sw).max(1e-3));
         }
         if h > 0.0 && sh > 0.0 {
             t.rows = rows.iter().map(|r| r * h / sh).collect();
@@ -377,10 +359,8 @@ mod tests {
         let g = grid(&d, &id);
         assert_eq!(g.len(), 9);
         assert_eq!(g[4].0, [1, 1, 1, 1]);
-        let names: Vec<_> = children(&page(&d).children[0])
-            .iter()
-            .map(|c| c.name.clone())
-            .collect();
+        let names: Vec<_> =
+            children(&page(&d).children[0]).iter().map(|c| c.name.clone()).collect();
         assert!(
             ["A1", "B1", "C1", "A2", "B2", "C2", "A3", "B3", "C3"]
                 .iter()
@@ -399,13 +379,8 @@ mod tests {
         assert_eq!(g[3].1[1], 10.0 + h);
         assert_eq!(d.bounds(d.node(&id).unwrap())[3], h + 60.0);
 
-        let insert = |d: &mut Doc, column, at| {
-            d.apply(Command::TableInsert {
-                id: a.clone(),
-                column,
-                at,
-            })
-        };
+        let insert =
+            |d: &mut Doc, column, at| d.apply(Command::TableInsert { id: a.clone(), column, at });
         insert(&mut d, false, 1).unwrap();
         insert(&mut d, true, 3).unwrap();
         let g = grid(&d, &id);
@@ -413,48 +388,29 @@ mod tests {
         assert_eq!(d.bounds(d.node(&id).unwrap())[2], 400.0);
         assert!(g.iter().all(|c| c.1[2] == 100.0 && c.0[2..] == [1, 1]));
         let n = d.node(&id).unwrap();
-        let order: Vec<_> = (d.cells(n, &d.table(n).unwrap()).into_iter())
-            .map(|(_, c)| (c[1], c[0]))
-            .collect();
+        let order: Vec<_> =
+            (d.cells(n, &d.table(n).unwrap()).into_iter()).map(|(_, c)| (c[1], c[0])).collect();
         assert!(order.is_sorted(), "{order:?}");
-        assert_eq!(
-            insert(&mut d, false, 9).err(),
-            Some(Error::IndexOutsideTable)
-        );
+        assert_eq!(insert(&mut d, false, 9).err(), Some(Error::IndexOutsideTable));
 
         let b = cell(&d, &id, [1, 1]);
         let c = cell(&d, &id, [1, 2]);
         let e = cell(&d, &id, [2, 1]);
         set_text(&mut d, &c, "below");
         let merge = |d: &mut Doc, ids: &[&String]| {
-            d.apply(Command::MergeCells {
-                ids: ids.iter().map(|s| (*s).clone()).collect(),
-            })
+            d.apply(Command::MergeCells { ids: ids.iter().map(|s| (*s).clone()).collect() })
         };
-        assert_eq!(
-            merge(&mut d, &[&b, &e, &c]).err(),
-            Some(Error::NotARectangle)
-        );
+        assert_eq!(merge(&mut d, &[&b, &e, &c]).err(), Some(Error::NotARectangle));
         assert_eq!(merge(&mut d, &[&b]).err(), Some(Error::MergeOne));
         merge(&mut d, &[&c, &b]).unwrap();
-        let at = |d: &Doc| {
-            grid(d, &id)
-                .into_iter()
-                .find(|g| g.0[..2] == [1, 1])
-                .unwrap()
-        };
+        let at = |d: &Doc| grid(d, &id).into_iter().find(|g| g.0[..2] == [1, 1]).unwrap();
         assert_eq!((at(&d).0, at(&d).2), ([1, 1, 1, 2], "below".into()));
         assert_eq!(grid(&d, &id).len(), 15);
         insert(&mut d, false, 2).unwrap();
         assert_eq!(at(&d).0, [1, 1, 1, 3]);
         assert_eq!(grid(&d, &id).len(), 18);
-        let delete = |d: &mut Doc, column, at| {
-            d.apply(Command::TableDelete {
-                id: id.clone(),
-                column,
-                at,
-            })
-        };
+        let delete =
+            |d: &mut Doc, column, at| d.apply(Command::TableDelete { id: id.clone(), column, at });
         delete(&mut d, false, 2).unwrap();
         assert_eq!(grid(&d, &id).len(), 15);
         d.apply(Command::SplitCell { id: b.clone() }).unwrap();
@@ -468,32 +424,19 @@ mod tests {
         let g = grid(&d, &id);
         assert_eq!(g.len(), 12);
         assert_eq!(g[0].1[0], 10.0);
-        assert_eq!(
-            d.node(&a).err(),
-            Some(Error::NotFound {
-                what: "node",
-                id: a.clone()
-            })
-        );
+        assert_eq!(d.node(&a).err(), Some(Error::NotFound { what: "node", id: a.clone() }));
 
         set_frame(&mut d, &id, [10.0, 10.0, 600.0, 200.0]);
         let g = grid(&d, &id);
         assert!(g.iter().all(|c| close(c.1[2], 200.0)), "{g:?}");
         assert!(close(d.bounds(d.node(&id).unwrap())[3], 200.0));
         let size = |d: &mut Doc, columns: Vec<f64>| {
-            d.apply(Command::SizeTable {
-                id: id.clone(),
-                columns,
-                rows: vec![10.0; 4],
-            })
+            d.apply(Command::SizeTable { id: id.clone(), columns, rows: vec![10.0; 4] })
         };
         size(&mut d, vec![50.0, 150.0, 100.0]).unwrap();
         assert!(close(grid(&d, &id)[1].1[2], 150.0));
         assert_eq!(size(&mut d, vec![50.0]).err(), Some(Error::TableSizeCount));
-        assert_eq!(
-            size(&mut d, vec![50.0, 0.0, 1.0]).err(),
-            Some(Error::TableSizeValue)
-        );
+        assert_eq!(size(&mut d, vec![50.0, 0.0, 1.0]).err(), Some(Error::TableSizeValue));
         for _ in 0..11 {
             d.apply(Command::Undo).unwrap();
         }
@@ -514,9 +457,6 @@ mod tests {
             })
             .collect();
         assert_eq!(strokes.len(), 9);
-        assert!(
-            strokes.contains(&rect(10.0, 10.0, 100.0, 30.0)),
-            "{strokes:?}"
-        );
+        assert!(strokes.contains(&rect(10.0, 10.0, 100.0, 30.0)), "{strokes:?}");
     }
 }

@@ -15,10 +15,7 @@ impl Doc {
             self.find::<TextStyle>("textStyles", s)?;
         }
         m.insert(TOC, loro(styles)?)?;
-        let fit = Sizing {
-            horizontal: Size::Fixed,
-            vertical: Size::Hug,
-        };
+        let fit = Sizing { horizontal: Size::Fixed, vertical: Size::Hug };
         if self.next_of(n).is_none() && self.layout(n).sizing != fit {
             m.insert(SIZING, loro(fit)?)?;
         }
@@ -48,10 +45,7 @@ impl Doc {
         let entries = self.entries(n, styles);
         let tf = self.text_frame_of(n);
         let at = (self.bounds(n)[2] - tf.inset_left - tf.inset_right).max(0.0);
-        let text: Vec<_> = entries
-            .iter()
-            .map(|(_, e, page)| format!("{e}\t{page}"))
-            .collect();
+        let text: Vec<_> = entries.iter().map(|(_, e, page)| format!("{e}\t{page}")).collect();
         let joined = text.join("\n");
         let flows = self.flows();
         let kept = flows.get(&n).is_some_and(|f| {
@@ -65,8 +59,7 @@ impl Doc {
         if kept && !force {
             return Ok(false);
         }
-        t.update(&joined, UpdateOptions::default())
-            .map_err(|e| err(format!("{e:?}")))?;
+        t.update(&joined, UpdateOptions::default()).map_err(|e| err(format!("{e:?}")))?;
         let mut start = 0;
         for ((level, ..), line) in entries.iter().zip(&text) {
             let end = start + line.encode_utf16().count();
@@ -107,9 +100,7 @@ impl Doc {
                     .filter(|&(_, c)| c == '\n')
                     .filter(|&(b, _)| (f.start..f.end).contains(&b))
                 {
-                    let style = &s.spans[span_at(&s.spans, utf16_of(&s.text, b))]
-                        .attrs
-                        .text_style;
+                    let style = &s.spans[span_at(&s.spans, utf16_of(&s.text, b))].attrs.text_style;
                     let Some(level) = styles.iter().position(|x| x == style) else {
                         continue;
                     };
@@ -152,10 +143,7 @@ mod tests {
         let p2 = add_page(&mut d, None);
         let h1 = style(&mut d, "Heading", 18.0);
         let h2 = style(&mut d, "Sub", 14.0);
-        let styled = |id: &str| TextProps {
-            text_style: Some(id.into()),
-            ..TextProps::default()
-        };
+        let styled = |id: &str| TextProps { text_style: Some(id.into()), ..TextProps::default() };
         let toc = create(&mut d, &p1, NewKind::Text, [0.0, 0.0, 200.0, 100.0]);
         set_frame(&mut d, &toc, [0.0, 0.0, 200.0, 100.0]);
         let a = create(&mut d, &p1, NewKind::Text, [0.0, 200.0, 200.0, 100.0]);
@@ -178,10 +166,7 @@ mod tests {
         };
         assert_eq!(
             toc_of(&d),
-            (
-                "Intro\t1\nDetail\t1\nSecond\t2".into(),
-                vec![h1.clone(), h2.clone()]
-            )
+            ("Intro\t1\nDetail\t1\nSecond\t2".into(), vec![h1.clone(), h2.clone()])
         );
         let s = d.flows()[&d.node(&toc).unwrap()].story.spans.clone();
         let t = s.iter().find(|s| s.attrs.indent_left == LEVEL).unwrap();
@@ -189,11 +174,7 @@ mod tests {
         let [.., w, h] = frames(&d, &toc)[0];
         assert!(w == 200.0 && close(h, 3.0 * LEADING), "{w} {h}");
 
-        d.apply(Command::MovePages {
-            ids: vec![p2],
-            index: 0,
-        })
-        .unwrap();
+        d.apply(Command::MovePages { ids: vec![p2], index: 0 }).unwrap();
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2\nDetail\t2");
         run(&mut d, &[&h1]).unwrap();
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
@@ -207,10 +188,7 @@ mod tests {
         assert_eq!(d.bounds(d.node(&toc).unwrap())[3], h);
         assert_eq!(
             run(&mut d, &[&"x".to_string()]).err(),
-            Some(Error::NotFound {
-                what: "textStyle",
-                id: "x".into()
-            })
+            Some(Error::NotFound { what: "textStyle", id: "x".into() })
         );
         run(&mut d, &[]).unwrap();
         assert_eq!(toc_of(&d), ("Second\t1\nIntro\t2".into(), vec![]));

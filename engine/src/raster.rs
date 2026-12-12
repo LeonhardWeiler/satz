@@ -20,46 +20,29 @@ pub fn fit(w: f32, h: f32, ppi: f32) -> f32 {
 
 pub fn rasterize(ops: &[Op], [x, y, w, h]: [f32; 4], ppi: f32, images: Images) -> Option<Pixmap> {
     let scale = fit(w, h, ppi) / PT_PER_IN;
-    let mut px = Pixmap::new(
-        (w * scale).ceil().max(1.0) as u32,
-        (h * scale).ceil().max(1.0) as u32,
-    )?;
+    let mut px =
+        Pixmap::new((w * scale).ceil().max(1.0) as u32, (h * scale).ceil().max(1.0) as u32)?;
     let t = Transform::from_scale(scale, scale).pre_translate(-x, -y);
     render(&mut px, ops, t, None, images);
     Some(px)
 }
 
 pub fn extent(ops: &[Op]) -> Option<[f32; 4]> {
-    let mut b = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut b = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     let mut add = |[x, y, w, h]: [f32; 4], pad: f32| {
-        b = [
-            b[0].min(x - pad),
-            b[1].min(y - pad),
-            b[2].max(x + w + pad),
-            b[3].max(y + h + pad),
-        ];
+        b = [b[0].min(x - pad), b[1].min(y - pad), b[2].max(x + w + pad), b[3].max(y + h + pad)];
     };
     let mut i = 0;
     while i < ops.len() {
         match &ops[i] {
             Op::FillPath { path, .. } => add(geom::bounds(path), 0.0),
             Op::StrokePath { path, width, .. } => add(geom::bounds(path), 2.0 * width),
-            Op::GlyphRun {
-                positions, size, ..
-            } => {
+            Op::GlyphRun { positions, size, .. } => {
                 for p in positions.chunks(2) {
                     add([p[0], p[1], 0.0, 0.0], *size);
                 }
             }
-            Op::Image {
-                transform: [a, b, c, d, e, f],
-                ..
-            } => {
+            Op::Image { transform: [a, b, c, d, e, f], .. } => {
                 let corners = [
                     MOVE,
                     *e,
@@ -76,9 +59,7 @@ pub fn extent(ops: &[Op]) -> Option<[f32; 4]> {
                 ];
                 add(geom::bounds(&corners), 0.0);
             }
-            Op::PushTransform {
-                transform: [a, b, c, d, e, f],
-            } => {
+            Op::PushTransform { transform: [a, b, c, d, e, f] } => {
                 let end = close(ops, i);
                 if let Some([x, y, w, h]) = extent(&ops[i + 1..end]) {
                     let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
@@ -170,34 +151,19 @@ fn box_blur(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, horizontal
 #[expect(clippy::inline_always, reason = "the inner loop of the box blur")]
 #[inline(always)]
 fn add(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
-    [
-        s[0] + u32::from(p[0]),
-        s[1] + u32::from(p[1]),
-        s[2] + u32::from(p[2]),
-        s[3] + u32::from(p[3]),
-    ]
+    [s[0] + u32::from(p[0]), s[1] + u32::from(p[1]), s[2] + u32::from(p[2]), s[3] + u32::from(p[3])]
 }
 
 #[expect(clippy::inline_always, reason = "the inner loop of the box blur")]
 #[inline(always)]
 fn sub(s: [u32; 4], p: [u8; 4]) -> [u32; 4] {
-    [
-        s[0] - u32::from(p[0]),
-        s[1] - u32::from(p[1]),
-        s[2] - u32::from(p[2]),
-        s[3] - u32::from(p[3]),
-    ]
+    [s[0] - u32::from(p[0]), s[1] - u32::from(p[1]), s[2] - u32::from(p[2]), s[3] - u32::from(p[3])]
 }
 
 #[expect(clippy::inline_always, reason = "the inner loop of the box blur")]
 #[inline(always)]
 fn means(s: [u32; 4], mean: &[u8]) -> [u8; 4] {
-    [
-        mean[s[0] as usize],
-        mean[s[1] as usize],
-        mean[s[2] as usize],
-        mean[s[3] as usize],
-    ]
+    [mean[s[0] as usize], mean[s[1] as usize], mean[s[2] as usize], mean[s[3] as usize]]
 }
 
 pub fn tint(px: &mut Pixmap, color: [f32; 4]) {
@@ -222,13 +188,7 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                     px.fill_path(&p, &paint, FillRule::Winding, t, clip);
                 }
             }
-            Op::StrokePath {
-                paint,
-                width,
-                cap,
-                join,
-                path,
-            } => {
+            Op::StrokePath { paint, width, cap, join, path } => {
                 if let (Some(p), Some(paint)) = (build(path), convert(paint)) {
                     let stroke = Stroke {
                         width: *width,
@@ -241,18 +201,10 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                     px.stroke_path(&p, &paint, &stroke, t, clip);
                 }
             }
-            Op::GlyphRun {
-                font,
-                size,
-                paint,
-                glyphs,
-                positions,
-                ..
-            } => {
-                if let (Some(p), Some(paint)) = (
-                    build(&outline(*font, *size, glyphs, positions)),
-                    convert(paint),
-                ) {
+            Op::GlyphRun { font, size, paint, glyphs, positions, .. } => {
+                if let (Some(p), Some(paint)) =
+                    (build(&outline(*font, *size, glyphs, positions)), convert(paint))
+                {
                     px.fill_path(&p, &paint, FillRule::Winding, t, clip);
                 }
             }
@@ -261,10 +213,8 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                 let to = t.pre_concat(Transform::from_row(a, b, c, d, e, f));
                 if let Some(pm) = images(*image, [to.sx.hypot(to.ky), to.kx.hypot(to.sy)]) {
                     let to = to.pre_scale(1.0 / pm.width() as f32, 1.0 / pm.height() as f32);
-                    let paint = PixmapPaint {
-                        quality: FilterQuality::Bilinear,
-                        ..PixmapPaint::default()
-                    };
+                    let paint =
+                        PixmapPaint { quality: FilterQuality::Bilinear, ..PixmapPaint::default() };
                     px.draw_pixmap(0, 0, pm.as_ref().as_ref(), &paint, to, clip);
                 }
             }
@@ -284,12 +234,7 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                 }
                 i = end;
             }
-            Op::PushLayer {
-                opacity,
-                blend,
-                blur: sigma,
-                shadows,
-            } => {
+            Op::PushLayer { opacity, blend, blur: sigma, shadows } => {
                 let end = close(ops, i);
                 let scale = t.sx.hypot(t.ky);
                 let pad = 3.0 * shadows.iter().map(|s| s.blur).fold(*sigma, f32::max) * scale + 1.0;
@@ -300,14 +245,9 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                         [t.sx * ox + t.kx * oy, t.ky * ox + t.sy * oy]
                     })
                     .collect();
-                let (lo, hi) = moves
-                    .iter()
-                    .fold(([0.0f32; 2], [0.0f32; 2]), |(lo, hi), m| {
-                        (
-                            [lo[0].min(m[0]), lo[1].min(m[1])],
-                            [hi[0].max(m[0]), hi[1].max(m[1])],
-                        )
-                    });
+                let (lo, hi) = moves.iter().fold(([0.0f32; 2], [0.0f32; 2]), |(lo, hi), m| {
+                    ([lo[0].min(m[0]), lo[1].min(m[1])], [hi[0].max(m[0]), hi[1].max(m[1])])
+                });
                 let area = extent(&ops[i + 1..end])
                     .and_then(|[x, y, w, h]| tiny_skia::Rect::from_xywh(x, y, w, h)?.transform(t))
                     .and_then(|r| {
@@ -367,9 +307,7 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                 }
                 i = end;
             }
-            Op::PushTransform {
-                transform: [a, b, c, d, e, f],
-            } => {
+            Op::PushTransform { transform: [a, b, c, d, e, f] } => {
                 let end = close(ops, i);
                 let t = t.pre_concat(Transform::from_row(*a, *b, *c, *d, *e, *f));
                 render(px, &ops[i + 1..end], t, clip, images);
@@ -427,18 +365,10 @@ fn color(c: &[f32; 4]) -> Color {
 fn convert(p: &ListPaint) -> Option<Paint<'static>> {
     let shader = match p {
         ListPaint::Solid { color: c, .. } => Shader::SolidColor(color(c)),
-        ListPaint::Linear {
-            transform, stops, ..
-        }
-        | ListPaint::Radial {
-            transform, stops, ..
-        } => {
+        ListPaint::Linear { transform, stops, .. } | ListPaint::Radial { transform, stops, .. } => {
             let [a, b, c, d, e, f] = *transform;
             let t = Transform::from_row(a, b, c, d, e, f);
-            let stops = stops
-                .iter()
-                .map(|s| GradientStop::new(s.at, color(&s.color)))
-                .collect();
+            let stops = stops.iter().map(|s| GradientStop::new(s.at, color(&s.color))).collect();
             let zero = Point::from_xy(0.0, 0.0);
             match p {
                 ListPaint::Linear { .. } => {
@@ -448,10 +378,7 @@ fn convert(p: &ListPaint) -> Option<Paint<'static>> {
             }
         }
     };
-    Some(Paint {
-        shader,
-        ..Paint::default()
-    })
+    Some(Paint { shader, ..Paint::default() })
 }
 
 fn build(cmds: &[f32]) -> Option<Path> {
@@ -486,14 +413,8 @@ mod tests {
 
     #[test]
     fn rasterizes_a_rect_at_the_given_resolution() {
-        let ops = [Op::FillPath {
-            paint: BLACK,
-            path: rect(1.0, 1.0, 2.0, 2.0),
-        }];
-        let px = rasterize(&ops, [0.0, 0.0, 4.0, 4.0], 144.0, &|id, _| {
-            image::pixmap(id)
-        })
-        .unwrap();
+        let ops = [Op::FillPath { paint: BLACK, path: rect(1.0, 1.0, 2.0, 2.0) }];
+        let px = rasterize(&ops, [0.0, 0.0, 4.0, 4.0], 144.0, &|id, _| image::pixmap(id)).unwrap();
         assert_eq!((px.width(), px.height()), (8, 8));
         assert_eq!(alpha(&px, 3, 3), 255);
         assert_eq!(alpha(&px, 1, 1), 0);
@@ -508,10 +429,7 @@ mod tests {
             transform: [2.0, 0.0, 0.0, 2.0, 1.0, 1.0],
         }];
         assert_eq!(extent(&ops), Some([1.0, 1.0, 2.0, 2.0]));
-        let px = rasterize(&ops, [0.0, 0.0, 4.0, 4.0], 144.0, &|id, _| {
-            image::pixmap(id)
-        })
-        .unwrap();
+        let px = rasterize(&ops, [0.0, 0.0, 4.0, 4.0], 144.0, &|id, _| image::pixmap(id)).unwrap();
         assert_eq!(px.pixel(4, 4).unwrap().red(), 255);
         assert_eq!(alpha(&px, 4, 4), 255);
         assert_eq!(alpha(&px, 1, 1), 0);
@@ -527,18 +445,12 @@ mod tests {
     ) {
         let (lines, len) = if horizontal { (h, w) } else { (w, h) };
         let at = |line: usize, i: usize| {
-            if horizontal {
-                (line * w + i) * 4
-            } else {
-                (i * w + line) * 4
-            }
+            if horizontal { (line * w + i) * 4 } else { (i * w + line) * 4 }
         };
         let n = (2 * r + 1) as u32;
         for line in 0..lines {
             for c in 0..4 {
-                let mut sum: u32 = (0..r.min(len))
-                    .map(|i| u32::from(src[at(line, i) + c]))
-                    .sum();
+                let mut sum: u32 = (0..r.min(len)).map(|i| u32::from(src[at(line, i) + c])).sum();
                 for i in 0..len {
                     if i + r < len {
                         sum += u32::from(src[at(line, i + r) + c]);
@@ -592,20 +504,10 @@ mod tests {
 
     #[test]
     fn blur_spreads_coverage_and_keeps_its_sum() {
-        let ops = [Op::FillPath {
-            paint: BLACK,
-            path: rect(10.0, 10.0, 2.0, 2.0),
-        }];
-        let mut px = rasterize(&ops, [0.0, 0.0, 22.0, 22.0], 72.0, &|id, _| {
-            image::pixmap(id)
-        })
-        .unwrap();
-        let sum = |px: &Pixmap| {
-            px.pixels()
-                .iter()
-                .map(|p| u32::from(p.alpha()))
-                .sum::<u32>()
-        };
+        let ops = [Op::FillPath { paint: BLACK, path: rect(10.0, 10.0, 2.0, 2.0) }];
+        let mut px =
+            rasterize(&ops, [0.0, 0.0, 22.0, 22.0], 72.0, &|id, _| image::pixmap(id)).unwrap();
+        let sum = |px: &Pixmap| px.pixels().iter().map(|p| u32::from(p.alpha())).sum::<u32>();
         let before = sum(&px);
         blur(&mut px, 2.0);
         assert!(alpha(&px, 8, 11) > 0);
@@ -627,10 +529,7 @@ mod tests {
                     ink: crate::color::Ink::Rgb,
                 }],
             },
-            Op::FillPath {
-                paint: BLACK,
-                path: rect(0.0, 0.0, 4.0, 4.0),
-            },
+            Op::FillPath { paint: BLACK, path: rect(0.0, 0.0, 4.0, 4.0) },
             Op::PopLayer,
         ];
         let px = rasterize(&ops, [0.0, 0.0, 8.0, 4.0], 72.0, &|id, _| image::pixmap(id)).unwrap();
@@ -642,9 +541,7 @@ mod tests {
     #[test]
     fn a_shadow_turns_with_its_parent() {
         let ops = [
-            Op::PushTransform {
-                transform: [0.0, 1.0, -1.0, 0.0, 4.0, 0.0],
-            },
+            Op::PushTransform { transform: [0.0, 1.0, -1.0, 0.0, 4.0, 0.0] },
             Op::PushLayer {
                 opacity: 1.0,
                 blend: Blend::Normal,
@@ -656,10 +553,7 @@ mod tests {
                     ink: crate::color::Ink::Rgb,
                 }],
             },
-            Op::FillPath {
-                paint: BLACK,
-                path: rect(0.0, 0.0, 4.0, 4.0),
-            },
+            Op::FillPath { paint: BLACK, path: rect(0.0, 0.0, 4.0, 4.0) },
             Op::PopLayer,
             Op::PopTransform,
         ];
@@ -673,15 +567,9 @@ mod tests {
     fn a_mask_shows_its_content_only_where_it_covers() {
         let ops = [
             Op::BeginMask,
-            Op::FillPath {
-                paint: BLACK,
-                path: rect(0.0, 0.0, 2.0, 4.0),
-            },
+            Op::FillPath { paint: BLACK, path: rect(0.0, 0.0, 2.0, 4.0) },
             Op::EndMask,
-            Op::FillPath {
-                paint: BLACK,
-                path: rect(0.0, 0.0, 4.0, 4.0),
-            },
+            Op::FillPath { paint: BLACK, path: rect(0.0, 0.0, 4.0, 4.0) },
             Op::PopMask,
         ];
         let px = rasterize(&ops, [0.0, 0.0, 4.0, 4.0], 72.0, &|id, _| image::pixmap(id)).unwrap();
@@ -699,20 +587,14 @@ mod tests {
             text: String::new(),
             ranges: vec![],
         }];
-        let px = rasterize(&ops, [0.0, 0.0, 20.0, 20.0], 72.0, &|id, _| {
-            image::pixmap(id)
-        })
-        .unwrap();
+        let px = rasterize(&ops, [0.0, 0.0, 20.0, 20.0], 72.0, &|id, _| image::pixmap(id)).unwrap();
         assert!(px.pixels().iter().any(|p| p.alpha() == 255));
     }
 
     #[test]
     fn extent_covers_paths_and_glyphs() {
         let ops = [
-            Op::FillPath {
-                paint: BLACK,
-                path: rect(1.0, 2.0, 3.0, 4.0),
-            },
+            Op::FillPath { paint: BLACK, path: rect(1.0, 2.0, 3.0, 4.0) },
             Op::GlyphRun {
                 font: 0,
                 size: 10.0,

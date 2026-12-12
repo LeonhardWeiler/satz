@@ -79,11 +79,7 @@ impl Kiwi<'_> {
 
     fn int(&mut self) -> Res<i64> {
         let v = self.uint()?;
-        Ok(if v & 1 == 1 {
-            !(v >> 1) as i64
-        } else {
-            (v >> 1) as i64
-        })
+        Ok(if v & 1 == 1 { !(v >> 1) as i64 } else { (v >> 1) as i64 })
     }
 
     fn float(&mut self) -> Res<f32> {
@@ -184,11 +180,7 @@ fn value(k: &mut Kiwi, types: &[Type], ty: i64, array: bool) -> Res<Value> {
                         if id == 0 {
                             break;
                         }
-                        let f = t
-                            .fields
-                            .iter()
-                            .find(|f| f.id == id)
-                            .ok_or(Error::NotFigma)?;
+                        let f = t.fields.iter().find(|f| f.id == id).ok_or(Error::NotFigma)?;
                         m.insert(f.name.clone(), value(k, types, f.ty, f.array)?);
                     }
                     Value::Object(m)
@@ -221,10 +213,7 @@ fn segments(b: &[u8]) -> Res<Vec<Vec<u8>>> {
 fn read(bytes: &[u8]) -> Res<(Value, Files)> {
     let (canvas, images) = if bytes.starts_with(b"PK") {
         let mut files = unzip(bytes)?;
-        let i = files
-            .iter()
-            .position(|f| f.0 == "canvas.fig")
-            .ok_or(Error::NotFigma)?;
+        let i = files.iter().position(|f| f.0 == "canvas.fig").ok_or(Error::NotFigma)?;
         let canvas = files.swap_remove(i).1;
         let images = files
             .into_iter()
@@ -241,14 +230,8 @@ fn read(bytes: &[u8]) -> Res<(Value, Files)> {
         return Err(Error::NotFigma);
     };
     let types = schema(schema_bytes)?;
-    let root = types
-        .iter()
-        .position(|t| t.name == "Message")
-        .ok_or(Error::NotFigma)?;
-    Ok((
-        value(&mut Kiwi { b: data, at: 0 }, &types, root as i64, false)?,
-        images,
-    ))
+    let root = types.iter().position(|t| t.name == "Message").ok_or(Error::NotFigma)?;
+    Ok((value(&mut Kiwi { b: data, at: 0 }, &types, root as i64, false)?, images))
 }
 
 const IDENTITY: [f32; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
@@ -273,20 +256,11 @@ fn inverse([a, b, c, d, e, f]: [f32; 6]) -> [f32; 6] {
     if det == 0.0 {
         return IDENTITY;
     }
-    [
-        d / det,
-        -b / det,
-        -c / det,
-        a / det,
-        (c * f - d * e) / det,
-        (b * e - a * f) / det,
-    ]
+    [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]
 }
 
 fn bytes(v: &Value) -> Vec<u8> {
-    v.as_array().map_or(vec![], |a| {
-        a.iter().map(|b| b.as_u64().unwrap_or(0) as u8).collect()
-    })
+    v.as_array().map_or(vec![], |a| a.iter().map(|b| b.as_u64().unwrap_or(0) as u8).collect())
 }
 
 fn color(c: &Value, opacity: f32) -> Color {
@@ -295,12 +269,7 @@ fn color(c: &Value, opacity: f32) -> Color {
 }
 
 fn blend(v: &Value) -> Blend {
-    let words: Vec<String> = v
-        .as_str()
-        .unwrap_or("")
-        .split('_')
-        .map(str::to_lowercase)
-        .collect();
+    let words: Vec<String> = v.as_str().unwrap_or("").split('_').map(str::to_lowercase).collect();
     let name = words
         .iter()
         .enumerate()
@@ -309,8 +278,7 @@ fn blend(v: &Value) -> Blend {
                 w.clone()
             } else {
                 let mut c = w.chars();
-                c.next()
-                    .map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+                c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
             }
         })
         .collect::<String>();
@@ -352,10 +320,8 @@ impl Fig<'_> {
         };
         while let Some(&cmd) = b.get(at) {
             at += 1;
-            let Some(p) = pts(
-                [0, 1, 1, 2, 3].get(cmd as usize).copied().unwrap_or(0),
-                &mut at,
-            ) else {
+            let Some(p) = pts([0, 1, 1, 2, 3].get(cmd as usize).copied().unwrap_or(0), &mut at)
+            else {
                 break;
             };
             match (cmd, p.as_slice()) {
@@ -402,16 +368,12 @@ impl Fig<'_> {
                 let to = |adjust| then(box_, then(inverse(affine(&p["transform"])), adjust));
                 Some(match p["type"].as_str()? {
                     "SOLID" => Fill::solid(color(&p["color"], opacity)),
-                    "GRADIENT_LINEAR" => gradient(
-                        FillKind::Linear,
-                        to([1.0, 0.0, 0.0, 1.0, 0.0, 0.5]),
-                        stops(),
-                    ),
-                    "GRADIENT_RADIAL" | "GRADIENT_DIAMOND" => gradient(
-                        FillKind::Radial,
-                        to([0.5, 0.0, 0.0, 0.5, 0.5, 0.5]),
-                        stops(),
-                    ),
+                    "GRADIENT_LINEAR" => {
+                        gradient(FillKind::Linear, to([1.0, 0.0, 0.0, 1.0, 0.0, 0.5]), stops())
+                    }
+                    "GRADIENT_RADIAL" | "GRADIENT_DIAMOND" => {
+                        gradient(FillKind::Radial, to([0.5, 0.0, 0.0, 0.5, 0.5, 0.5]), stops())
+                    }
                     _ => return None,
                 })
             })
@@ -442,32 +404,19 @@ impl Fig<'_> {
         }
         for g in at(n, "/textData/glyphs").as_array().into_iter().flatten() {
             let s = num(&g["fontSize"]);
-            let at = [
-                s,
-                0.0,
-                0.0,
-                -s,
-                num(at(g, "/position/x")),
-                num(at(g, "/position/y")),
-            ];
+            let at = [s, 0.0, 0.0, -s, num(at(g, "/position/x")), num(at(g, "/position/y"))];
             shape(self.path(&g["commandsBlob"], then(t, at)), fills.clone());
         }
         let strokes = Self::paints(&n["strokePaints"], size, t);
         for g in n["strokeGeometry"].as_array().into_iter().flatten() {
             shape(self.path(&g["commandsBlob"], t), strokes.clone());
         }
-        for p in n["fillPaints"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|p| p["visible"] != false)
+        for p in n["fillPaints"].as_array().into_iter().flatten().filter(|p| p["visible"] != false)
         {
-            let hash = bytes(at(p, "/image/hash"))
-                .iter()
-                .fold(String::new(), |mut s, b| {
-                    let _ = write!(s, "{b:02x}");
-                    s
-                });
+            let hash = bytes(at(p, "/image/hash")).iter().fold(String::new(), |mut s, b| {
+                let _ = write!(s, "{b:02x}");
+                s
+            });
             let Some((_, image)) = self.images.iter().find(|i| i.0 == hash) else {
                 continue;
             };
@@ -500,39 +449,22 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
     let msg = &msg;
     let all = msg["nodeChanges"].as_array().ok_or(Error::NotFigma)?;
     let mut fig = Fig {
-        blobs: msg["blobs"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|b| bytes(&b["bytes"]))
-            .collect(),
+        blobs: msg["blobs"].as_array().into_iter().flatten().map(|b| bytes(&b["bytes"])).collect(),
         images,
         kids: HashMap::new(),
     };
     for n in all.iter().filter(|n| n["parentIndex"].is_object()) {
-        fig.kids
-            .entry(id(at(n, "/parentIndex/guid")))
-            .or_default()
-            .push(n);
+        fig.kids.entry(id(at(n, "/parentIndex/guid"))).or_default().push(n);
     }
     for k in fig.kids.values_mut() {
         k.sort_by(|a, b| {
-            at(a, "/parentIndex/position")
-                .as_str()
-                .cmp(&at(b, "/parentIndex/position").as_str())
+            at(a, "/parentIndex/position").as_str().cmp(&at(b, "/parentIndex/position").as_str())
         });
     }
     let kids = |n: &Value| {
-        fig.kids
-            .get(&id(&n["guid"]))
-            .into_iter()
-            .flatten()
-            .filter(|n| n["visible"] != false)
+        fig.kids.get(&id(&n["guid"])).into_iter().flatten().filter(|n| n["visible"] != false)
     };
-    let root = all
-        .iter()
-        .find(|n| n["type"] == "DOCUMENT")
-        .ok_or(Error::NotFigma)?;
+    let root = all.iter().find(|n| n["type"] == "DOCUMENT").ok_or(Error::NotFigma)?;
     let mut out = Vec::new();
     for canvas in
         kids(root).filter(|c| c["type"] == "CANVAS" && c["name"] != "Internal Only Canvas")
@@ -562,21 +494,12 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
         };
         let paths = loose(0.0, 0.0)
             .into_iter()
-            .filter_map(|i| {
-                if let Item::Shape(s) = i {
-                    Some(s.path)
-                } else {
-                    None
-                }
-            })
+            .filter_map(|i| if let Item::Shape(s) = i { Some(s.path) } else { None })
             .filter(|p| !p.is_empty());
-        let Some([x, y, w, h]) = paths
-            .map(|p| bounds(&p))
-            .reduce(|[x, y, w, h], [a, b, c, d]| {
-                let (l, t) = (x.min(a), y.min(b));
-                [l, t, (x + w).max(a + c) - l, (y + h).max(b + d) - t]
-            })
-        else {
+        let Some([x, y, w, h]) = paths.map(|p| bounds(&p)).reduce(|[x, y, w, h], [a, b, c, d]| {
+            let (l, t) = (x.min(a), y.min(b));
+            [l, t, (x + w).max(a + c) - l, (y + h).max(b + d) - t]
+        }) else {
             continue;
         };
         out.push(Sheet {
@@ -604,19 +527,10 @@ pub(crate) mod tests {
         let canvas = &files.iter().find(|f| f.0 == "canvas.fig").unwrap().1;
         let n = u32::from_le_bytes(canvas[12..16].try_into().unwrap()) as usize;
         let mut schema = crate::deflate::inflate(&canvas[16..16 + n]).unwrap();
-        let at = schema
-            .windows(from.len())
-            .position(|w| w == from.as_bytes())
-            .unwrap();
+        let at = schema.windows(from.len()).position(|w| w == from.as_bytes()).unwrap();
         schema[at..at + to.len()].copy_from_slice(to.as_bytes());
         let packed = crate::deflate::deflate(&schema);
-        [
-            &canvas[..12],
-            &(packed.len() as u32).to_le_bytes(),
-            &packed,
-            &canvas[16 + n..],
-        ]
-        .concat()
+        [&canvas[..12], &(packed.len() as u32).to_le_bytes(), &packed, &canvas[16 + n..]].concat()
     }
 
     #[test]
@@ -626,26 +540,13 @@ pub(crate) mod tests {
                 .unwrap();
         let d = crate::doc::Doc::load(&bytes).unwrap();
         let s = d.build_snapshot();
-        let pages: Vec<_> = s
-            .pages
-            .iter()
-            .map(|p| (p.children[0].name.as_str(), p.width, p.height))
-            .collect();
-        assert_eq!(
-            pages,
-            [
-                ("Groups", 500.0, 500.0),
-                ("Symbols and images", 500.0, 500.0)
-            ]
-        );
+        let pages: Vec<_> =
+            s.pages.iter().map(|p| (p.children[0].name.as_str(), p.width, p.height)).collect();
+        assert_eq!(pages, [("Groups", 500.0, 500.0), ("Symbols and images", 500.0, 500.0)]);
         let crate::doc::Kind::Frame { children, .. } = &s.pages[1].children[0].kind else {
             panic!()
         };
-        assert!(
-            children
-                .iter()
-                .any(|c| c.style.fills.iter().any(|f| f.kind == FillKind::Image))
-        );
+        assert!(children.iter().any(|c| c.style.fills.iter().any(|f| f.kind == FillKind::Image)));
         assert!(children.len() > 20, "{}", children.len());
     }
 }

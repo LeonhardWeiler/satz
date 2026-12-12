@@ -214,30 +214,19 @@ mod tests {
 
     fn frames(d: &Doc, ids: &[String]) -> Vec<[f64; 4]> {
         let pg = page(d);
-        ids.iter()
-            .map(|id| frame(pg.children.iter().find(|n| &n.id == id).unwrap()))
-            .collect()
+        ids.iter().map(|id| frame(pg.children.iter().find(|n| &n.id == id).unwrap())).collect()
     }
 
     fn align(d: &mut Doc, ids: &[String], how: Alignment) {
-        d.apply(Command::Align {
-            ids: ids.to_vec(),
-            how,
-        })
-        .unwrap();
+        d.apply(Command::Align { ids: ids.to_vec(), how }).unwrap();
     }
 
     #[test]
     fn spacing_lines_layers_up_from_the_first_with_the_gap_between() {
         let (mut d, p) = empty();
         let ids = rects(&mut d, &p);
-        let space = |d: &mut Doc, gap| {
-            d.apply(Command::Space {
-                ids: ids.clone(),
-                vertical: false,
-                gap,
-            })
-        };
+        let space =
+            |d: &mut Doc, gap| d.apply(Command::Space { ids: ids.clone(), vertical: false, gap });
         space(&mut d, 4.0).unwrap();
         let xs: Vec<f64> = frames(&d, &ids).iter().map(|f| f[0]).collect();
         assert_eq!(xs, [10.0, 34.0, 63.0, 97.0]);
@@ -301,14 +290,7 @@ mod tests {
     fn a_locked_layer_stays_and_the_rest_moves_as_one_undo_step() {
         let (mut d, p) = empty();
         let ids = rects(&mut d, &p);
-        set(
-            &mut d,
-            &ids[1],
-            Props {
-                locked: Some(true),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &ids[1], Props { locked: Some(true), ..Props::default() });
         let before = frames(&d, &ids);
         align(&mut d, &ids, Alignment::Left);
         let f = frames(&d, &ids);

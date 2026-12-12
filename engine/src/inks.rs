@@ -17,18 +17,10 @@ pub struct Inks {
 
 impl Inks {
     pub fn new(ops: &[Op], ppi: f32) -> Option<Inks> {
-        let Some(&Op::Page {
-            width,
-            height,
-            bleed,
-        }) = ops.first()
-        else {
+        let Some(&Op::Page { width, height, bleed }) = ops.first() else {
             return None;
         };
-        let (ops, rect) = (
-            &ops[1..],
-            [-bleed, -bleed, width + 2.0 * bleed, height + 2.0 * bleed],
-        );
+        let (ops, rect) = (&ops[1..], [-bleed, -bleed, width + 2.0 * bleed, height + 2.0 * bleed]);
         let found = std::cell::RefCell::new(Vec::new());
         let overprint = std::cell::Cell::new(false);
         recolor(ops, &|c, ink, over| {
@@ -41,10 +33,8 @@ impl Inks {
         let mut spots = found.into_inner();
         spots.sort_by(|a, b| a.0.cmp(&b.0));
         spots.dedup_by(|a, b| a.0 == b.0);
-        let inks: Vec<Option<&str>> = [None; 4]
-            .into_iter()
-            .chain(spots.iter().map(|s| Some(s.0.as_str())))
-            .collect();
+        let inks: Vec<Option<&str>> =
+            [None; 4].into_iter().chain(spots.iter().map(|s| Some(s.0.as_str()))).collect();
         let (mut w, mut h, mut plates) = (0, 0, Vec::new());
         let size = if overprint.get() { 1 } else { 3 };
         for (n, chunk) in inks.chunks(size).enumerate() {
@@ -61,12 +51,7 @@ impl Inks {
             let images = |id, size| plate(id, size, pick);
             let recolored = recolor(ops, &|c, ink, over| {
                 let v = [0, 1, 2].map(|k| cover(c, ink, k));
-                [
-                    v[0],
-                    v[1],
-                    v[2],
-                    if over && v[0] == 0.0 { 0.0 } else { c[3] },
-                ]
+                [v[0], v[1], v[2], if over && v[0] == 0.0 { 0.0 } else { c[3] }]
             });
             let px = rasterize(&recolored, rect, ppi, &images)?;
             (w, h) = (px.width(), px.height());
@@ -97,17 +82,8 @@ impl Inks {
             .zip(printed.chunks(3))
             .map(|(a, b)| apart(rgb_of(a), rgb_of(b)))
             .collect();
-        let gamut = rgb
-            .chunks(4)
-            .map(|p| p[3] > 127 && far[index[&[p[0], p[1], p[2]]]])
-            .collect();
-        Some(Inks {
-            width: w,
-            height: h,
-            spots,
-            plates,
-            gamut,
-        })
+        let gamut = rgb.chunks(4).map(|p| p[3] > 127 && far[index[&[p[0], p[1], p[2]]]]).collect();
+        Some(Inks { width: w, height: h, spots, plates, gamut })
     }
 
     fn totals(&self) -> impl Iterator<Item = f32> + '_ {
@@ -137,10 +113,7 @@ impl Inks {
     }
 
     pub fn max(&self) -> Vec<f32> {
-        self.plates
-            .iter()
-            .map(|p| f32::from(p.iter().copied().max().unwrap_or(0)) / 2.55)
-            .collect()
+        self.plates.iter().map(|p| f32::from(p.iter().copied().max().unwrap_or(0)) / 2.55).collect()
     }
 
     pub fn coverage(&self) -> Vec<f32> {
@@ -155,11 +128,8 @@ impl Inks {
             let cmyk: Vec<u8> = (0..n)
                 .flat_map(|i| {
                     let mut c = [0.0f32; 4];
-                    for (p, plate) in self
-                        .plates
-                        .iter()
-                        .enumerate()
-                        .filter(|(p, _)| on & 1 << p != 0)
+                    for (p, plate) in
+                        self.plates.iter().enumerate().filter(|(p, _)| on & 1 << p != 0)
                     {
                         let v = unit(plate[i]);
                         let alt = if p < 4 {

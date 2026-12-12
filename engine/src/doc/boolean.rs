@@ -150,9 +150,7 @@ fn faces(path: &[f32]) -> Res<Vec<(BezPath, Point)>> {
     for (h, e) in edges.iter().enumerate() {
         let Some((f, _)) = ends(e) else { continue };
         let d = f.eval(0.01) - f.start();
-        out.entry(key(&same, f.start()))
-            .or_default()
-            .push((d.y.atan2(d.x), h));
+        out.entry(key(&same, f.start())).or_default().push((d.y.atan2(d.x), h));
     }
     for v in out.values_mut() {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -191,11 +189,7 @@ fn faces(path: &[f32]) -> Res<Vec<(BezPath, Point)>> {
 
 fn area(faces: &[(BezPath, Point)], at: Point) -> Res<BezPath> {
     let up = |b: &BezPath| {
-        if b.area() < 0.0 {
-            b.reverse_subpaths()
-        } else {
-            b.clone()
-        }
+        if b.area() < 0.0 { b.reverse_subpaths() } else { b.clone() }
     };
     let (ins, outs): (Vec<_>, Vec<_>) = faces
         .iter()
@@ -245,9 +239,7 @@ pub(super) fn follow(old: &[f32], new: &[f32], seeds: &[f32]) -> Vec<f32> {
     for (_, s) in geom::segments(seeds) {
         let seed = Point::new(s[0].into(), s[1].into());
         let to = area(&was, seed).ok().and_then(|a| {
-            let near = found
-                .iter()
-                .filter(|(_, b)| b.bounding_box().overlaps(a.bounding_box()));
+            let near = found.iter().filter(|(_, b)| b.bounding_box().overlaps(a.bounding_box()));
             near.map(|(p, b)| (overlap(&a, b), *p, b))
                 .filter(|o| o.0 > 0.0)
                 .max_by(|x, y| x.0.total_cmp(&y.0))
@@ -261,10 +253,7 @@ pub(super) fn follow(old: &[f32], new: &[f32], seeds: &[f32]) -> Vec<f32> {
 
 impl Doc {
     pub(super) fn lines_of(&self, id: TreeID) -> Res<Vec<f32>> {
-        let unturn = geom::invert(geom::rotation(
-            num(&self.meta(id), "rotation"),
-            self.bounds(id),
-        ));
+        let unturn = geom::invert(geom::rotation(num(&self.meta(id), "rotation"), self.bounds(id)));
         Ok(geom::map(&self.outline_of(id)?, |q| {
             geom::apply(unturn, q.map(f64::from)).map(|v| v as f32)
         }))
@@ -299,9 +288,7 @@ impl Doc {
             let all = bez(&lines);
             for &(_, p) in &faces {
                 if all.winding(p) == 0
-                    || seeds
-                        .iter()
-                        .any(|s| area(&faces, *s).is_ok_and(|a| a.winding(p) != 0))
+                    || seeds.iter().any(|s| area(&faces, *s).is_ok_and(|a| a.winding(p) != 0))
                 {
                     continue;
                 }
@@ -315,16 +302,10 @@ impl Doc {
             None => seeds.push(at),
         }
         let scale = |v: f64, from: f32, size: f32| {
-            if size > 0.0 {
-                (v as f32 - from) / size
-            } else {
-                0.0
-            }
+            if size > 0.0 { (v as f32 - from) / size } else { 0.0 }
         };
-        let areas: Vec<f32> = seeds
-            .iter()
-            .flat_map(|p| [MOVE, scale(p.x, l, w), scale(p.y, t, h)])
-            .collect();
+        let areas: Vec<f32> =
+            seeds.iter().flat_map(|p| [MOVE, scale(p.x, l, w), scale(p.y, t, h)]).collect();
         let fills = if areas.is_empty() {
             Vec::new()
         } else if fills.iter().any(|f| f.visible) {
@@ -332,13 +313,7 @@ impl Doc {
         } else {
             vec![Fill::solid(Color::gray(self.color_mode()))]
         };
-        self.set(
-            id,
-            Props {
-                fills: Some(fills),
-                ..Props::default()
-            },
-        )?;
+        self.set(id, Props { fills: Some(fills), ..Props::default() })?;
         m.insert("areas", loro(areas)?)?;
         Ok(vec![])
     }
@@ -360,12 +335,7 @@ impl Doc {
                 return Err(Error::BooleanPages);
             }
         }
-        let parent = |id: TreeID| {
-            self.tree
-                .parent(id)
-                .and_then(parent_node)
-                .ok_or(Error::NoParent)
-        };
+        let parent = |id: TreeID| self.tree.parent(id).and_then(parent_node).ok_or(Error::NoParent);
         let mut shapes = Vec::new();
         for &id in &ids {
             let turn = self.turn(parent(id)?);
@@ -407,10 +377,7 @@ mod tests {
         let combine = |d: &mut Doc, op| {
             let a = create(d, &p, NewKind::Rect, [0.0, 0.0, 20.0, 20.0]);
             let b = create(d, &p, NewKind::Ellipse, [10.0, 10.0, 20.0, 20.0]);
-            let out = d.apply(Command::Boolean {
-                ids: vec![b.clone(), a.clone()],
-                op,
-            });
+            let out = d.apply(Command::Boolean { ids: vec![b.clone(), a.clone()], op });
             (a, out)
         };
         for (op, inside, outside) in [
@@ -425,26 +392,16 @@ mod tests {
             let kids = &s.pages[0].children;
             assert_eq!(ids(kids), std::slice::from_ref(&a));
             assert!(matches!(&kids[0].kind, Kind::Shape(Shape::Path { .. })));
-            assert_eq!(
-                hits(&d, inside[0], inside[1], 0.0),
-                std::slice::from_ref(&a),
-                "{op:?}"
-            );
+            assert_eq!(hits(&d, inside[0], inside[1], 0.0), std::slice::from_ref(&a), "{op:?}");
             assert!(hits(&d, outside[0], outside[1], 0.0).is_empty(), "{op:?}");
             d.apply(Command::Delete { ids: vec![a] }).unwrap();
         }
         let far = create(&mut d, &p, NewKind::Rect, [100.0, 100.0, 5.0, 5.0]);
         let near = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 5.0, 5.0]);
-        let disjoint = Command::Boolean {
-            ids: vec![far.clone(), near],
-            op: BooleanOp::Intersect,
-        };
+        let disjoint = Command::Boolean { ids: vec![far.clone(), near], op: BooleanOp::Intersect };
         assert_eq!(d.apply(disjoint).err(), Some(Error::BooleanEmpty));
         let t = text(&mut d, "Hi");
-        let with_text = Command::Boolean {
-            ids: vec![far, t],
-            op: BooleanOp::Union,
-        };
+        let with_text = Command::Boolean { ids: vec![far, t], op: BooleanOp::Union };
         assert_eq!(d.apply(with_text).err(), Some(Error::BooleanNotShape));
     }
 
@@ -453,21 +410,7 @@ mod tests {
         let (mut d, p) = empty();
         let v = create(&mut d, &p, NewKind::Path, [0.0, 0.0, 1.0, 1.0]);
         let square = |x: f32| {
-            [
-                MOVE,
-                x,
-                x,
-                LINE,
-                x + 20.0,
-                x,
-                LINE,
-                x + 20.0,
-                x + 20.0,
-                LINE,
-                x,
-                x + 20.0,
-                CLOSE,
-            ]
+            [MOVE, x, x, LINE, x + 20.0, x, LINE, x + 20.0, x + 20.0, LINE, x, x + 20.0, CLOSE]
         };
         let path = [
             square(0.0).as_slice(),
@@ -478,17 +421,9 @@ mod tests {
             &[MOVE, 45.0, 15.0, LINE, 60.0, 0.0],
         ]
         .concat();
-        d.apply(Command::SetPath {
-            id: v.clone(),
-            path,
-        })
-        .unwrap();
+        d.apply(Command::SetPath { id: v.clone(), path }).unwrap();
         let mut fill = |x, y| {
-            d.apply(Command::FillArea {
-                id: v.clone(),
-                x,
-                y,
-            })?;
+            d.apply(Command::FillArea { id: v.clone(), x, y })?;
             assert_eq!(d.snapshot().pages[0].children.len(), 1);
             Ok::<_, Error>(
                 page_ops(&d)
@@ -558,20 +493,11 @@ mod tests {
                 70.0,
                 105.0,
             ];
-            d.apply(Command::SetPath {
-                id: v.clone(),
-                path,
-            })
-            .unwrap();
+            d.apply(Command::SetPath { id: v.clone(), path }).unwrap();
         };
         shape(&mut d, 0.0);
         for [x, y] in [[20.0, 20.0], [80.0, 80.0]] {
-            d.apply(Command::FillArea {
-                id: v.clone(),
-                x,
-                y,
-            })
-            .unwrap();
+            d.apply(Command::FillArea { id: v.clone(), x, y }).unwrap();
         }
         for i in 0..100 {
             shape(&mut d, (i as f32 * 0.37).sin() * 40.0);
@@ -606,12 +532,7 @@ mod tests {
             .concat(),
         })
         .unwrap();
-        d.apply(Command::FillArea {
-            id: v.clone(),
-            x: 5.0,
-            y: 5.0,
-        })
-        .unwrap();
+        d.apply(Command::FillArea { id: v.clone(), x: 5.0, y: 5.0 }).unwrap();
         let fills = |d: &Doc| {
             page_ops(d)
                 .iter()
@@ -622,11 +543,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(fills(&d), [[10.0, 0.0, 10.0, 20.0]]);
-        d.apply(Command::Flip {
-            id: v.clone(),
-            vertical: false,
-        })
-        .unwrap();
+        d.apply(Command::Flip { id: v.clone(), vertical: false }).unwrap();
         assert_eq!(fills(&d), [[0.0, 0.0, 10.0, 20.0]]);
         d.apply(Command::SetPath {
             id: v,

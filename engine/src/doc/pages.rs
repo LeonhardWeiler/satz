@@ -99,16 +99,8 @@ impl DateFormat {
 
 impl Section {
     fn check(&self) -> Res<()> {
-        let max = if self.style == Numbering::Arabic {
-            9999
-        } else {
-            3999
-        };
-        if (1..=max).contains(&self.start) {
-            Ok(())
-        } else {
-            Err(Error::SectionStart { max })
-        }
+        let max = if self.style == Numbering::Arabic { 9999 } else { 3999 };
+        if (1..=max).contains(&self.start) { Ok(()) } else { Err(Error::SectionStart { max }) }
     }
 }
 
@@ -206,15 +198,8 @@ impl Doc {
     pub(super) fn places(&self) -> Vec<Place> {
         let pages = self.pages();
         let facing = self.facing_pages();
-        let mut out: Vec<Place> = pages
-            .iter()
-            .map(|&id| Place {
-                id,
-                spread: 0,
-                side: None,
-                x: 0.0,
-            })
-            .collect();
+        let mut out: Vec<Place> =
+            pages.iter().map(|&id| Place { id, spread: 0, side: None, x: 0.0 }).collect();
         for (k, s) in spreads(pages.len(), facing).iter().enumerate() {
             for (j, &i) in s.iter().enumerate() {
                 let side = facing.then_some(match (s.len(), i, j) {
@@ -270,10 +255,7 @@ impl Doc {
 
     pub(super) fn left_pages(&self) -> Vec<TreeID> {
         let places = self.places().into_iter();
-        places
-            .filter(|p| p.side == Some(Side::Left))
-            .map(|p| p.id)
-            .collect()
+        places.filter(|p| p.side == Some(Side::Left)).map(|p| p.id).collect()
     }
 
     pub(super) fn relink(&self, pages: &[TreeID], m: TreeID, from: TreeID, to: TreeID) -> Res<()> {
@@ -304,16 +286,12 @@ impl Doc {
 
     pub(super) fn pages(&self) -> Vec<TreeID> {
         let roots = self.tree.roots().into_iter();
-        roots
-            .filter(|&r| self.kind(r) == Some(NodeKind::Page))
-            .collect()
+        roots.filter(|&r| self.kind(r) == Some(NodeKind::Page)).collect()
     }
 
     pub(super) fn masters(&self) -> Vec<TreeID> {
         let roots = self.tree.roots().into_iter();
-        roots
-            .filter(|&r| self.kind(r) == Some(NodeKind::Master))
-            .collect()
+        roots.filter(|&r| self.kind(r) == Some(NodeKind::Master)).collect()
     }
 
     pub(super) fn page(&self, id: &str) -> Res<TreeID> {
@@ -332,10 +310,7 @@ impl Doc {
         let t = TreeID::try_from(id)?;
         match self.tree.parent(t) {
             Some(TreeParentId::Root) if self.kind(t) == Some(kind) => Ok(t),
-            _ => Err(Error::NotFound {
-                what: kind.as_str(),
-                id: id.into(),
-            }),
+            _ => Err(Error::NotFound { what: kind.as_str(), id: id.into() }),
         }
     }
 
@@ -354,9 +329,7 @@ impl Doc {
     }
 
     pub(super) fn override_of(&self, id: TreeID) -> Option<String> {
-        value(&self.meta(id), OVERRIDE_OF)
-            .and_then(|v| v.into_string().ok())
-            .map(|s| s.to_string())
+        value(&self.meta(id), OVERRIDE_OF).and_then(|v| v.into_string().ok()).map(|s| s.to_string())
     }
 
     pub(super) fn detached(&self, p: TreeID) -> Vec<String> {
@@ -364,14 +337,10 @@ impl Doc {
     }
 
     pub(super) fn set_document(&self, s: &Settings) -> Res<Vec<String>> {
-        if s.raster_ppi
-            .is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi))
-        {
+        if s.raster_ppi.is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi)) {
             return Err(Error::RasterPpi);
         }
-        if s.image_ppi
-            .is_some_and(|ppi| ppi != 0.0 && !(72.0..=2400.0).contains(&ppi))
-        {
+        if s.image_ppi.is_some_and(|ppi| ppi != 0.0 && !(72.0..=2400.0).contains(&ppi)) {
             return Err(Error::ImagePpi);
         }
         if s.jpeg_quality.is_some_and(|q| q > 100) {
@@ -508,11 +477,7 @@ impl Doc {
             for (n, [x, y, w, h]) in frames {
                 self.resize(n, [x * sx, y * sy, w * sx, h * sy], false)?;
                 let m = self.meta(n);
-                let gap = if self.layout(n).direction == Direction::Horizontal {
-                    sx
-                } else {
-                    sy
-                };
+                let gap = if self.layout(n).direction == Direction::Horizontal { sx } else { sy };
                 for (k, by) in [
                     ("gap", gap),
                     ("paddingTop", sy),
@@ -572,10 +537,7 @@ impl Doc {
     }
 
     pub(super) fn delete_pages(&self, ids: &[String]) -> Res<Vec<String>> {
-        let pages = ids
-            .iter()
-            .map(|id| self.page(id))
-            .collect::<Res<Vec<_>>>()?;
+        let pages = ids.iter().map(|id| self.page(id)).collect::<Res<Vec<_>>>()?;
         if (1..pages.len()).any(|i| pages[..i].contains(&pages[i])) {
             return Err(Error::PageTwice);
         }
@@ -592,13 +554,7 @@ impl Doc {
         let master = ids.first().is_some_and(|id| self.master(id).is_ok());
         let moving = ids
             .iter()
-            .map(|id| {
-                if master {
-                    self.master(id)
-                } else {
-                    self.page(id)
-                }
-            })
+            .map(|id| if master { self.master(id) } else { self.page(id) })
             .collect::<Res<Vec<_>>>()?;
         if (1..moving.len()).any(|i| moving[..i].contains(&moving[i])) {
             return Err(Error::PageTwice);
@@ -638,10 +594,7 @@ impl Doc {
         if layers {
             let detached = self.detached(like);
             let under = self.master_of(like).map_or_default(|o| self.children(o));
-            let left = self
-                .places()
-                .iter()
-                .any(|q| q.id == like && q.side == Some(Side::Left));
+            let left = self.places().iter().any(|q| q.id == like && q.side == Some(Side::Left));
             let dx = if left { -num(&from, "width") } else { 0.0 };
             let mut clips = Vec::new();
             for (c, dx) in under
@@ -666,11 +619,7 @@ impl Doc {
 
     pub(super) fn set_master(&self, id: &str, name: String) -> Res<Vec<String>> {
         let m = self.master(id)?;
-        if self
-            .masters()
-            .into_iter()
-            .any(|o| o != m && self.name(o) == name)
-        {
+        if self.masters().into_iter().any(|o| o != m && self.name(o) == name) {
             return Err(Error::MasterExists { name });
         }
         self.meta(m).insert("name", name)?;
@@ -678,10 +627,7 @@ impl Doc {
     }
 
     pub(super) fn delete_masters(&self, ids: &[String]) -> Res<Vec<String>> {
-        let masters = ids
-            .iter()
-            .map(|id| self.master(id))
-            .collect::<Res<Vec<_>>>()?;
+        let masters = ids.iter().map(|id| self.master(id)).collect::<Res<Vec<_>>>()?;
         if (1..masters.len()).any(|i| masters[..i].contains(&masters[i])) {
             return Err(Error::PageTwice);
         }
@@ -698,10 +644,7 @@ impl Doc {
     }
 
     pub(super) fn use_master(&self, pages: &[String], master: Option<String>) -> Res<Vec<String>> {
-        let pages = pages
-            .iter()
-            .map(|p| self.page(p))
-            .collect::<Res<Vec<_>>>()?;
+        let pages = pages.iter().map(|p| self.page(p)).collect::<Res<Vec<_>>>()?;
         let m = master.map(|m| self.master(&m)).transpose()?;
         for p in pages {
             if m != self.master_of(p) {
@@ -730,11 +673,7 @@ impl Doc {
         let copy = self.paste(&clip, p.into(), 0)?;
         self.rethread(&[(clip, copy)])?;
         self.meta(copy).insert(OVERRIDE_OF, id.clone())?;
-        if self
-            .places()
-            .iter()
-            .any(|q| q.id == p && q.side == Some(Side::Left))
-        {
+        if self.places().iter().any(|q| q.id == p && q.side == Some(Side::Left)) {
             let [x, y, w, h] = self.bounds(copy);
             self.set_frame(copy, [x + num(&self.meta(master), "width"), y, w, h])?;
         }
@@ -784,27 +723,16 @@ mod tests {
         let (mut d, p1) = empty();
         let p2 = add_page(&mut d, Some(&p1));
         let m = d
-            .apply(Command::AddMaster {
-                like: Some(p1.clone()),
-                layers: false,
-            })
+            .apply(Command::AddMaster { like: Some(p1.clone()), layers: false })
             .unwrap()
             .remove(0);
         let set = |d: &mut Doc, pages: Vec<String>| {
-            d.apply(Command::UseMaster {
-                pages,
-                master: Some(m.clone()),
-            })
+            d.apply(Command::UseMaster { pages, master: Some(m.clone()) })
         };
         assert!(set(&mut d, vec![p1.clone(), "nope".into()]).is_err());
         assert!(d.snapshot().pages.iter().all(|p| p.master.is_none()));
         set(&mut d, vec![p1, p2]).unwrap();
-        assert!(
-            d.snapshot()
-                .pages
-                .iter()
-                .all(|p| p.master.as_ref() == Some(&m))
-        );
+        assert!(d.snapshot().pages.iter().all(|p| p.master.as_ref() == Some(&m)));
     }
 
     #[test]
@@ -813,9 +741,7 @@ mod tests {
         let p2 = add_page(&mut d, Some(&p1));
         let p3 = add_page(&mut d, Some(&p2));
         let del = |d: &mut Doc, ids: &[&String]| {
-            d.apply(Command::DeletePages {
-                ids: ids.iter().map(|&s| s.clone()).collect(),
-            })
+            d.apply(Command::DeletePages { ids: ids.iter().map(|&s| s.clone()).collect() })
         };
         assert_eq!(del(&mut d, &[&p1, &p2, &p3]).err(), Some(Error::LastPage));
         assert_eq!(del(&mut d, &[&p1, &p1]).err(), Some(Error::PageTwice));
@@ -856,8 +782,7 @@ mod tests {
                 ..Settings::default()
             })
         };
-        d.apply(set(Some(Preset::Screen), Some(false), Some(false)))
-            .unwrap();
+        d.apply(set(Some(Preset::Screen), Some(false), Some(false))).unwrap();
         assert_eq!(export(&d), (Preset::Screen, false, false));
         d.apply(Command::Undo).unwrap();
         assert_eq!(export(&d), (Preset::X4, true, true));
@@ -874,10 +799,7 @@ mod tests {
             })
         };
         assert_eq!(d.apply(x1a(None)).err(), Some(Error::PdfX1aNeedsCmyk));
-        assert_eq!(
-            d.apply(x1a(Some(ColorMode::Rgb))).err(),
-            Some(Error::PdfX1aNeedsCmyk)
-        );
+        assert_eq!(d.apply(x1a(Some(ColorMode::Rgb))).err(), Some(Error::PdfX1aNeedsCmyk));
         assert_eq!(d.snapshot().preset, Preset::X4);
         d.apply(x1a(Some(ColorMode::Cmyk))).unwrap();
         assert_eq!(d.snapshot().preset, Preset::X1a);
@@ -904,20 +826,11 @@ mod tests {
         let p2 = add_page(&mut d, Some(&p1));
         assert_eq!(page_ids(&d), [&p1, &p2, &p3].map(String::clone));
         let s = d.snapshot();
-        assert_eq!(
-            [s.pages[1].width, s.pages[1].height, s.pages[1].bleed],
-            [100.0, 200.0, 5.0]
-        );
-        assert_eq!(
-            s.pages[1].children,
-            [] as [std::rc::Rc<crate::doc::draw::Node>; 0]
-        );
+        assert_eq!([s.pages[1].width, s.pages[1].height, s.pages[1].bleed], [100.0, 200.0, 5.0]);
+        assert_eq!(s.pages[1].children, [] as [std::rc::Rc<crate::doc::draw::Node>; 0]);
         let r = create(&mut d, &p3, NewKind::Rect, [1.0, 2.0, 3.0, 4.0]);
         let move_pages = |d: &mut Doc, ids: [&String; 2], index| {
-            d.apply(Command::MovePages {
-                ids: ids.map(String::clone).to_vec(),
-                index,
-            })
+            d.apply(Command::MovePages { ids: ids.map(String::clone).to_vec(), index })
         };
         move_pages(&mut d, [&p3, &p2], 0).unwrap();
         assert_eq!(page_ids(&d), [&p3, &p2, &p1].map(String::clone));
@@ -925,60 +838,29 @@ mod tests {
         assert_eq!(page_ids(&d), [&p2, &p3, &p1].map(String::clone));
         move_pages(&mut d, [&p1, &p2], 1).unwrap();
         assert_eq!(page_ids(&d), [&p3, &p1, &p2].map(String::clone));
-        assert_eq!(
-            move_pages(&mut d, [&p1, &p1], 0).err(),
-            Some(Error::PageTwice)
-        );
+        assert_eq!(move_pages(&mut d, [&p1, &p1], 0).err(), Some(Error::PageTwice));
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(page_ids(&d), [&p1, &p2, &p3].map(String::clone));
-        d.apply(Command::DeletePages {
-            ids: vec![p3.clone()],
-        })
-        .unwrap();
+        d.apply(Command::DeletePages { ids: vec![p3.clone()] }).unwrap();
         assert_eq!(page_ids(&d), [&p1, &p2].map(String::clone));
         assert_eq!(
-            d.apply(Command::Delete {
-                ids: vec![r.clone()]
-            })
-            .err(),
-            Some(Error::NotFound {
-                what: "node",
-                id: r.clone()
-            })
+            d.apply(Command::Delete { ids: vec![r.clone()] }).err(),
+            Some(Error::NotFound { what: "node", id: r.clone() })
         );
         d.apply(Command::Undo).unwrap();
         assert_eq!(page_ids(&d), [&p1, &p2, &p3].map(String::clone));
+        assert_eq!(ids(&d.snapshot().pages[2].children), std::slice::from_ref(&r));
+        d.apply(Command::DeletePages { ids: vec![p1.clone()] }).unwrap();
+        d.apply(Command::DeletePages { ids: vec![p2.clone()] }).unwrap();
         assert_eq!(
-            ids(&d.snapshot().pages[2].children),
-            std::slice::from_ref(&r)
-        );
-        d.apply(Command::DeletePages {
-            ids: vec![p1.clone()],
-        })
-        .unwrap();
-        d.apply(Command::DeletePages {
-            ids: vec![p2.clone()],
-        })
-        .unwrap();
-        assert_eq!(
-            d.apply(Command::DeletePages {
-                ids: vec![p3.clone()]
-            })
-            .err(),
+            d.apply(Command::DeletePages { ids: vec![p3.clone()] }).err(),
             Some(Error::LastPage)
         );
         assert_eq!(
-            d.apply(Command::MovePages {
-                ids: vec![r.clone()],
-                index: 0
-            })
-            .err(),
-            Some(Error::NotFound {
-                what: "page",
-                id: r
-            })
+            d.apply(Command::MovePages { ids: vec![r.clone()], index: 0 }).err(),
+            Some(Error::NotFound { what: "page", id: r })
         );
         assert_eq!(
             d.apply(Command::SetPage {
@@ -989,62 +871,33 @@ mod tests {
                 scale: false,
             })
             .err(),
-            Some(Error::OutOfRange {
-                what: "page width",
-                lo: 1.0,
-                hi: MAX_PAGE
-            })
+            Some(Error::OutOfRange { what: "page width", lo: 1.0, hi: MAX_PAGE })
         );
     }
 
     #[test]
     fn layout_grids_are_set_per_page_and_new_pages_take_them_over() {
         let (mut d, p) = empty();
-        let grids = vec![Grid {
-            kind: GridKind::Columns,
-            count: 4,
-            gutter: 10.0,
-            margin: 20.0,
-            size: 0.0,
-        }];
-        d.apply(Command::SetGrids {
-            id: p.clone(),
-            grids: grids.clone(),
-        })
-        .unwrap();
+        let grids =
+            vec![Grid { kind: GridKind::Columns, count: 4, gutter: 10.0, margin: 20.0, size: 0.0 }];
+        d.apply(Command::SetGrids { id: p.clone(), grids: grids.clone() }).unwrap();
         let q = add_page(&mut d, Some(&p));
         let s = d.snapshot();
         assert_eq!(s.pages[0].grids, grids);
         assert_eq!(s.pages.iter().find(|x| x.id == q).unwrap().grids, grids);
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
-        assert_eq!(
-            d.snapshot().pages[0].grids,
-            [] as [crate::doc::pages::Grid; 0]
-        );
+        assert_eq!(d.snapshot().pages[0].grids, [] as [crate::doc::pages::Grid; 0]);
     }
 
     #[test]
     fn guides_are_set_per_page_and_need_finite_positions() {
         let (mut d, p) = empty();
-        let guides = Guides {
-            x: vec![10.0],
-            y: vec![20.0, 30.0],
-        };
-        d.apply(Command::SetGuides {
-            id: p.clone(),
-            guides: guides.clone(),
-        })
-        .unwrap();
+        let guides = Guides { x: vec![10.0], y: vec![20.0, 30.0] };
+        d.apply(Command::SetGuides { id: p.clone(), guides: guides.clone() }).unwrap();
         assert_eq!(d.snapshot().pages[0].guides, guides);
-        let bad = Guides {
-            x: vec![f64::NAN],
-            y: vec![],
-        };
-        assert_eq!(
-            d.apply(Command::SetGuides { id: p, guides: bad }).err(),
-            Some(Error::Guides)
-        );
+        let bad = Guides { x: vec![f64::NAN], y: vec![] };
+        assert_eq!(d.apply(Command::SetGuides { id: p, guides: bad }).err(), Some(Error::Guides));
     }
 
     #[test]
@@ -1052,11 +905,7 @@ mod tests {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [10.0, 20.0, 30.0, 40.0]);
         let t = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 100.0, 100.0]);
-        d.apply(Command::SetText {
-            id: t.clone(),
-            text: "Hi".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: t.clone(), text: "Hi".into() }).unwrap();
         format(&mut d, &t, None, sized(20.0)).unwrap();
         let [w, h] = [page(&d).width, page(&d).height];
         d.apply(Command::SetPage {
@@ -1095,14 +944,7 @@ mod tests {
                 ..Props::default()
             },
         );
-        set(
-            &mut d,
-            &r,
-            Props {
-                sizing: sizing(Size::Fill, Size::Fixed),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { sizing: sizing(Size::Fill, Size::Fixed), ..Props::default() });
         assert_eq!(frames(&d, &f)[0], [10.0, 10.0, 30.0, 34.0]);
         let [w, h] = [page(&d).width, page(&d).height];
         d.apply(Command::SetPage {
@@ -1115,17 +957,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             frames(&d, &f),
-            [
-                [20.0, 20.0, 60.0, 68.0],
-                [30.0, 30.0, 40.0, 20.0],
-                [30.0, 58.0, 40.0, 20.0]
-            ]
+            [[20.0, 20.0, 60.0, 68.0], [30.0, 30.0, 40.0, 20.0], [30.0, 58.0, 40.0, 20.0]]
         );
         assert_eq!(node_sizing(&d, &f), sizing(Size::Hug, Size::Hug).unwrap());
-        assert_eq!(
-            node_sizing(&d, &r),
-            sizing(Size::Fill, Size::Fixed).unwrap()
-        );
+        assert_eq!(node_sizing(&d, &r), sizing(Size::Fill, Size::Fixed).unwrap());
     }
 
     #[test]
@@ -1139,14 +974,7 @@ mod tests {
         let p3 = add_page(&mut d, None);
         let p4 = add_page(&mut d, None);
         let s = d.snapshot();
-        assert_eq!(
-            s.spreads,
-            [
-                vec![p1.clone()],
-                vec![p2.clone(), p3.clone()],
-                vec![p4.clone()]
-            ]
-        );
+        assert_eq!(s.spreads, [vec![p1.clone()], vec![p2.clone(), p3.clone()], vec![p4.clone()]]);
         assert_eq!(sides(&d), [Right, Left, Right, Left].map(Some));
         facing(&mut d, false);
         let s = d.snapshot();
@@ -1198,25 +1026,14 @@ mod tests {
         let g = create(&mut d, &p2, NewKind::Frame, [95.0, 5.0, 20.0, 10.0]);
         let r = create(&mut d, &g, NewKind::Rect, [96.0, 6.0, 2.0, 2.0]);
         let mv = |d: &mut Doc, to: &str| {
-            d.apply(Command::Move {
-                ids: vec![g.clone()],
-                parent: to.into(),
-                index: 0,
-            })
-            .unwrap()
+            d.apply(Command::Move { ids: vec![g.clone()], parent: to.into(), index: 0 }).unwrap()
         };
         mv(&mut d, &p3);
         let s = d.snapshot();
         assert_eq!(frame(&s.pages[2].children[0]), [-5.0, 5.0, 20.0, 10.0]);
-        assert_eq!(
-            frame(&children(&s.pages[2].children[0])[0]),
-            [-4.0, 6.0, 2.0, 2.0]
-        );
+        assert_eq!(frame(&children(&s.pages[2].children[0])[0]), [-4.0, 6.0, 2.0, 2.0]);
         mv(&mut d, &p1);
-        assert_eq!(
-            frame(&d.snapshot().pages[0].children[0]),
-            [-5.0, 5.0, 20.0, 10.0]
-        );
+        assert_eq!(frame(&d.snapshot().pages[0].children[0]), [-5.0, 5.0, 20.0, 10.0]);
         let _ = r;
     }
 
@@ -1224,10 +1041,7 @@ mod tests {
     fn a_duplicated_page_follows_its_original_with_copies_of_its_layers() {
         let (mut d, p1) = empty();
         let r = create(&mut d, &p1, NewKind::Rect, [1.0, 2.0, 3.0, 4.0]);
-        let p2 = d
-            .apply(Command::DuplicatePage { id: p1.clone() })
-            .unwrap()
-            .remove(0);
+        let p2 = d.apply(Command::DuplicatePage { id: p1.clone() }).unwrap().remove(0);
         let s = d.snapshot();
         assert_eq!(page_ids(&d), [p1, p2]);
         assert_eq!(frame(&s.pages[1].children[0]), [1.0, 2.0, 3.0, 4.0]);
@@ -1255,14 +1069,9 @@ mod tests {
         let r = create(&mut d, &f, NewKind::Rect, [1.0, 1.0, 2.0, 2.0]);
         d.apply(Command::Copy { ids: vec![r] }).unwrap();
         let paste = |d: &mut Doc, page: &str| {
-            d.apply(Command::Paste {
-                above: vec![],
-                page: Some(page.into()),
-                at: None,
-                into: None,
-            })
-            .unwrap()
-            .remove(0)
+            d.apply(Command::Paste { above: vec![], page: Some(page.into()), at: None, into: None })
+                .unwrap()
+                .remove(0)
         };
         let on2 = paste(&mut d, &p2);
         assert_eq!(ids(&d.snapshot().pages[1].children), [on2]);
@@ -1298,25 +1107,15 @@ mod tests {
         let gone = create(&mut d, &m, NewKind::Rect, [30.0, 0.0, 20.0, 20.0]);
         create(&mut d, &p, NewKind::Ellipse, [5.0, 5.0, 5.0, 5.0]);
         use_master(&mut d, &p, Some(&m)).unwrap();
-        d.apply(Command::Override {
-            page: p.clone(),
-            id: gone,
-        })
-        .unwrap();
+        d.apply(Command::Override { page: p.clone(), id: gone }).unwrap();
         let layers = |d: &mut Doc, like: &str| {
             let id = d
-                .apply(Command::AddMaster {
-                    like: Some(like.into()),
-                    layers: true,
-                })
+                .apply(Command::AddMaster { like: Some(like.into()), layers: true })
                 .unwrap()
                 .remove(0);
             let s = d.snapshot();
             let m = s.masters.iter().find(|o| o.id == id).unwrap();
-            m.children
-                .iter()
-                .map(|n| (n.id.clone(), n.override_of.clone()))
-                .collect::<Vec<_>>()
+            m.children.iter().map(|n| (n.id.clone(), n.override_of.clone())).collect::<Vec<_>>()
         };
         let copy = layers(&mut d, &p);
         assert_eq!(copy.len(), 3);
@@ -1348,36 +1147,15 @@ mod tests {
         assert_eq!(d.master_hit(&p2, 15.0, 15.0, 0.0), None);
         assert_eq!(
             use_master(&mut d, &p1, Some(&p2)).err(),
-            Some(Error::NotFound {
-                what: "master",
-                id: p2.clone()
-            })
+            Some(Error::NotFound { what: "master", id: p2.clone() })
         );
-        assert_eq!(
-            d.apply(Command::AddMaster {
-                like: None,
-                layers: false
-            })
-            .unwrap()
-            .len(),
-            1
-        );
+        assert_eq!(d.apply(Command::AddMaster { like: None, layers: false }).unwrap().len(), 1);
         assert_eq!(d.snapshot().masters[1].name, "B-Master");
-        d.apply(Command::SetMaster {
-            id: m.clone(),
-            name: "Body".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetMaster { id: m.clone(), name: "Body".into() }).unwrap();
         assert_eq!(d.snapshot().masters[0].name, "Body");
         assert_eq!(
-            d.apply(Command::SetMaster {
-                id: m.clone(),
-                name: "B-Master".into(),
-            })
-            .err(),
-            Some(Error::MasterExists {
-                name: "B-Master".into()
-            })
+            d.apply(Command::SetMaster { id: m.clone(), name: "B-Master".into() }).err(),
+            Some(Error::MasterExists { name: "B-Master".into() })
         );
     }
 
@@ -1387,30 +1165,14 @@ mod tests {
         let m = add_master(&mut d);
         use_master(&mut d, &p1, Some(&m)).unwrap();
         add_page(&mut d, Some(&p1));
-        let dup = d
-            .apply(Command::DuplicatePage { id: p1.clone() })
-            .unwrap()
-            .remove(0);
+        let dup = d.apply(Command::DuplicatePage { id: p1.clone() }).unwrap().remove(0);
         let masters = |d: &Doc| -> Vec<Option<String>> {
-            d.build_snapshot()
-                .pages
-                .iter()
-                .map(|p| p.master.clone())
-                .collect()
+            d.build_snapshot().pages.iter().map(|p| p.master.clone()).collect()
         };
-        assert_eq!(
-            masters(&d),
-            [Some(m.clone()), Some(m.clone()), Some(m.clone())]
-        );
+        assert_eq!(masters(&d), [Some(m.clone()), Some(m.clone()), Some(m.clone())]);
         assert_eq!(page_ids(&d)[1], dup);
-        d.apply(Command::DeleteMasters {
-            ids: vec![m.clone()],
-        })
-        .unwrap();
-        assert_eq!(
-            d.snapshot().masters,
-            [] as [std::rc::Rc<crate::doc::draw::Page>; 0]
-        );
+        d.apply(Command::DeleteMasters { ids: vec![m.clone()] }).unwrap();
+        assert_eq!(d.snapshot().masters, [] as [std::rc::Rc<crate::doc::draw::Page>; 0]);
         assert_eq!(masters(&d), [None, None, None]);
         d.apply(Command::Undo).unwrap();
         assert_eq!(masters(&d)[0], Some(m));
@@ -1420,27 +1182,12 @@ mod tests {
     fn masters_are_deleted_together_as_one_step_or_not_at_all() {
         let (mut d, _) = empty();
         let add = |d: &mut Doc| {
-            d.apply(Command::AddMaster {
-                like: None,
-                layers: false,
-            })
-            .unwrap()
-            .remove(0)
+            d.apply(Command::AddMaster { like: None, layers: false }).unwrap().remove(0)
         };
         let (a, b) = (add(&mut d), add(&mut d));
         let count = |d: &Doc| d.snapshot().masters.len();
-        assert!(
-            d.apply(Command::DeleteMasters {
-                ids: vec![a.clone(), "x".into()]
-            })
-            .is_err()
-        );
-        assert!(
-            d.apply(Command::DeleteMasters {
-                ids: vec![a.clone(), a.clone()]
-            })
-            .is_err()
-        );
+        assert!(d.apply(Command::DeleteMasters { ids: vec![a.clone(), "x".into()] }).is_err());
+        assert!(d.apply(Command::DeleteMasters { ids: vec![a.clone(), a.clone()] }).is_err());
         assert_eq!(count(&d), 2);
         d.apply(Command::DeleteMasters { ids: vec![a, b] }).unwrap();
         assert_eq!(count(&d), 0);
@@ -1452,29 +1199,12 @@ mod tests {
     fn masters_move_among_masters_and_not_with_pages() {
         let (mut d, p) = empty();
         let [a, b, c] = [(); 3].map(|()| add_master(&mut d));
-        let order = |d: &Doc| {
-            d.snapshot()
-                .masters
-                .iter()
-                .map(|m| m.id.clone())
-                .collect::<Vec<_>>()
-        };
-        d.apply(Command::MovePages {
-            ids: vec![c.clone(), a.clone()],
-            index: 0,
-        })
-        .unwrap();
+        let order = |d: &Doc| d.snapshot().masters.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
+        d.apply(Command::MovePages { ids: vec![c.clone(), a.clone()], index: 0 }).unwrap();
         assert_eq!(order(&d), [&c, &a, &b].map(String::clone));
         assert_eq!(
-            d.apply(Command::MovePages {
-                ids: vec![b, p.clone()],
-                index: 0
-            })
-            .err(),
-            Some(Error::NotFound {
-                what: "master",
-                id: p
-            })
+            d.apply(Command::MovePages { ids: vec![b, p.clone()], index: 0 }).err(),
+            Some(Error::NotFound { what: "master", id: p })
         );
     }
 
@@ -1485,13 +1215,7 @@ mod tests {
             let [a, b] = [add_master(&mut d), add_master(&mut d)];
             let r = create(&mut d, &a, NewKind::Rect, [0.0, 0.0, 20.0, 20.0]);
             use_master(&mut d, &p, Some(&a)).unwrap();
-            let copy = d
-                .apply(Command::Override {
-                    page: p.clone(),
-                    id: r,
-                })
-                .unwrap()
-                .remove(0);
+            let copy = d.apply(Command::Override { page: p.clone(), id: r }).unwrap().remove(0);
             if delete {
                 d.apply(Command::DeleteMasters { ids: vec![a] }).unwrap();
             } else {
@@ -1515,13 +1239,8 @@ mod tests {
         for p in [&p1, &p2] {
             use_master(&mut d, p, Some(&m)).unwrap();
         }
-        let copy = d
-            .apply(Command::Override {
-                page: p1.clone(),
-                id: r.clone(),
-            })
-            .unwrap()
-            .remove(0);
+        let copy =
+            d.apply(Command::Override { page: p1.clone(), id: r.clone() }).unwrap().remove(0);
         let pg = page(&d);
         assert_eq!(ids(&pg.children), [copy.clone(), top.clone()]);
         assert_eq!(pg.children[0].override_of.as_deref(), Some(r.as_str()));
@@ -1532,31 +1251,16 @@ mod tests {
         assert_eq!(d.master_hit(&p1, 15.0, 15.0, 0.0), None);
         assert_eq!(items(&d.render(&p2)).len(), 1);
         assert_eq!(
-            d.apply(Command::Override {
-                page: p1.clone(),
-                id: top.clone(),
-            })
-            .err(),
+            d.apply(Command::Override { page: p1.clone(), id: top.clone() }).err(),
             Some(Error::NotOnMaster)
         );
-        d.apply(Command::Delete {
-            ids: vec![copy.clone()],
-        })
-        .unwrap();
+        d.apply(Command::Delete { ids: vec![copy.clone()] }).unwrap();
         assert_eq!(items(&page_ops(&d)).len(), 1);
-        d.apply(Command::ResetToMaster {
-            ids: vec![p1.clone()],
-        })
-        .unwrap();
+        d.apply(Command::ResetToMaster { ids: vec![p1.clone()] }).unwrap();
         assert_eq!(page(&d).detached, [] as [std::string::String; 0]);
         assert_eq!(items(&page_ops(&d)).len(), 2);
-        let copy = d
-            .apply(Command::Override {
-                page: p1.clone(),
-                id: r.clone(),
-            })
-            .unwrap()
-            .remove(0);
+        let copy =
+            d.apply(Command::Override { page: p1.clone(), id: r.clone() }).unwrap().remove(0);
         d.apply(Command::ResetToMaster { ids: vec![copy] }).unwrap();
         let pg = page(&d);
         assert_eq!((ids(&pg.children), pg.detached.len()), (vec![top], 0));
@@ -1569,13 +1273,7 @@ mod tests {
         let m = add_master(&mut d);
         let t = fixed_text(&mut d, &m, [0.0, 0.0, 100.0, 100.0]);
         use_master(&mut d, &p, Some(&m)).unwrap();
-        let copy = d
-            .apply(Command::Override {
-                page: p.clone(),
-                id: t,
-            })
-            .unwrap()
-            .remove(0);
+        let copy = d.apply(Command::Override { page: p.clone(), id: t }).unwrap().remove(0);
         let f = fixed_text(&mut d, &p, [0.0, 150.0, 100.0, 100.0]);
         set_text(&mut d, &copy, "Hi");
         thread(&mut d, &copy, &f).unwrap();
@@ -1601,11 +1299,7 @@ mod tests {
     #[test]
     fn a_master_layer_overridden_on_a_left_page_stays_where_the_page_shows_it() {
         let (mut d, [_, p2, _, left, _]) = master_spread();
-        d.apply(Command::Override {
-            page: p2.clone(),
-            id: left.clone(),
-        })
-        .unwrap();
+        d.apply(Command::Override { page: p2.clone(), id: left.clone() }).unwrap();
         let s = d.snapshot();
         assert_eq!(frame(&s.pages[1].children[0]), [10.0, 0.0, 10.0, 10.0]);
         assert_eq!(d.master_hit(&p2, 15.0, 5.0, 0.0), None);
@@ -1624,28 +1318,13 @@ mod tests {
         }
         let copies: Vec<String> = [&p1, &p2]
             .map(|p| {
-                d.apply(Command::Override {
-                    page: p.clone(),
-                    id: r.clone(),
-                })
-                .unwrap()
-                .remove(0)
+                d.apply(Command::Override { page: p.clone(), id: r.clone() }).unwrap().remove(0)
             })
             .into();
-        let master = |d: &Doc| {
-            d.snapshot().masters[0]
-                .children
-                .iter()
-                .map(|n| frame(n))
-                .collect::<Vec<_>>()
-        };
-        let detached = |d: &Doc| {
-            d.snapshot()
-                .pages
-                .iter()
-                .map(|p| p.detached.clone())
-                .collect::<Vec<_>>()
-        };
+        let master =
+            |d: &Doc| d.snapshot().masters[0].children.iter().map(|n| frame(n)).collect::<Vec<_>>();
+        let detached =
+            |d: &Doc| d.snapshot().pages.iter().map(|p| p.detached.clone()).collect::<Vec<_>>();
         let of = |d: &Doc| {
             d.snapshot()
                 .pages
@@ -1654,10 +1333,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         facing(&mut d, true);
-        assert_eq!(
-            master(&d),
-            [[10.0, 0.0, 10.0, 10.0], [-90.0, 0.0, 10.0, 10.0]]
-        );
+        assert_eq!(master(&d), [[10.0, 0.0, 10.0, 10.0], [-90.0, 0.0, 10.0, 10.0]]);
         let l = d.snapshot().masters[0].children[1].id.clone();
         assert_eq!(detached(&d), [vec![r.clone()], vec![l.clone()]]);
         assert_eq!(of(&d), [r.clone(), l]);
@@ -1678,11 +1354,7 @@ mod tests {
         facing(&mut d, true);
         create(&mut d, &m, NewKind::Rect, [-50.0, 0.0, 10.0, 10.0]);
         facing(&mut d, false);
-        let frames: Vec<_> = d.snapshot().masters[0]
-            .children
-            .iter()
-            .map(|n| frame(n))
-            .collect();
+        let frames: Vec<_> = d.snapshot().masters[0].children.iter().map(|n| frame(n)).collect();
         assert_eq!(frames, [[90.0, 0.0, 20.0, 10.0]]);
     }
 
@@ -1712,19 +1384,9 @@ mod tests {
         assert_eq!(run_texts(&d.render(&p3)), ["Page3"]);
         assert_eq!(page(&d).children[0].name, "1");
         assert!(page(&d).children[0].w > 0.0);
-        d.apply(Command::MovePages {
-            ids: vec![p1.clone()],
-            index: 2,
-        })
-        .unwrap();
+        d.apply(Command::MovePages { ids: vec![p1.clone()], index: 2 }).unwrap();
         assert_eq!(run_texts(&d.render(&p1)), ["3"]);
-        let moved = d
-            .snapshot()
-            .pages
-            .iter()
-            .find(|p| p.id == p1)
-            .unwrap()
-            .clone();
+        let moved = d.snapshot().pages.iter().find(|p| p.id == p1).unwrap().clone();
         assert_eq!(moved.children[0].name, "3");
     }
 
@@ -1732,11 +1394,7 @@ mod tests {
     fn a_date_marker_shows_today_in_the_format_of_the_document() {
         let (mut d, p) = empty();
         let t = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
-        d.apply(Command::SetText {
-            id: t,
-            text: format!("on {}", text::DATE),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: t, text: format!("on {}", text::DATE) }).unwrap();
         d.set_today(2026, 3, 9).unwrap();
         assert_eq!(run_texts(&d.render(&p)).concat(), "onMarch 9, 2026");
         assert_eq!(page(&d).children[0].name, "on March 9, 2026");
@@ -1747,11 +1405,8 @@ mod tests {
             (DateFormat::Dotted, "on09.03.2026"),
             (DateFormat::Iso, "on2026-03-09"),
         ] {
-            d.apply(Command::SetDocument(Settings {
-                date_format: Some(f),
-                ..Settings::default()
-            }))
-            .unwrap();
+            d.apply(Command::SetDocument(Settings { date_format: Some(f), ..Settings::default() }))
+                .unwrap();
             assert_eq!(run_texts(&d.render(&p)).concat(), shown);
             assert_eq!(d.snapshot().date_format, f);
         }
@@ -1763,14 +1418,7 @@ mod tests {
         }))
         .unwrap();
         assert!(page(&d).children[0].w > short);
-        assert_eq!(
-            d.set_today(2026, 13, 1).err(),
-            Some(Error::NoDate {
-                y: 2026,
-                m: 13,
-                d: 1
-            })
-        );
+        assert_eq!(d.set_today(2026, 13, 1).err(), Some(Error::NoDate { y: 2026, m: 13, d: 1 }));
     }
 
     #[test]
@@ -1780,17 +1428,9 @@ mod tests {
         let p3 = add_page(&mut d, None);
         for p in [&p1, &p2, &p3] {
             let t = create(&mut d, p, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
-            d.apply(Command::SetText {
-                id: t,
-                text: text::PAGE_NUMBER.to_string(),
-            })
-            .unwrap();
+            d.apply(Command::SetText { id: t, text: text::PAGE_NUMBER.to_string() }).unwrap();
         }
-        let section = |start, style| Section {
-            start,
-            style,
-            prefix: "A-".into(),
-        };
+        let section = |start, style| Section { start, style, prefix: "A-".into() };
         let numbers = |d: &Doc| [&p1, &p2, &p3].map(|p| run_texts(&d.render(p)).concat());
         d.apply(Command::SetSection {
             id: p2.clone(),
@@ -1812,18 +1452,11 @@ mod tests {
             .err(),
             Some(Error::SectionStart { max: 9999 })
         );
-        let copy = d
-            .apply(Command::DuplicatePage { id: p2.clone() })
-            .unwrap()
-            .remove(0);
+        let copy = d.apply(Command::DuplicatePage { id: p2.clone() }).unwrap().remove(0);
         assert_eq!(numbers(&d), ["A-ix", "A-IV", "A-VI"]);
         assert_eq!(d.snapshot().pages[2].id, copy);
         assert!(d.snapshot().pages[2].section.is_none());
-        d.apply(Command::SetSection {
-            id: p2.clone(),
-            section: None,
-        })
-        .unwrap();
+        d.apply(Command::SetSection { id: p2.clone(), section: None }).unwrap();
         assert_eq!(numbers(&d), ["A-ix", "A-x", "A-xii"]);
         assert_eq!(d.snapshot().labels, ["A-ix", "A-x", "A-xi", "A-xii"]);
     }
@@ -1837,11 +1470,7 @@ mod tests {
         }
         let m = add_master(&mut d);
         let t = create(&mut d, &m, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
-        d.apply(Command::SetText {
-            id: t,
-            text: format!("Page {}", text::PAGE_NUMBER),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: t, text: format!("Page {}", text::PAGE_NUMBER) }).unwrap();
         use_master(&mut d, &last, Some(&m)).unwrap();
         assert_eq!(run_texts(&d.render(&last)), ["Page12"]);
     }

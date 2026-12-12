@@ -18,12 +18,8 @@ impl Lists {
     pub fn drawn(&mut self, doc: &Doc, page: &str) -> &Drawn {
         let snap = doc.snapshot();
         if !self.seen.as_ref().is_some_and(|s| Rc::ptr_eq(s, &snap)) {
-            let ids: HashSet<&str> = snap
-                .pages
-                .iter()
-                .chain(&snap.masters)
-                .map(|p| p.id.as_str())
-                .collect();
+            let ids: HashSet<&str> =
+                snap.pages.iter().chain(&snap.masters).map(|p| p.id.as_str()).collect();
             self.lists.retain(|id, _| ids.contains(id.as_str()));
             self.plates.retain(|(id, _), _| ids.contains(id.as_str()));
             self.fresh.clear();
@@ -73,21 +69,11 @@ mod tests {
         let mut d = Doc::sample();
         let mut l = Lists::default();
         let a = d.snapshot().pages[0].id.clone();
-        let b = d
-            .apply(Command::DuplicatePage { id: a.clone() })
-            .unwrap()
-            .remove(0);
+        let b = d.apply(Command::DuplicatePage { id: a.clone() }).unwrap().remove(0);
         let rect = d.snapshot().pages[0].children[0].id.clone();
         let (va, vb) = (l.drawn(&d, &a).0, l.drawn(&d, &b).0);
         assert_ne!(va, vb);
-        let cmd = Command::SetFrame {
-            id: rect,
-            x: 5.0,
-            y: 5.0,
-            w: 50.0,
-            h: 50.0,
-            crop: false,
-        };
+        let cmd = Command::SetFrame { id: rect, x: 5.0, y: 5.0, w: 50.0, h: 50.0, crop: false };
         d.apply(cmd).unwrap();
         assert_ne!(l.drawn(&d, &a).0, va);
         assert_eq!(l.drawn(&d, &b).0, vb);

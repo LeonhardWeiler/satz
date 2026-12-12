@@ -33,11 +33,7 @@ impl Doc {
             id,
             meta,
             text: self.text(id).map_or_default(|t| t.to_delta()),
-            children: self
-                .children(id)
-                .into_iter()
-                .map(|c| self.clip(c))
-                .collect(),
+            children: self.children(id).into_iter().map(|c| self.clip(c)).collect(),
         }
     }
 
@@ -47,9 +43,9 @@ impl Doc {
         for (k, v) in clip.meta.clone().into_map().unwrap().iter() {
             match (k.as_str(), v) {
                 (NEXT, _) => {}
-                ("text", LoroValue::String(_)) => to
-                    .insert_container(k, LoroText::new())?
-                    .apply_delta(&clip.text)?,
+                ("text", LoroValue::String(_)) => {
+                    to.insert_container(k, LoroText::new())?.apply_delta(&clip.text)?;
+                }
                 _ => to.insert(k, v.clone())?,
             }
         }
@@ -64,10 +60,8 @@ impl Doc {
         for (clip, copy) in pasted {
             self.pair_up(clip.borrow(), *copy, &mut pairs);
         }
-        let copies: HashMap<String, TreeID> = pairs
-            .iter()
-            .map(|(old, new, _)| (old.to_string(), *new))
-            .collect();
+        let copies: HashMap<String, TreeID> =
+            pairs.iter().map(|(old, new, _)| (old.to_string(), *new)).collect();
         for (_, new, next) in &pairs {
             if let Some(&to) = next.as_ref().and_then(|n| copies.get(n)) {
                 self.set_next(*new, Some(to))?;
@@ -84,10 +78,7 @@ impl Doc {
         copy: TreeID,
         out: &mut Vec<(TreeID, TreeID, Option<String>)>,
     ) {
-        let next = clip
-            .meta
-            .as_map()
-            .and_then(|m| m.get(NEXT)?.as_string().cloned());
+        let next = clip.meta.as_map().and_then(|m| m.get(NEXT)?.as_string().cloned());
         out.push((clip.id, copy, next.map(|n| n.to_string())));
         for (c, n) in clip.children.iter().zip(self.children(copy)) {
             self.pair_up(c, n, out);
@@ -126,23 +117,14 @@ impl Doc {
         let d = Doc::read(bytes)?;
         let page = d.pages()[0];
         d.convert(self.color_mode())?;
-        let images = d
-            .doc
-            .get_map("images")
-            .get_value()
-            .into_map()
-            .unwrap_or_default();
+        let images = d.doc.get_map("images").get_value().into_map().unwrap_or_default();
         for (h, v) in images.iter() {
             match v {
                 LoroValue::Binary(b) => self.add_image(b, None).map(|_| ())?,
                 v => self.keep_image(h, v.clone())?,
             }
         }
-        self.clipboard = d
-            .children(page)
-            .into_iter()
-            .map(|c| (d.clip(c), None))
-            .collect();
+        self.clipboard = d.children(page).into_iter().map(|c| (d.clip(c), None)).collect();
         Ok(())
     }
 
@@ -201,10 +183,7 @@ impl Doc {
         let mut pasted = Vec::new();
         for (i, (clip, from)) in self.clipboard.iter().enumerate() {
             let (parent, index) = if let Some(a) = above {
-                (
-                    self.tree.parent(a).ok_or(Error::NoParent)?,
-                    self.index(a) + 1 + i,
-                )
+                (self.tree.parent(a).ok_or(Error::NoParent)?, self.index(a) + 1 + i)
             } else {
                 let p = from
                     .filter(|&p| {
@@ -250,12 +229,7 @@ mod tests {
     use crate::doc::tests::*;
 
     fn paste(d: &mut Doc, at: Option<[f64; 2]>, into: Option<Caret>) -> Res<Vec<String>> {
-        d.apply(Command::Paste {
-            above: vec![],
-            page: None,
-            at,
-            into,
-        })
+        d.apply(Command::Paste { above: vec![], page: None, at, into })
     }
 
     #[test]
@@ -277,20 +251,11 @@ mod tests {
         let r = create(&mut d, &p, NewKind::Rect, [200.0, 200.0, 20.0, 40.0]);
         let e = create(&mut d, &p, NewKind::Ellipse, [200.0, 200.0, 20.0, 40.0]);
         d.apply(Command::Copy { ids: vec![r, e] }).unwrap();
-        let caret = |range| Caret {
-            id: t.clone(),
-            range,
-        };
-        assert_eq!(
-            paste(&mut d, None, Some(caret([4, 9]))).err(),
-            Some(Error::RangeOutsideText)
-        );
+        let caret = |range| Caret { id: t.clone(), range };
+        assert_eq!(paste(&mut d, None, Some(caret([4, 9]))).err(), Some(Error::RangeOutsideText));
         let ids = paste(&mut d, Some([0.0, 0.0]), Some(caret([1, 4]))).unwrap();
         let own = d.own_text(d.node(&t).unwrap()).unwrap();
-        let objects: Vec<String> = anchor::anchors(&own)
-            .into_iter()
-            .map(|(_, id)| id)
-            .collect();
+        let objects: Vec<String> = anchor::anchors(&own).into_iter().map(|(_, id)| id).collect();
         assert_eq!(objects, ids);
         assert_eq!(own.len_utf16(), 4);
     }
@@ -299,12 +264,7 @@ mod tests {
     fn duplicates_move_by_the_step_they_are_given() {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [10.0, 10.0, 20.0, 10.0]);
-        let dup = |d: &mut Doc, by| {
-            d.apply(Command::Duplicate {
-                ids: vec![r.clone()],
-                by,
-            })
-        };
+        let dup = |d: &mut Doc, by| d.apply(Command::Duplicate { ids: vec![r.clone()], by });
         let copy = dup(&mut d, Some([5.0, -2.5])).unwrap().remove(0);
         assert_eq!(d.bounds(d.node(&copy).unwrap()), [15.0, 7.5, 20.0, 10.0]);
         let before = page(&d).children.len();
@@ -317,18 +277,9 @@ mod tests {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 9.0, 9.0]);
         let t = create(&mut d, &f, NewKind::Text, [1.0, 1.0, 5.0, 5.0]);
-        d.apply(Command::SetText {
-            id: t,
-            text: "Hi".into(),
-        })
-        .unwrap();
-        let copy = d
-            .apply(Command::Duplicate {
-                ids: vec![f.clone()],
-                by: None,
-            })
-            .unwrap()
-            .remove(0);
+        d.apply(Command::SetText { id: t, text: "Hi".into() }).unwrap();
+        let copy =
+            d.apply(Command::Duplicate { ids: vec![f.clone()], by: None }).unwrap().remove(0);
         let pg = page(&d);
         assert_eq!(ids(&pg.children), [&f, &copy].map(String::clone));
         let (orig, dup) = (&pg.children[0], &pg.children[1]);
@@ -348,23 +299,14 @@ mod tests {
         let r = create(&mut a, &p, NewKind::Rect, [0.0, 0.0, 9.0, 9.0]);
         a.apply(Command::Set {
             id: r.clone(),
-            props: Props {
-                fills: Some(vec![Fill::solid(bound(&red, 1.0))]),
-                ..Props::default()
-            },
+            props: Props { fills: Some(vec![Fill::solid(bound(&red, 1.0))]), ..Props::default() },
         })
         .unwrap();
         a.apply(Command::Copy { ids: vec![r] }).unwrap();
         let mut b = Doc::blank(100.0, 100.0, 1, false, ColorMode::Cmyk);
         b.take_clip(&a.clip_out()).unwrap();
-        let ids = b
-            .apply(Command::Paste {
-                above: vec![],
-                page: None,
-                at: None,
-                into: None,
-            })
-            .unwrap();
+        let ids =
+            b.apply(Command::Paste { above: vec![], page: None, at: None, into: None }).unwrap();
         assert_eq!(ids.len(), 1);
         let n = &page(&b).children[0];
         assert!(matches!(n.kind, Kind::Shape(Shape::Rect { .. })));
@@ -377,18 +319,9 @@ mod tests {
         for ((k, v), e) in [
             (
                 ("opacity", LoroValue::from("x")),
-                Error::Internal {
-                    message: "invalid type: string \"x\", expected f32".into(),
-                },
+                Error::Internal { message: "invalid type: string \"x\", expected f32".into() },
             ),
-            (
-                ("w", f64::NAN.into()),
-                Error::OutOfRange {
-                    what: "width",
-                    lo: 0.0,
-                    hi: MAX_LENGTH,
-                },
-            ),
+            (("w", f64::NAN.into()), Error::OutOfRange { what: "width", lo: 0.0, hi: MAX_LENGTH }),
         ] {
             let c = Doc::load(&a.clip_out()).unwrap();
             let n = c.children(c.pages()[0])[0];
@@ -404,41 +337,18 @@ mod tests {
         let t = create(&mut d, &f, NewKind::Text, [1.0, 1.0, 5.0, 5.0]);
         let a = create(&mut d, &p, NewKind::Rect, [0.0; 4]);
         let b = create(&mut d, &p, NewKind::Rect, [0.0; 4]);
-        d.apply(Command::Copy {
-            ids: vec![t.clone(), a.clone()],
-        })
-        .unwrap();
-        d.apply(Command::Delete {
-            ids: vec![t.clone()],
-        })
-        .unwrap();
+        d.apply(Command::Copy { ids: vec![t.clone(), a.clone()] }).unwrap();
+        d.apply(Command::Delete { ids: vec![t.clone()] }).unwrap();
         let pasted = d
-            .apply(Command::Paste {
-                above: vec![a.clone()],
-                page: None,
-                at: None,
-                into: None,
-            })
+            .apply(Command::Paste { above: vec![a.clone()], page: None, at: None, into: None })
             .unwrap();
         assert_eq!(pasted.len(), 2);
         let pg = page(&d);
-        assert_eq!(
-            ids(&pg.children),
-            [&f, &a, &pasted[0], &pasted[1], &b].map(String::clone)
-        );
+        assert_eq!(ids(&pg.children), [&f, &a, &pasted[0], &pasted[1], &b].map(String::clone));
         assert!(matches!(pg.children[2].kind, Kind::Text { .. }));
-        assert!(matches!(
-            pg.children[3].kind,
-            Kind::Shape(Shape::Rect { .. })
-        ));
-        let again = d
-            .apply(Command::Paste {
-                above: vec![],
-                page: None,
-                at: None,
-                into: None,
-            })
-            .unwrap();
+        assert!(matches!(pg.children[3].kind, Kind::Shape(Shape::Rect { .. })));
+        let again =
+            d.apply(Command::Paste { above: vec![], page: None, at: None, into: None }).unwrap();
         let pg = page(&d);
         assert_eq!(pg.children.last().unwrap().id, again[1]);
         assert_eq!(ids(children(&pg.children[0])), [again[0].clone()]);

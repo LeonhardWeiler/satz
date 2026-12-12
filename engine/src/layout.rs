@@ -77,11 +77,7 @@ impl Layout {
     }
 
     pub fn size(&self, horizontal: bool) -> Size {
-        if horizontal {
-            self.sizing.horizontal
-        } else {
-            self.sizing.vertical
-        }
+        if horizontal { self.sizing.horizontal } else { self.sizing.vertical }
     }
 }
 
@@ -93,34 +89,22 @@ pub fn arrange(
     children: &[([f64; 2], [bool; 2])],
 ) -> ([f64; 2], Vec<[[f64; 2]; 2]>) {
     let n = children.len() as f64;
-    let fixed: f64 = children
-        .iter()
-        .filter(|(_, fill)| !fill[0] || hug[0])
-        .map(|(s, _)| s[0])
-        .sum();
+    let fixed: f64 =
+        children.iter().filter(|(_, fill)| !fill[0] || hug[0]).map(|(s, _)| s[0]).sum();
     let gaps = l.gap * (n - 1.0).max(0.0);
     if hug[0] {
         size[0] = (pad[0][0] + pad[0][1] + fixed + gaps).max(0.0);
     }
     if hug[1] {
-        let widest = children
-            .iter()
-            .filter(|(_, fill)| !fill[1])
-            .map(|(s, _)| s[1])
-            .fold(0.0, f64::max);
+        let widest =
+            children.iter().filter(|(_, fill)| !fill[1]).map(|(s, _)| s[1]).fold(0.0, f64::max);
         size[1] = pad[1][0] + pad[1][1] + widest;
     }
     let inner = [0, 1].map(|a| (size[a] - pad[a][0] - pad[a][1]).max(0.0));
     let fills = children.iter().filter(|(_, f)| f[0] && !hug[0]).count() as f64;
-    let share = if fills > 0.0 {
-        ((inner[0] - fixed - gaps) / fills).max(0.0)
-    } else {
-        0.0
-    };
-    let mains: Vec<f64> = children
-        .iter()
-        .map(|(s, f)| if f[0] && !hug[0] { share } else { s[0] })
-        .collect();
+    let share = if fills > 0.0 { ((inner[0] - fixed - gaps) / fills).max(0.0) } else { 0.0 };
+    let mains: Vec<f64> =
+        children.iter().map(|(s, f)| if f[0] && !hug[0] { share } else { s[0] }).collect();
     let used: f64 = mains.iter().sum();
     let free = inner[0] - used - gaps;
     let (mut at, gap) = match l.align_main {
@@ -169,20 +153,14 @@ mod tests {
         let kids = [([20.0, 8.0], [false; 2]), ([30.0, 12.0], [false; 2])];
         let (size, boxes) = arrange(&l, PAD, [0.0; 2], [true; 2], &kids);
         assert_eq!(size, [70.0, 16.0]);
-        assert_eq!(
-            boxes,
-            [[[5.0, 20.0], [2.0, 8.0]], [[35.0, 30.0], [2.0, 12.0]]]
-        );
+        assert_eq!(boxes, [[[5.0, 20.0], [2.0, 8.0]], [[35.0, 30.0], [2.0, 12.0]]]);
     }
 
     #[test]
     fn filling_children_share_the_free_space_and_fill_the_cross_axis() {
         let l = row(MainAlign::Start, Align3::Start);
-        let kids = [
-            ([20.0, 8.0], [false; 2]),
-            ([0.0, 0.0], [true; 2]),
-            ([0.0, 0.0], [true, false]),
-        ];
+        let kids =
+            [([20.0, 8.0], [false; 2]), ([0.0, 0.0], [true; 2]), ([0.0, 0.0], [true, false])];
         let (_, boxes) = arrange(&l, PAD, [110.0, 30.0], [false; 2], &kids);
         assert_eq!(boxes[1], [[35.0, 30.0], [2.0, 26.0]]);
         assert_eq!(boxes[2], [[75.0, 30.0], [2.0, 0.0]]);
@@ -195,18 +173,9 @@ mod tests {
             let (_, b) = arrange(&row(main, cross), PAD, [110.0, 30.0], [false; 2], &kids);
             b.iter().map(|b| [b[0][0], b[1][0]]).collect::<Vec<_>>()
         };
-        assert_eq!(
-            at(MainAlign::Center, Align3::Center),
-            [[25.0, 11.0], [55.0, 9.0]]
-        );
-        assert_eq!(
-            at(MainAlign::End, Align3::End),
-            [[45.0, 20.0], [75.0, 16.0]]
-        );
-        assert_eq!(
-            at(MainAlign::SpaceBetween, Align3::Start),
-            [[5.0, 2.0], [75.0, 2.0]]
-        );
+        assert_eq!(at(MainAlign::Center, Align3::Center), [[25.0, 11.0], [55.0, 9.0]]);
+        assert_eq!(at(MainAlign::End, Align3::End), [[45.0, 20.0], [75.0, 16.0]]);
+        assert_eq!(at(MainAlign::SpaceBetween, Align3::Start), [[5.0, 2.0], [75.0, 2.0]]);
     }
 
     #[test]

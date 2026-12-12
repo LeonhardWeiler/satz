@@ -5,22 +5,14 @@ pub type Res<T> = Result<T, Error>;
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(rename = "EngineError"))]
 #[derive(Debug, PartialEq, Serialize, thiserror::Error)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Error {
     #[error("{message}")]
     Internal { message: String },
     #[error("no {what} {id}")]
     NotFound { what: &'static str, id: String },
     #[error("{what} must be from {} to {}", round(*lo), round(*hi))]
-    OutOfRange {
-        what: &'static str,
-        lo: f64,
-        hi: f64,
-    },
+    OutOfRange { what: &'static str, lo: f64, hi: f64 },
     #[error("no parent")]
     NoParent,
     #[error("no page")]
@@ -258,9 +250,7 @@ fn round(v: f64) -> f64 {
 }
 
 pub fn err(e: impl std::fmt::Display) -> Error {
-    Error::Internal {
-        message: e.to_string(),
-    }
+    Error::Internal { message: e.to_string() }
 }
 
 impl From<loro::LoroError> for Error {

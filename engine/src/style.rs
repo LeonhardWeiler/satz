@@ -106,18 +106,11 @@ impl Default for Fill {
 
 impl Fill {
     pub fn solid(color: impl Into<Color>) -> Fill {
-        Fill {
-            color: color.into(),
-            ..Fill::default()
-        }
+        Fill { color: color.into(), ..Fill::default() }
     }
 
     pub fn image(hash: &str) -> Fill {
-        Fill {
-            kind: FillKind::Image,
-            image: Some(hash.into()),
-            ..Fill::default()
-        }
+        Fill { kind: FillKind::Image, image: Some(hash.into()), ..Fill::default() }
     }
 
     fn place(&self, [x, y, w, h]: [f32; 4]) -> [f32; 6] {
@@ -290,29 +283,13 @@ fn paint(f: &Fill, frame: [f32; 4], s: &Scope, overprint: bool) -> Option<Paint>
     let mut stops: Vec<_> = f
         .stops
         .iter()
-        .map(|stop| Stop {
-            at: stop.at,
-            color: stop.color.rgba(s),
-            ink: stop.color.ink(s),
-        })
+        .map(|stop| Stop { at: stop.at, color: stop.color.rgba(s), ink: stop.color.ink(s) })
         .collect();
     stops.sort_by(|a, b| a.at.total_cmp(&b.at));
     Some(match f.kind {
-        FillKind::Solid => Paint::Solid {
-            color: f.color.rgba(s),
-            ink: f.color.ink(s),
-            overprint,
-        },
-        FillKind::Linear => Paint::Linear {
-            transform,
-            stops,
-            overprint,
-        },
-        FillKind::Radial => Paint::Radial {
-            transform,
-            stops,
-            overprint,
-        },
+        FillKind::Solid => Paint::Solid { color: f.color.rgba(s), ink: f.color.ink(s), overprint },
+        FillKind::Linear => Paint::Linear { transform, stops, overprint },
+        FillKind::Radial => Paint::Radial { transform, stops, overprint },
         FillKind::Image => return None,
     })
 }
@@ -323,10 +300,7 @@ pub fn paints<'a>(
     s: &'a Scope<'a>,
     overprint: bool,
 ) -> impl Iterator<Item = Paint> + 'a {
-    fills
-        .iter()
-        .filter(|f| f.visible)
-        .filter_map(move |f| paint(f, frame, s, overprint))
+    fills.iter().filter(|f| f.visible).filter_map(move |f| paint(f, frame, s, overprint))
 }
 
 impl Style {
@@ -334,24 +308,13 @@ impl Style {
         let mut ops = Vec::new();
         for f in self.fills.iter().filter(|f| f.visible) {
             if let Some(paint) = paint(f, frame, s, self.overprint_fill) {
-                ops.push(Op::FillPath {
-                    paint,
-                    path: fill.to_vec(),
-                });
-            } else if let Some(image) = f
-                .image
-                .as_deref()
-                .and_then(|h| image::adjusted(h, f.adjust))
+                ops.push(Op::FillPath { paint, path: fill.to_vec() });
+            } else if let Some(image) =
+                f.image.as_deref().and_then(|h| image::adjusted(h, f.adjust))
             {
                 ops.extend([
-                    Op::PushClip {
-                        path: fill.to_vec(),
-                        invert: false,
-                    },
-                    Op::Image {
-                        image,
-                        transform: f.place(frame),
-                    },
+                    Op::PushClip { path: fill.to_vec(), invert: false },
+                    Op::Image { image, transform: f.place(frame) },
                     Op::PopClip,
                 ]);
             }
@@ -381,19 +344,10 @@ impl Style {
         ring.extend(rect(x + l + iw, y + t, -iw, ih));
         let mut ops = Vec::new();
         for paint in paints(&self.strokes, [x, y, w, h], s, self.overprint_stroke) {
-            ops.push(Op::FillPath {
-                paint,
-                path: ring.clone(),
-            });
+            ops.push(Op::FillPath { paint, path: ring.clone() });
         }
         if self.stroke_align == Align::Inside && !ops.is_empty() {
-            ops.insert(
-                0,
-                Op::PushClip {
-                    path: path.to_vec(),
-                    invert: false,
-                },
-            );
+            ops.insert(0, Op::PushClip { path: path.to_vec(), invert: false });
             ops.push(Op::PopClip);
         }
         ops
@@ -402,11 +356,7 @@ impl Style {
     pub fn stroke(&self, path: &[f32], frame: [f32; 4], s: &Scope) -> Vec<Op> {
         let mut ops = Vec::new();
         let closed = closed(path);
-        let align = if closed {
-            self.stroke_align
-        } else {
-            Align::Center
-        };
+        let align = if closed { self.stroke_align } else { Align::Center };
         let mut line = pattern(path, self.line_style, self.stroke_weight);
         if !closed {
             for (on, end) in [(self.arrow_start, false), (self.arrow_end, true)] {
@@ -419,21 +369,15 @@ impl Style {
             let stroke = Op::StrokePath {
                 paint,
                 width: self.stroke_weight * if align == Align::Center { 1.0 } else { 2.0 },
-                cap: if self.line_style == LineStyle::Dotted {
-                    Cap::Round
-                } else {
-                    self.cap
-                } as u32,
+                cap: if self.line_style == LineStyle::Dotted { Cap::Round } else { self.cap }
+                    as u32,
                 join: self.join as u32,
                 path: line.clone(),
             };
             if align == Align::Center {
                 ops.push(stroke);
             } else {
-                ops.push(Op::PushClip {
-                    path: path.to_vec(),
-                    invert: align == Align::Outside,
-                });
+                ops.push(Op::PushClip { path: path.to_vec(), invert: align == Align::Outside });
                 ops.push(stroke);
                 ops.push(Op::PopClip);
             }
@@ -475,20 +419,14 @@ mod tests {
 
     fn scope<T>(f: impl FnOnce(&Scope) -> T) -> T {
         let (palette, modes) = (Palette::default(), Modes::new());
-        f(&Scope {
-            palette: &palette,
-            modes: &modes,
-        })
+        f(&Scope { palette: &palette, modes: &modes })
     }
 
     const SQUARE: [f32; 10] = [MOVE, 0.0, 0.0, LINE, 10.0, 0.0, LINE, 10.0, 10.0, CLOSE];
 
     #[test]
     fn hidden_fills_paint_nothing() {
-        let fills = [Fill {
-            visible: false,
-            ..Fill::solid(Color::Rgb(0xff))
-        }];
+        let fills = [Fill { visible: false, ..Fill::solid(Color::Rgb(0xff)) }];
         assert_eq!(scope(|s| paints(&fills, [0.0; 4], s, false).count()), 0);
     }
 
@@ -511,10 +449,7 @@ mod tests {
                 "{align:?}: {ops:?}"
             );
             let open = scope(|s| style.shape(&SQUARE[..9], &SQUARE[..9], [0.0; 4], s));
-            assert!(
-                matches!(open[..], [Op::StrokePath { width: 2.0, .. }]),
-                "{align:?}: {open:?}"
-            );
+            assert!(matches!(open[..], [Op::StrokePath { width: 2.0, .. }]), "{align:?}: {open:?}");
         }
     }
 
@@ -528,20 +463,14 @@ mod tests {
         };
         let ops =
             scope(|s| style(Align::Outside).shape(&SQUARE, &SQUARE, [0.0, 0.0, 10.0, 10.0], s));
-        let [Op::FillPath { path, .. }] = &ops[..] else {
-            panic!("{ops:?}")
-        };
+        let [Op::FillPath { path, .. }] = &ops[..] else { panic!("{ops:?}") };
         assert_eq!(geom::bounds(path), [0.0, -1.0, 10.0, 13.0]);
         assert!(!geom::contains(path, 5.0, 5.0));
         assert!(geom::contains(path, 5.0, -0.5));
         assert!(geom::contains(path, 5.0, 11.0));
         let ops =
             scope(|s| style(Align::Inside).shape(&SQUARE, &SQUARE, [0.0, 0.0, 10.0, 10.0], s));
-        let [
-            Op::PushClip { invert: false, .. },
-            Op::FillPath { path, .. },
-            Op::PopClip,
-        ] = &ops[..]
+        let [Op::PushClip { invert: false, .. }, Op::FillPath { path, .. }, Op::PopClip] = &ops[..]
         else {
             panic!("{ops:?}")
         };

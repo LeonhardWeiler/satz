@@ -41,14 +41,7 @@ impl Doc {
             for v in a.into_iter().chain(b) {
                 within(Some(v), -MAX_LENGTH, MAX_LENGTH, "x")?;
             }
-            let path = [
-                MOVE,
-                a[0] as f32,
-                a[1] as f32,
-                LINE,
-                b[0] as f32,
-                b[1] as f32,
-            ];
+            let path = [MOVE, a[0] as f32, a[1] as f32, LINE, b[0] as f32, b[1] as f32];
             out.push(Turned::Line(id, path.to_vec()));
             return Ok(());
         }
@@ -83,10 +76,7 @@ impl Doc {
         }
         let places = self.places();
         let place = |n: TreeID| places.iter().find(|q| q.id == self.root(n));
-        let nodes = ids
-            .iter()
-            .map(|id| self.layer(id))
-            .collect::<Res<Vec<_>>>()?;
+        let nodes = ids.iter().map(|id| self.layer(id)).collect::<Res<Vec<_>>>()?;
         let first = nodes.first().and_then(|&n| place(n));
         let mut out = Vec::new();
         for &n in &nodes {
@@ -103,11 +93,8 @@ impl Doc {
         if self.kind(id) != Some(NodeKind::Group) {
             return Some(num(&self.meta(id), "rotation"));
         }
-        let all: Vec<Option<f64>> = self
-            .children(id)
-            .into_iter()
-            .map(|c| self.turn_of_layer(c))
-            .collect();
+        let all: Vec<Option<f64>> =
+            self.children(id).into_iter().map(|c| self.turn_of_layer(c)).collect();
         match all.first() {
             Some(&first) if all.iter().all(|&r| r == first) => first,
             _ => None,
@@ -141,13 +128,7 @@ mod tests {
     use std::rc::Rc;
 
     fn find(nodes: &[Rc<Node>], id: &str) -> Option<Rc<Node>> {
-        nodes.iter().find_map(|n| {
-            if n.id == id {
-                Some(n.clone())
-            } else {
-                find(children(n), id)
-            }
-        })
+        nodes.iter().find_map(|n| if n.id == id { Some(n.clone()) } else { find(children(n), id) })
     }
 
     fn node(d: &super::Doc, id: &str) -> Rc<Node> {
@@ -159,12 +140,7 @@ mod tests {
     }
 
     fn turn(d: &mut super::Doc, id: &str, by: f64, about: [f64; 2]) {
-        d.apply(Command::Turn {
-            ids: vec![id.into()],
-            by,
-            about,
-        })
-        .unwrap();
+        d.apply(Command::Turn { ids: vec![id.into()], by, about }).unwrap();
     }
 
     #[test]
@@ -177,14 +153,7 @@ mod tests {
         assert_eq!(node(&d, &a).rotation, 90.0);
         turn(&mut d, &a, 300.0, [0.0, 0.0]);
         assert!((node(&d, &a).rotation - 30.0).abs() < 1e-9);
-        assert!(
-            d.apply(Command::Turn {
-                ids: vec![a],
-                by: f64::NAN,
-                about: [0.0, 0.0]
-            })
-            .is_err()
-        );
+        assert!(d.apply(Command::Turn { ids: vec![a], by: f64::NAN, about: [0.0, 0.0] }).is_err());
     }
 
     #[test]
@@ -202,28 +171,13 @@ mod tests {
         let (mut d, p) = empty();
         let a = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         let b = create(&mut d, &p, NewKind::Rect, [90.0, 0.0, 10.0, 10.0]);
-        let g = d
-            .apply(Command::Group {
-                ids: vec![a.clone(), b],
-                frame: false,
-            })
-            .unwrap()
-            .remove(0);
-        d.apply(Command::Rotate {
-            ids: vec![g.clone()],
-            to: 180.0,
-        })
-        .unwrap();
+        let g =
+            d.apply(Command::Group { ids: vec![a.clone(), b], frame: false }).unwrap().remove(0);
+        d.apply(Command::Rotate { ids: vec![g.clone()], to: 180.0 }).unwrap();
         let f = frame(&node(&d, &a));
         assert!(near(f, [90.0, 0.0, 10.0, 10.0]), "{f:?}");
         assert_eq!(node(&d, &a).rotation, 180.0);
-        assert!(
-            d.apply(Command::Rotate {
-                ids: vec![g],
-                to: 400.0
-            })
-            .is_err()
-        );
+        assert!(d.apply(Command::Rotate { ids: vec![g], to: 400.0 }).is_err());
         d.apply(Command::Undo).unwrap();
         assert!(near(frame(&node(&d, &a)), [0.0, 0.0, 10.0, 10.0]));
     }

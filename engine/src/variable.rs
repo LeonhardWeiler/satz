@@ -58,17 +58,9 @@ pub struct Scope<'a> {
 impl Scope<'_> {
     pub fn value(&self, variable: &str) -> Option<&Value> {
         let v = self.palette.variables.iter().find(|v| v.id == variable)?;
-        let c = self
-            .palette
-            .collections
-            .iter()
-            .find(|c| c.id == v.collection)?;
+        let c = self.palette.collections.iter().find(|c| c.id == v.collection)?;
         let chosen = self.modes.get(&c.id);
-        let mode = c
-            .modes
-            .iter()
-            .find(|m| Some(&m.id) == chosen)
-            .or(c.modes.first())?;
+        let mode = c.modes.iter().find(|m| Some(&m.id) == chosen).or(c.modes.first())?;
         v.values.get(&mode.id)
     }
 
@@ -94,10 +86,7 @@ mod tests {
     use super::*;
 
     fn palette() -> Palette {
-        let mode = |id: &str| Mode {
-            id: id.into(),
-            name: id.into(),
-        };
+        let mode = |id: &str| Mode { id: id.into(), name: id.into() };
         Palette {
             collections: vec![Collection {
                 id: "c".into(),
@@ -121,21 +110,13 @@ mod tests {
         let palette = palette();
         let value = |modes: &[(&str, &str)]| {
             let modes: Modes = modes.iter().map(|&(c, m)| (c.into(), m.into())).collect();
-            Scope {
-                palette: &palette,
-                modes: &modes,
-            }
-            .value("v")
-            .cloned()
+            Scope { palette: &palette, modes: &modes }.value("v").cloned()
         };
         assert_eq!(value(&[("c", "dark")]), Some(Value::Number(2.0)));
         assert_eq!(value(&[]), Some(Value::Number(1.0)));
         assert_eq!(value(&[("c", "gone")]), Some(Value::Number(1.0)));
         let none = Modes::new();
-        let s = Scope {
-            palette: &palette,
-            modes: &none,
-        };
+        let s = Scope { palette: &palette, modes: &none };
         assert_eq!(s.value("other"), None);
     }
 

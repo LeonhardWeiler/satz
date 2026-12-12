@@ -95,15 +95,10 @@ pub enum Paint {
 impl Paint {
     pub fn overprints(&self) -> bool {
         match self {
-            Paint::Solid {
-                color, overprint, ..
-            } => *overprint && color[3] >= 1.0,
-            Paint::Linear {
-                stops, overprint, ..
+            Paint::Solid { color, overprint, .. } => *overprint && color[3] >= 1.0,
+            Paint::Linear { stops, overprint, .. } | Paint::Radial { stops, overprint, .. } => {
+                *overprint && stops.iter().all(|s| s.color[3] >= 1.0)
             }
-            | Paint::Radial {
-                stops, overprint, ..
-            } => *overprint && stops.iter().all(|s| s.color[3] >= 1.0),
         }
     }
 }
@@ -126,21 +121,7 @@ pub struct Shadow {
 }
 
 pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Vec<f32> {
-    vec![
-        MOVE,
-        x,
-        y,
-        LINE,
-        x + w,
-        y,
-        LINE,
-        x + w,
-        y + h,
-        LINE,
-        x,
-        y + h,
-        CLOSE,
-    ]
+    vec![MOVE, x, y, LINE, x + w, y, LINE, x + w, y + h, LINE, x, y + h, CLOSE]
 }
 
 pub fn shift(mut ops: Vec<Op>, dx: f32, dy: f32) -> Vec<Op> {
@@ -156,19 +137,12 @@ pub fn shift(mut ops: Vec<Op>, dx: f32, dy: f32) -> Vec<Op> {
     };
     for op in &mut ops {
         match op {
-            Op::FillPath { paint: pt, path: p }
-            | Op::StrokePath {
-                paint: pt, path: p, ..
-            } => {
+            Op::FillPath { paint: pt, path: p } | Op::StrokePath { paint: pt, path: p, .. } => {
                 paint(pt);
                 path(p);
             }
             Op::PushClip { path: p, .. } => path(p),
-            Op::GlyphRun {
-                paint: pt,
-                positions,
-                ..
-            } => {
+            Op::GlyphRun { paint: pt, positions, .. } => {
                 paint(pt);
                 for xy in positions.chunks_mut(2) {
                     xy[0] += dx;
@@ -179,9 +153,7 @@ pub fn shift(mut ops: Vec<Op>, dx: f32, dy: f32) -> Vec<Op> {
                 transform[4] += dx;
                 transform[5] += dy;
             }
-            Op::PushTransform {
-                transform: [a, b, c, d, e, f],
-            } => {
+            Op::PushTransform { transform: [a, b, c, d, e, f] } => {
                 *e += dx - (*a * dx + *c * dy);
                 *f += dy - (*b * dx + *d * dy);
             }
@@ -201,17 +173,8 @@ fn paint(out: &mut Vec<u32>, p: &Paint) {
             out.push(0);
             floats(out, color);
         }
-        Paint::Linear {
-            transform, stops, ..
-        }
-        | Paint::Radial {
-            transform, stops, ..
-        } => {
-            out.push(if matches!(p, Paint::Linear { .. }) {
-                1
-            } else {
-                2
-            });
+        Paint::Linear { transform, stops, .. } | Paint::Radial { transform, stops, .. } => {
+            out.push(if matches!(p, Paint::Linear { .. }) { 1 } else { 2 });
             floats(out, transform);
             out.push(stops.len() as u32);
             for s in stops {
@@ -253,9 +216,7 @@ pub fn close(ops: &[Op], at: usize) -> usize {
 
 fn seal(out: &mut [u32], open: &mut Vec<usize>) {
     let start = open.pop().expect("close without open");
-    out[start - 1] = out[start..]
-        .iter()
-        .fold(0x811c9dc5, |h, w| (h ^ w).wrapping_mul(0x01000193));
+    out[start - 1] = out[start..].iter().fold(0x811c9dc5, |h, w| (h ^ w).wrapping_mul(0x01000193));
 }
 
 pub fn encode(ops: &[Op]) -> Vec<u32> {
@@ -263,11 +224,7 @@ pub fn encode(ops: &[Op]) -> Vec<u32> {
     let mut open = Vec::new();
     for op in ops {
         match op {
-            Op::Page {
-                width,
-                height,
-                bleed,
-            } => {
+            Op::Page { width, height, bleed } => {
                 out.push(0);
                 floats(&mut out, &[*width, *height, *bleed]);
             }
@@ -285,14 +242,7 @@ pub fn encode(ops: &[Op]) -> Vec<u32> {
                 out.push(path.len() as u32);
                 floats(&mut out, path);
             }
-            Op::GlyphRun {
-                font,
-                size,
-                paint: p,
-                glyphs,
-                positions,
-                ..
-            } => {
+            Op::GlyphRun { font, size, paint: p, glyphs, positions, .. } => {
                 out.extend([4, *font, size.to_bits()]);
                 paint(&mut out, p);
                 out.push(glyphs.len() as u32);
@@ -312,24 +262,13 @@ pub fn encode(ops: &[Op]) -> Vec<u32> {
                 floats(&mut out, path);
             }
             Op::PopClip => out.push(7),
-            Op::StrokePath {
-                paint: p,
-                width,
-                cap,
-                join,
-                path,
-            } => {
+            Op::StrokePath { paint: p, width, cap, join, path } => {
                 out.push(8);
                 paint(&mut out, p);
                 out.extend([width.to_bits(), *cap, *join, path.len() as u32]);
                 floats(&mut out, path);
             }
-            Op::PushLayer {
-                opacity,
-                blend,
-                blur,
-                shadows,
-            } => {
+            Op::PushLayer { opacity, blend, blur, shadows } => {
                 out.extend([9, 0]);
                 open.push(out.len());
                 out.extend([opacity.to_bits(), *blend as u32, blur.to_bits()]);
@@ -387,10 +326,7 @@ pub fn recolor(ops: &[Op], f: &impl Fn(&[f32; 4], &Ink, bool) -> [f32; 4]) -> Ve
         .collect()
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serialize_with passes a reference"
-)]
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serialize_with passes a reference")]
 fn number<S: Serializer>(blend: &Blend, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_u32(*blend as u32)
 }
@@ -424,38 +360,18 @@ mod tests {
                     text: String::new(),
                     ranges: Vec::new(),
                 },
-                Op::Image {
-                    image: 0,
-                    transform: [4.0, 0.0, 0.0, 4.0, 1.0, 1.0],
-                },
+                Op::Image { image: 0, transform: [4.0, 0.0, 0.0, 4.0, 1.0, 1.0] },
             ],
             10.0,
             1.0,
         );
-        let Op::StrokePath { path, paint, .. } = &ops[0] else {
-            panic!()
-        };
-        assert_eq!(
-            path,
-            &[
-                MOVE, 10.0, 1.0, CUBIC, 11.0, 2.0, 12.0, 3.0, 13.0, 4.0, CLOSE
-            ]
-        );
-        let Paint::Linear { transform, .. } = paint else {
-            panic!()
-        };
+        let Op::StrokePath { path, paint, .. } = &ops[0] else { panic!() };
+        assert_eq!(path, &[MOVE, 10.0, 1.0, CUBIC, 11.0, 2.0, 12.0, 3.0, 13.0, 4.0, CLOSE]);
+        let Paint::Linear { transform, .. } = paint else { panic!() };
         assert_eq!(transform[4..], [12.0, 4.0]);
-        let Op::GlyphRun { positions, .. } = &ops[1] else {
-            panic!()
-        };
+        let Op::GlyphRun { positions, .. } = &ops[1] else { panic!() };
         assert_eq!(positions, &[10.0, 1.0, 15.0, 1.0]);
-        assert!(matches!(
-            ops[2],
-            Op::Image {
-                transform: [4.0, 0.0, 0.0, 4.0, 11.0, 2.0],
-                ..
-            }
-        ));
+        assert!(matches!(ops[2], Op::Image { transform: [4.0, 0.0, 0.0, 4.0, 11.0, 2.0], .. }));
     }
 
     #[test]
@@ -464,11 +380,7 @@ mod tests {
             encode(&[
                 Op::BeginItem { item: 0 },
                 Op::FillPath {
-                    paint: Paint::Solid {
-                        color,
-                        ink: Ink::Rgb,
-                        overprint: false,
-                    },
+                    paint: Paint::Solid { color, ink: Ink::Rgb, overprint: false },
                     path: rect(0.0, 0.0, 1.0, 1.0),
                 },
                 Op::EndItem,
@@ -482,18 +394,8 @@ mod tests {
     fn layer_hash_follows_everything_inside_the_layer() {
         let hash = |opacity| {
             encode(&[
-                Op::PushLayer {
-                    opacity: 1.0,
-                    blend: Blend::Normal,
-                    blur: 0.0,
-                    shadows: vec![],
-                },
-                Op::PushLayer {
-                    opacity,
-                    blend: Blend::Normal,
-                    blur: 0.0,
-                    shadows: vec![],
-                },
+                Op::PushLayer { opacity: 1.0, blend: Blend::Normal, blur: 0.0, shadows: vec![] },
+                Op::PushLayer { opacity, blend: Blend::Normal, blur: 0.0, shadows: vec![] },
                 Op::PopLayer,
                 Op::PopLayer,
             ])[1]
@@ -519,15 +421,8 @@ mod tests {
     #[test]
     fn the_fixture_of_the_ts_decoder_is_current() {
         let ops = vec![
-            Op::Page {
-                width: 420.5,
-                height: 595.25,
-                bleed: 8.5,
-            },
-            Op::PushClip {
-                path: rect(1.0, 2.0, 3.0, 4.0),
-                invert: true,
-            },
+            Op::Page { width: 420.5, height: 595.25, bleed: 8.5 },
+            Op::PushClip { path: rect(1.0, 2.0, 3.0, 4.0), invert: true },
             Op::PushLayer {
                 opacity: 0.5,
                 blend: Blend::Multiply,
@@ -554,16 +449,8 @@ mod tests {
                 paint: Paint::Linear {
                     transform: [1.0, 0.0, 0.0, 1.0, 5.0, 6.0],
                     stops: vec![
-                        Stop {
-                            at: 0.0,
-                            color: [1.0, 0.5, 0.25, 1.0],
-                            ink: Ink::Rgb,
-                        },
-                        Stop {
-                            at: 1.0,
-                            color: [0.0, 0.5, 1.0, 0.5],
-                            ink: Ink::Rgb,
-                        },
+                        Stop { at: 0.0, color: [1.0, 0.5, 0.25, 1.0], ink: Ink::Rgb },
+                        Stop { at: 1.0, color: [0.0, 0.5, 1.0, 0.5], ink: Ink::Rgb },
                     ],
                     overprint: false,
                 },
@@ -572,11 +459,7 @@ mod tests {
             Op::StrokePath {
                 paint: Paint::Radial {
                     transform: [2.0, 0.0, 0.0, 3.0, 1.0, 1.0],
-                    stops: vec![Stop {
-                        at: 0.5,
-                        color: [1.0, 1.0, 1.0, 1.0],
-                        ink: Ink::Rgb,
-                    }],
+                    stops: vec![Stop { at: 0.5, color: [1.0, 1.0, 1.0, 1.0], ink: Ink::Rgb }],
                     overprint: false,
                 },
                 width: 1.5,
@@ -597,10 +480,7 @@ mod tests {
                 text: String::new(),
                 ranges: vec![],
             },
-            Op::Image {
-                image: 2,
-                transform: [3.0, 0.0, 0.0, 4.0, 1.0, 2.0],
-            },
+            Op::Image { image: 2, transform: [3.0, 0.0, 0.0, 4.0, 1.0, 2.0] },
             Op::EndItem,
             Op::PopMask,
             Op::PopLayer,
@@ -609,10 +489,9 @@ mod tests {
         let words = encode(&ops);
         let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
         let json = serde_json::to_string_pretty(&ops).unwrap();
-        for (name, data) in [
-            ("testdata/display-list.bin", bytes),
-            ("testdata/display-list.json", json.into()),
-        ] {
+        for (name, data) in
+            [("testdata/display-list.bin", bytes), ("testdata/display-list.json", json.into())]
+        {
             crate::fixture(name, &data);
         }
     }
