@@ -7,7 +7,7 @@ import { Button, Field, Listbox, Splitter, type Option } from './controls'
 import { prefix } from './engine/engine'
 import { firstPage, useEditor, type Editor } from './editor'
 import { pageName, type Page, type Snapshot } from './model'
-import { Renderer, type Sheet } from './renderer'
+import { Renderer, SOFTWARE, type Sheet } from './renderer'
 import { edgeScroll } from './scroll'
 import { span } from './select'
 import { setSettings, settings, useSettings } from './settings'
@@ -49,9 +49,9 @@ function makePainter(ck: CanvasKit, editor: Editor) {
     const zoom = width / (Math.max(...sheets.map((s) => s.x + s.width)) - left)
     if (off.width !== width || off.height !== height || !surface) {
       ;[off.width, off.height] = [width, height]
-      gpu ??= ck.MakeWebGLContext(ck.GetWebGLContext(off))
+      if (!SOFTWARE) gpu ??= ck.MakeWebGLContext(ck.GetWebGLContext(off))
       surface?.delete()
-      surface = gpu && ck.MakeOnScreenGLSurface(gpu, width, height, ck.ColorSpace.SRGB)
+      surface = SOFTWARE ? ck.MakeSWCanvasSurface(off) : gpu && ck.MakeOnScreenGLSurface(gpu, width, height, ck.ColorSpace.SRGB)
       if (!surface) return
     }
     renderer ??= new Renderer(

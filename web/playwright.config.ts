@@ -6,7 +6,7 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['WA
 const port = process.env.PORT ?? '4173'
 const url = `http://localhost:${port}/`
 
-const chrome = { ...devices['Desktop Chrome'], launchOptions: { env, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } }
+const chrome = (args: string[]) => ({ ...devices['Desktop Chrome'], launchOptions: { env, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...args] } })
 
 export default defineConfig({
   testDir: 'e2e',
@@ -18,8 +18,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: url, colorScheme: 'dark', serviceWorkers: 'block', trace: 'retain-on-first-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
-    { name: 'chromium', use: chrome, testIgnore: 'perf.spec.ts' },
-    { name: 'perf', use: chrome, testMatch: 'perf.spec.ts', timeout: 600_000 },
+    { name: 'chromium', use: chrome(['--disable-gpu', '--disable-gpu-compositing']), testIgnore: 'perf.spec.ts' },
+    { name: 'perf', use: chrome([]), testMatch: 'perf.spec.ts', timeout: 600_000 },
   ],
   webServer: {
     command: `pnpm preview --port ${port} --strictPort`,
