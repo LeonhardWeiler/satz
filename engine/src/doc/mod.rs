@@ -779,6 +779,7 @@ pub struct Doc {
     shown: RefCell<HashMap<TreeID, Shown>>,
     frames: RefCell<HashMap<TreeID, (TreeID, TextFrame)>>,
     changed: Arc<Mutex<Option<HashSet<TreeID>>>>,
+    kinds: Arc<Mutex<HashMap<TreeID, NodeKind>>>,
     painted: RefCell<Option<Rc<Palette>>>,
     _changes: Subscription,
     sheets: RefCell<Sheets>,
@@ -1066,7 +1067,16 @@ impl Doc {
         tree.enable_fractional_index(0);
         let changed = Arc::new(Mutex::new(None));
         let c = changed.clone();
+        let kinds: Arc<Mutex<HashMap<TreeID, NodeKind>>> = Arc::default();
+        let k = kinds.clone();
         let changes = doc.subscribe_root(Arc::new(move |e| {
+            if !e.triggered_by.is_local()
+                || e.events
+                    .iter()
+                    .any(|d| matches!(&d.diff, Diff::Map(m) if m.updated.contains_key(KIND)))
+            {
+                k.lock().unwrap().clear();
+            }
             let mut c = c.lock().unwrap();
             if let Some(nodes) = c.as_mut()
                 && !e.events.iter().all(|d| in_palette(d) || touched(d, nodes))
@@ -1076,6 +1086,7 @@ impl Doc {
         }));
         Doc {
             changed,
+            kinds,
             painted: RefCell::new(None),
             _changes: changes,
             sheets: RefCell::default(),
@@ -1570,6 +1581,9 @@ impl Doc {
         if tests::AUDIT.get() {
             self.check_file().unwrap();
             self.check_refs();
+            for (&n, &k) in self.kinds.lock().unwrap().iter() {
+                assert_eq!(self.read_kind(n), Some(k), "a kept kind differs from the node's");
+            }
         }
         self.version = format!("{:?}", self.doc.oplog_frontiers());
         Ok(out)
@@ -2398,6 +2412,15 @@ impl Doc {
     }
 
     fn kind(&self, id: TreeID) -> Option<NodeKind> {
+        if let Some(&k) = self.kinds.lock().unwrap().get(&id) {
+            return Some(k);
+        }
+        let k = self.read_kind(id)?;
+        self.kinds.lock().unwrap().insert(id, k);
+        Some(k)
+    }
+
+    fn read_kind(&self, id: TreeID) -> Option<NodeKind> {
         let v = value(&self.meta(id), KIND)?.into_string().ok()?;
         NodeKind::ALL.into_iter().find(|k| k.as_str() == *v)
     }
@@ -2694,6 +2717,7 @@ impl Doc {
         if self.kind(id) == Some(NodeKind::Text) {
             m.delete("text")?;
             m.insert(KIND, NodeKind::Shape.as_str())?;
+            self.kinds.lock().unwrap().remove(&id);
             self.set(id, Props { sizing: Some(Sizing::default()), ..Props::default() })?;
         }
         m.insert("shape", "path")?;
