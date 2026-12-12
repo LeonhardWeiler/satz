@@ -765,6 +765,7 @@ pub struct Doc {
     tree: LoroTree,
     undo: UndoManager,
     grouped: bool,
+    batched: bool,
     spares: RefCell<Option<Vec<TreeID>>>,
     clipboard: Vec<(Clip, Option<TreeID>)>,
     flows: RefCell<Option<Rc<HashMap<TreeID, Flow>>>>,
@@ -1095,6 +1096,7 @@ impl Doc {
             message: Cell::default(),
             undo: undo_manager(&doc),
             grouped: false,
+            batched: false,
             spares: RefCell::default(),
             version: format!("{:?}", doc.oplog_frontiers()),
             doc,
@@ -1572,7 +1574,13 @@ impl Doc {
             out.is_ok() || self.doc.get_pending_txn_len() == 0,
             "a command wrote before it failed"
         );
-        let out = out.and_then(|out| self.finish(out, history));
+        let out = match out {
+            Ok(out) if self.batched => {
+                self.commit();
+                Ok(out)
+            }
+            out => out.and_then(|out| self.finish(out, history)),
+        };
         if alone {
             self.undo.group_end();
         }
@@ -1586,6 +1594,16 @@ impl Doc {
             }
         }
         self.version = format!("{:?}", self.doc.oplog_frontiers());
+        Ok(out)
+    }
+
+    #[cfg(feature = "io")]
+    pub(crate) fn batch<R>(&mut self, f: impl FnOnce(&mut Doc) -> Res<R>) -> Res<R> {
+        self.batched = true;
+        let out = f(self);
+        self.batched = false;
+        let out = out?;
+        self.finish(vec![], false)?;
         Ok(out)
     }
 
