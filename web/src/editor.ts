@@ -44,6 +44,7 @@ const verbs: Record<Command['type'], string> = {
   replaceAll: 'replace all',
   format: 'format the text',
   scaleText: 'scale the text',
+  restyle: 'change the text',
   addTextStyle: 'add the text style',
   setTextStyle: 'change the text style',
   deleteTextStyle: 'delete the text style',

@@ -47,6 +47,7 @@ mod link;
 mod names;
 mod pages;
 mod palette;
+mod restyle;
 mod story;
 mod table;
 mod toc;
@@ -61,6 +62,7 @@ use clipboard::*;
 pub use draw::*;
 pub use names::Name;
 use pages::*;
+pub use restyle::Restyle;
 use story::*;
 pub use table::Table;
 use table::*;
@@ -146,6 +148,11 @@ pub enum Command {
     ScaleText {
         id: String,
         by: f64,
+    },
+    Restyle {
+        ids: Vec<String>,
+        range: Option<[usize; 2]>,
+        change: Restyle,
     },
     AddTextStyle {
         name: Name,
@@ -1623,6 +1630,7 @@ impl Doc {
             }
             Command::ReplaceAll { ranges, text } => self.replace_all(&ranges, &story::clean(&text)),
             Command::Format { id, range, props } => self.format(&id, range, &props),
+            Command::Restyle { ids, range, change } => self.restyle(&ids, range, &change),
             Command::ScaleText { id, by } => {
                 self.scale_text(self.node(&id)?, by)?;
                 Ok(vec![])
