@@ -98,10 +98,7 @@ impl Doc {
     pub(super) fn place_anchored(&self, heads: &HashSet<TreeID>) -> Res<bool> {
         let mut moved = false;
         for &head in heads {
-            if !self
-                .own_text(head)
-                .is_ok_and(|t| t.to_string().contains(text::ANCHOR))
-            {
+            if !self.own_text(head).is_ok_and(|t| t.to_string().contains(text::ANCHOR)) {
                 continue;
             }
             let Ok((story, frames)) = self.flow(head) else {
@@ -170,11 +167,7 @@ mod tests {
     use super::*;
 
     fn anchor(d: &mut Doc, id: &str, text: &str, at: usize) -> Res<Vec<String>> {
-        d.apply(Command::Anchor {
-            id: id.into(),
-            text: text.into(),
-            at,
-        })
+        d.apply(Command::Anchor { id: id.into(), text: text.into(), at })
     }
 
     fn xy(d: &Doc, id: &str) -> [f64; 2] {
@@ -196,10 +189,7 @@ mod tests {
         let (plain, base) = line(&d, &t);
         let r = create(&mut d, &p, NewKind::Rect, [200.0, 200.0, 20.0, 40.0]);
         anchor(&mut d, &r, &t, 2).unwrap();
-        assert_eq!(
-            d.own_text(d.node(&t).unwrap()).unwrap().to_string(),
-            "ab\u{FFFC} cd"
-        );
+        assert_eq!(d.own_text(d.node(&t).unwrap()).unwrap().to_string(), "ab\u{FFFC} cd");
         let (xs, low) = line(&d, &t);
         assert_eq!(xs.len(), plain.len() + 1);
         assert!(close(f64::from(xs[3]) - f64::from(plain[2]), 20.0));
@@ -218,21 +208,12 @@ mod tests {
         let (xs, _) = line(&d, &t);
         assert_eq!(xy(&d, &r), [f64::from(xs[4]), f64::from(low) - 40.0]);
         assert!((50.0..55.0).contains(&(xs[5] - xs[4])), "{xs:?}");
-        assert_eq!(
-            anchor(&mut d, &r, &t, 0).err(),
-            Some(Error::Anchored { id: r.clone() })
-        );
-        assert_eq!(
-            anchor(&mut d, &t, &t, 0).err(),
-            Some(Error::AnchorInOwnText)
-        );
+        assert_eq!(anchor(&mut d, &r, &t, 0).err(), Some(Error::Anchored { id: r.clone() }));
+        assert_eq!(anchor(&mut d, &t, &t, 0).err(), Some(Error::AnchorInOwnText));
 
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Unanchor { id: r.clone() }).unwrap();
-        assert_eq!(
-            d.own_text(d.node(&t).unwrap()).unwrap().to_string(),
-            "xxab cd"
-        );
+        assert_eq!(d.own_text(d.node(&t).unwrap()).unwrap().to_string(), "xxab cd");
         assert_eq!(
             field::<Anchoring>(&d.meta(d.node(&r).unwrap()).get_deep_value(), ANCHORED),
             None
@@ -248,14 +229,7 @@ mod tests {
         let (mut d, p1, p2, a, b) = two_pages();
         let r = create(&mut d, &p1, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         anchor(&mut d, &r, &a, 0).unwrap();
-        set(
-            &mut d,
-            &r,
-            Props {
-                anchored: Some(Anchoring::Custom),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { anchored: Some(Anchoring::Custom), ..Props::default() });
         set_frame(&mut d, &r, [150.0, 5.0, 10.0, 10.0]);
         assert_eq!(xy(&d, &r), [150.0, 5.0]);
         edit(&mut d, &a, [0, 0], "\n\n\n\n").unwrap();
@@ -265,14 +239,8 @@ mod tests {
         assert_eq!(d.tree.parent(n), d.tree.parent(d.node(&b).unwrap()));
         assert!(close(x, 160.0), "{x}");
         assert!(y > 10.0);
-        let inline = Props {
-            anchored: Some(Anchoring::Inline),
-            ..Props::default()
-        };
-        let set = Command::Set {
-            id: b.clone(),
-            props: inline,
-        };
+        let inline = Props { anchored: Some(Anchoring::Inline), ..Props::default() };
+        let set = Command::Set { id: b.clone(), props: inline };
         assert_eq!(
             d.apply(set).err(),
             Some(Error::NotAnchored { id: b }),
@@ -298,10 +266,7 @@ mod tests {
         let text = d.own_text(d.node(&copies[0]).unwrap()).unwrap();
         assert_eq!(anchors(&text), [(1, copies[1].clone())]);
         let alone = dup(&mut d, &[&t]).remove(0);
-        assert_eq!(
-            d.own_text(d.node(&alone).unwrap()).unwrap().to_string(),
-            "ab"
-        );
+        assert_eq!(d.own_text(d.node(&alone).unwrap()).unwrap().to_string(), "ab");
         let free = dup(&mut d, &[&r]).remove(0);
         let v = d.meta(d.node(&free).unwrap()).get_deep_value();
         assert_eq!(field::<Anchoring>(&v, ANCHORED), None);

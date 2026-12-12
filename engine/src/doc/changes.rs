@@ -53,19 +53,11 @@ fn splice<'a>(o: &Story, s: &'a Story) -> Splice<'a> {
         p -= 1;
     }
     let most = a.len().min(b.len()) - p;
-    let mut q = (a.iter().rev().zip(b.iter().rev()))
-        .take(most)
-        .take_while(|(x, y)| x == y)
-        .count();
+    let mut q = (a.iter().rev().zip(b.iter().rev())).take(most).take_while(|(x, y)| x == y).count();
     while !o.text.is_char_boundary(a.len() - q) {
         q -= 1;
     }
-    let ps = o
-        .spans
-        .iter()
-        .zip(&s.spans)
-        .take_while(|(a, b)| a == b)
-        .count();
+    let ps = o.spans.iter().zip(&s.spans).take_while(|(a, b)| a == b).count();
     let qs = (o.spans[ps..].iter().rev().zip(s.spans[ps..].iter().rev()))
         .take_while(|(a, b)| a == b)
         .count();
@@ -158,33 +150,21 @@ mod tests {
                 .iter()
                 .map(|&(len, size)| text::Span {
                     len,
-                    attrs: text::Attrs {
-                        size,
-                        ..Default::default()
-                    },
+                    attrs: text::Attrs { size, ..Default::default() },
                 })
                 .collect(),
         };
         let cases = [
             (story("aaaa", &[(4, 1.0)]), story("aaaaa", &[(5, 1.0)])),
-            (
-                story("ab€cd", &[(2, 1.0), (3, 2.0)]),
-                story("abcd", &[(2, 1.0), (2, 2.0)]),
-            ),
-            (
-                story("x😀y", &[(4, 1.0)]),
-                story("x😀😀y", &[(1, 1.0), (4, 3.0), (1, 1.0)]),
-            ),
+            (story("ab€cd", &[(2, 1.0), (3, 2.0)]), story("abcd", &[(2, 1.0), (2, 2.0)])),
+            (story("x😀y", &[(4, 1.0)]), story("x😀😀y", &[(1, 1.0), (4, 3.0), (1, 1.0)])),
             (story("", &[]), story("new", &[(3, 1.0)])),
         ];
         for (o, s) in cases {
             let v = serde_json::to_value(splice(&o, &s)).unwrap();
             let n = |k: &str| v[k].as_u64().unwrap() as usize;
             let mut text: Vec<u16> = o.text.encode_utf16().collect();
-            text.splice(
-                n("at")..n("at") + n("cut"),
-                v["text"].as_str().unwrap().encode_utf16(),
-            );
+            text.splice(n("at")..n("at") + n("cut"), v["text"].as_str().unwrap().encode_utf16());
             let spans = serde_json::to_value(&o.spans).unwrap();
             let mut spans = spans.as_array().unwrap().clone();
             let new = v["spans"].as_array().unwrap().clone();

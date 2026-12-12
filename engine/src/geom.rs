@@ -126,11 +126,7 @@ pub fn outline(shape: &Shape, [x, y, w, h]: [f32; 4]) -> Vec<f32> {
                 CLOSE,
             ]
         }
-        Shape::Ellipse {
-            start,
-            sweep,
-            inner,
-        } => {
+        Shape::Ellipse { start, sweep, inner } => {
             let (rx, ry) = (w / 2.0, h / 2.0);
             let (cx, cy) = (x + rx, y + ry);
             let a0 = start.to_radians();
@@ -151,11 +147,9 @@ pub fn outline(shape: &Shape, [x, y, w, h]: [f32; 4]) -> Vec<f32> {
             path
         }
         Shape::Polygon { count } => polygon(*count.max(&3), |_| 1.0, [x, y, w, h]),
-        Shape::Star { count, ratio } => polygon(
-            2 * count.max(&3),
-            |i| if i % 2 == 0 { 1.0 } else { *ratio },
-            [x, y, w, h],
-        ),
+        Shape::Star { count, ratio } => {
+            polygon(2 * count.max(&3), |i| if i % 2 == 0 { 1.0 } else { *ratio }, [x, y, w, h])
+        }
         Shape::Path { path, .. } => map(path, |[u, v]| [x + u * w, y + v * h]),
     }
 }
@@ -193,18 +187,11 @@ fn polygon(n: u32, radius: impl Fn(u32) -> f32, frame: [f32; 4]) -> Vec<f32> {
 pub fn fit(path: &[f32], [x, y, w, h]: [f32; 4]) -> Vec<f32> {
     let [l, t, bw, bh] = bounds(path);
     let scale = |v: f32, s: f32| if s > 0.0 { v / s } else { 0.0 };
-    map(path, |[u, v]| {
-        [x + scale(u - l, bw) * w, y + scale(v - t, bh) * h]
-    })
+    map(path, |[u, v]| [x + scale(u - l, bw) * w, y + scale(v - t, bh) * h])
 }
 
 pub fn bounds(path: &[f32]) -> [f32; 4] {
-    let mut b = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut b = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for [x, y] in flatten(path).into_iter().flatten() {
         b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
     }
@@ -259,11 +246,7 @@ pub fn map(path: &[f32], f: impl Fn([f32; 2]) -> [f32; 2]) -> Vec<f32> {
 pub fn flatten(path: &[f32]) -> Vec<Vec<[f32; 2]>> {
     let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
     for (v, c) in segments(path) {
-        let last = out
-            .last()
-            .and_then(|s| s.last())
-            .copied()
-            .unwrap_or([0.0; 2]);
+        let last = out.last().and_then(|s| s.last()).copied().unwrap_or([0.0; 2]);
         match v {
             MOVE => out.push(vec![[c[0], c[1]]]),
             LINE => out.last_mut().unwrap().push([c[0], c[1]]),
@@ -295,11 +278,7 @@ pub fn arrow(path: &[f32], end: bool, weight: f32) -> Vec<f32> {
     let Some(sub) = flatten(path).into_iter().next().filter(|s| s.len() > 1) else {
         return Vec::new();
     };
-    let (tip, from) = if end {
-        (sub[sub.len() - 1], sub[sub.len() - 2])
-    } else {
-        (sub[0], sub[1])
-    };
+    let (tip, from) = if end { (sub[sub.len() - 1], sub[sub.len() - 2]) } else { (sub[0], sub[1]) };
     let (dx, dy) = (tip[0] - from[0], tip[1] - from[1]);
     let len = dx.hypot(dy);
     if len == 0.0 {
@@ -308,17 +287,7 @@ pub fn arrow(path: &[f32], end: bool, weight: f32) -> Vec<f32> {
     let l = ARROW * weight;
     let (dx, dy) = (dx / len * l, dy / len * l);
     let (bx, by) = (tip[0] - dx, tip[1] - dy);
-    vec![
-        MOVE,
-        bx + dy,
-        by - dx,
-        LINE,
-        tip[0],
-        tip[1],
-        LINE,
-        bx - dy,
-        by + dx,
-    ]
+    vec![MOVE, bx + dy, by - dx, LINE, tip[0], tip[1], LINE, bx - dy, by + dx]
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -358,11 +327,8 @@ pub fn pattern(path: &[f32], style: LineStyle, weight: f32) -> Vec<f32> {
         let point = |s: f32, off: f32| {
             let i = at.partition_point(|&a| a <= s).clamp(1, sub.len() - 1);
             let (a, b, l) = (sub[i - 1], sub[i], at[i] - at[i - 1]);
-            let [dx, dy] = if l > 0.0 {
-                [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
-            } else {
-                [0.0, 0.0]
-            };
+            let [dx, dy] =
+                if l > 0.0 { [(b[0] - a[0]) / l, (b[1] - a[1]) / l] } else { [0.0, 0.0] };
             let t = s - at[i - 1];
             [a[0] + t * dx - off * dy, a[1] + t * dy + off * dx]
         };
@@ -370,11 +336,7 @@ pub fn pattern(path: &[f32], style: LineStyle, weight: f32) -> Vec<f32> {
             let room = if ring { len } else { len - on };
             let n = (room / period).round().clamp(1.0, MAX_REPEATS);
             let step = room / n;
-            let on = if style == LineStyle::Dotted {
-                0.01
-            } else {
-                on * step / period
-            };
+            let on = if style == LineStyle::Dotted { 0.01 } else { on * step / period };
             for k in 0..n as usize + usize::from(!ring) {
                 let (s0, s1) = (k as f32 * step, (k as f32 * step + on).min(len));
                 out.push(MOVE);
@@ -430,11 +392,8 @@ pub fn contains(path: &[f32], x: f32, y: f32) -> bool {
         for (a, b) in sub.iter().zip(sub.iter().skip(1).chain(sub.first())) {
             if (a[1] <= y) != (b[1] <= y) {
                 let cross = (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]);
-                winding += if b[1] > a[1] {
-                    i32::from(cross > 0.0)
-                } else {
-                    -i32::from(cross < 0.0)
-                };
+                winding +=
+                    if b[1] > a[1] { i32::from(cross > 0.0) } else { -i32::from(cross < 0.0) };
             }
         }
     }
@@ -453,30 +412,13 @@ mod tests {
 
     #[test]
     fn a_rect_without_radius_is_its_frame() {
-        let path = outline(
-            &Shape::Rect {
-                radius: 0.0,
-                corners: vec![],
-            },
-            [1.0, 2.0, 3.0, 4.0],
-        );
-        assert_eq!(
-            path,
-            [
-                MOVE, 1.0, 2.0, LINE, 4.0, 2.0, LINE, 4.0, 6.0, LINE, 1.0, 6.0, CLOSE
-            ]
-        );
+        let path = outline(&Shape::Rect { radius: 0.0, corners: vec![] }, [1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(path, [MOVE, 1.0, 2.0, LINE, 4.0, 2.0, LINE, 4.0, 6.0, LINE, 1.0, 6.0, CLOSE]);
     }
 
     #[test]
     fn a_rounded_rect_contains_its_middle_but_not_its_corners() {
-        let path = outline(
-            &Shape::Rect {
-                radius: 5.0,
-                corners: vec![],
-            },
-            [0.0, 0.0, 20.0, 20.0],
-        );
+        let path = outline(&Shape::Rect { radius: 5.0, corners: vec![] }, [0.0, 0.0, 20.0, 20.0]);
         assert!(contains(&path, 10.0, 10.0));
         assert!(contains(&path, 10.0, 0.5));
         assert!(!contains(&path, 0.5, 0.5));
@@ -485,11 +427,7 @@ mod tests {
     }
 
     fn ellipse(start: f32, sweep: f32, inner: f32) -> Shape {
-        Shape::Ellipse {
-            start,
-            sweep,
-            inner,
-        }
+        Shape::Ellipse { start, sweep, inner }
     }
 
     #[test]
@@ -508,10 +446,7 @@ mod tests {
 
     #[test]
     fn corners_round_each_corner_on_its_own() {
-        let shape = Shape::Rect {
-            radius: 5.0,
-            corners: vec![0.0, 8.0, 0.0, 8.0],
-        };
+        let shape = Shape::Rect { radius: 5.0, corners: vec![0.0, 8.0, 0.0, 8.0] };
         let path = outline(&shape, [0.0, 0.0, 20.0, 20.0]);
         assert!(contains(&path, 0.5, 0.5));
         assert!(!contains(&path, 19.5, 0.5));
@@ -539,10 +474,7 @@ mod tests {
 
     #[test]
     fn a_star_has_points_and_notches() {
-        let star = Shape::Star {
-            count: 5,
-            ratio: 0.38,
-        };
+        let star = Shape::Star { count: 5, ratio: 0.38 };
         let path = outline(&star, [0.0, 0.0, 10.0, 10.0]);
         assert!(contains(&path, 5.0, 5.0));
         assert!(contains(&path, 5.0, 0.3));
@@ -552,10 +484,7 @@ mod tests {
 
     #[test]
     fn a_path_scales_from_unit_space_into_its_frame() {
-        let line = Shape::Path {
-            path: vec![MOVE, 0.0, 0.0, LINE, 1.0, 1.0],
-            areas: vec![],
-        };
+        let line = Shape::Path { path: vec![MOVE, 0.0, 0.0, LINE, 1.0, 1.0], areas: vec![] };
         let path = outline(&line, [10.0, 10.0, 20.0, 10.0]);
         assert_eq!(path, [MOVE, 10.0, 10.0, LINE, 30.0, 20.0]);
         assert!(near(&path, 20.0, 15.2, 0.5));
@@ -565,13 +494,7 @@ mod tests {
 
     #[test]
     fn near_covers_the_closing_edge() {
-        let path = outline(
-            &Shape::Rect {
-                radius: 0.0,
-                corners: vec![],
-            },
-            [0.0, 0.0, 10.0, 10.0],
-        );
+        let path = outline(&Shape::Rect { radius: 0.0, corners: vec![] }, [0.0, 0.0, 10.0, 10.0]);
         assert!(near(&path, 0.2, 5.0, 0.5));
         assert!(!near(&path, 5.0, 5.0, 0.5));
     }
@@ -579,14 +502,8 @@ mod tests {
     #[test]
     fn arrow_heads_point_along_the_line_ends() {
         let path = [MOVE, 0.0, 0.0, LINE, 10.0, 0.0];
-        assert_eq!(
-            arrow(&path, true, 1.0),
-            [MOVE, 5.0, -5.0, LINE, 10.0, 0.0, LINE, 5.0, 5.0]
-        );
-        assert_eq!(
-            arrow(&path, false, 2.0),
-            [MOVE, 10.0, 10.0, LINE, 0.0, 0.0, LINE, 10.0, -10.0]
-        );
+        assert_eq!(arrow(&path, true, 1.0), [MOVE, 5.0, -5.0, LINE, 10.0, 0.0, LINE, 5.0, 5.0]);
+        assert_eq!(arrow(&path, false, 2.0), [MOVE, 10.0, 10.0, LINE, 0.0, 0.0, LINE, 10.0, -10.0]);
     }
 
     #[test]

@@ -29,11 +29,7 @@ pub(super) fn next_name(prefix: &str, names: impl IntoIterator<Item = String>) -
         .into_iter()
         .filter_map(|n| {
             let rest = n.strip_prefix(&start)?;
-            let v = if rest.trim().is_empty() {
-                0.0
-            } else {
-                rest.trim().parse::<f64>().ok()?
-            };
+            let v = if rest.trim().is_empty() { 0.0 } else { rest.trim().parse::<f64>().ok()? };
             v.is_finite().then_some(v)
         })
         .fold(0.0, f64::max);
@@ -55,19 +51,11 @@ impl Doc {
     }
 
     pub(super) fn variable_name(&self, name: Name) -> String {
-        name.pick(
-            self.list::<Variable>("variables")
-                .into_iter()
-                .map(|v| v.name),
-        )
+        name.pick(self.list::<Variable>("variables").into_iter().map(|v| v.name))
     }
 
     pub(super) fn text_style_name(&self, name: Name) -> String {
-        name.pick(
-            self.list::<TextStyle>("textStyles")
-                .into_iter()
-                .map(|s| s.name),
-        )
+        name.pick(self.list::<TextStyle>("textStyles").into_iter().map(|s| s.name))
     }
 
     pub(super) fn mode_name(&self, collection: &str, name: Name) -> Res<String> {
@@ -87,10 +75,7 @@ mod tests {
         let names = |v: &[&str]| v.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
         assert_eq!(next_name("Swatch", names(&[])), "Swatch 1");
         assert_eq!(
-            next_name(
-                "Swatch",
-                names(&["Swatch 2", "Swatch 7", "Swatches 9", "Red"])
-            ),
+            next_name("Swatch", names(&["Swatch 2", "Swatch 7", "Swatches 9", "Red"])),
             "Swatch 8"
         );
         assert_eq!(next_name("Mode", names(&["Mode x", "Mode 1"])), "Mode 2");
@@ -100,17 +85,11 @@ mod tests {
     fn an_added_swatch_takes_the_next_free_name() {
         let (mut d, _) = empty();
         let add = |d: &mut super::Doc, name: Name| {
-            d.apply(Command::AddSwatch {
-                name,
-                color: Color::black(ColorMode::Rgb),
-                spot: false,
-            })
-            .unwrap();
+            d.apply(Command::AddSwatch { name, color: Color::black(ColorMode::Rgb), spot: false })
+                .unwrap();
             d.swatches().last().unwrap().name.clone()
         };
-        let next = || Name::Next {
-            next: "Swatch".into(),
-        };
+        let next = || Name::Next { next: "Swatch".into() };
         let first = add(&mut d, next());
         assert_eq!(add(&mut d, "Swatch 9".into()), "Swatch 9");
         assert_eq!(add(&mut d, next()), "Swatch 10");

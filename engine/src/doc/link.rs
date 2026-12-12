@@ -55,9 +55,7 @@ impl Doc {
         if !self.image_links().contains_key(&image) {
             return Err(Error::NotLinked { hash: image });
         }
-        image::info(to).ok_or_else(|| Error::ImageNotRead {
-            hash: to.to_string(),
-        })?;
+        image::info(to).ok_or_else(|| Error::ImageNotRead { hash: to.to_string() })?;
         if name.is_empty() {
             return Err(Error::LinkName);
         }
@@ -103,9 +101,7 @@ impl Doc {
             if !links.contains_key(h) {
                 return Err(Error::NotLinked { hash: h.clone() });
             }
-            let id = image::id(h).ok_or_else(|| Error::FileMissing {
-                name: links[h].clone(),
-            })?;
+            let id = image::id(h).ok_or_else(|| Error::FileMissing { name: links[h].clone() })?;
             files.push(image::bytes(id));
         }
         let images = self.doc.get_map("images");
@@ -142,44 +138,23 @@ mod tests {
             })
             .unwrap()
             .remove(0);
-        assert_eq!(
-            d.image_links(),
-            BTreeMap::from([(hash.clone(), "a.png".into())])
-        );
+        assert_eq!(d.image_links(), BTreeMap::from([(hash.clone(), "a.png".into())]));
 
         let saved = d.save();
         image::retain(&[]);
         let mut d = Doc::load(&saved).unwrap();
-        assert_eq!(
-            problems(&d),
-            [(
-                id.clone(),
-                Problem::MissingImage {
-                    image: hash.clone()
-                }
-            )]
-        );
+        assert_eq!(problems(&d), [(id.clone(), Problem::MissingImage { image: hash.clone() })]);
         assert_eq!(d.register_image(&png).unwrap().hash, hash);
         assert!(matches!(problems(&d)[..], [(_, Problem::LowPpi { .. })]));
 
         let other = image::tests::png(40, 20);
         let to = d.register_image(&other).unwrap().hash;
-        d.apply(Command::Relink {
-            image: hash.clone(),
-            to: to.clone(),
-            name: "b.png".into(),
-        })
-        .unwrap();
+        d.apply(Command::Relink { image: hash.clone(), to: to.clone(), name: "b.png".into() })
+            .unwrap();
         let fill = |d: &Doc| page(d).children[0].style.fills[0].image.clone();
         assert_eq!(fill(&d), Some(to.clone()));
-        assert_eq!(
-            d.image_links(),
-            BTreeMap::from([(to.clone(), "b.png".into())])
-        );
-        d.apply(Command::Embed {
-            images: vec![to.clone()],
-        })
-        .unwrap();
+        assert_eq!(d.image_links(), BTreeMap::from([(to.clone(), "b.png".into())]));
+        d.apply(Command::Embed { images: vec![to.clone()] }).unwrap();
         assert!(!d.image_links().contains_key(&to));
         let embedded = value(&d.doc.get_map("images"), &to);
         assert!(matches!(embedded, Some(LoroValue::Binary(_))));
@@ -189,10 +164,7 @@ mod tests {
         assert_eq!(d.image_links()[&hash], "a.png");
         assert!(d.apply(Command::Embed { images: vec![hash] }).is_ok());
         assert_eq!(
-            d.apply(Command::Embed {
-                images: vec!["x".into()]
-            })
-            .err(),
+            d.apply(Command::Embed { images: vec!["x".into()] }).err(),
             Some(Error::NotLinked { hash: "x".into() })
         );
     }

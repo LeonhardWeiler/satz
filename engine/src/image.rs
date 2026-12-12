@@ -52,10 +52,7 @@ struct Entry {
         reason = "None is not decoded yet, Some(None) failed to decode"
     )]
     pixels: RefCell<Option<Option<Rc<Pixmap>>>>,
-    #[expect(
-        clippy::option_option,
-        reason = "None is not converted yet, Some(None) has no CMYK"
-    )]
+    #[expect(clippy::option_option, reason = "None is not converted yet, Some(None) has no CMYK")]
     cmyk: RefCell<Option<Option<Pixels>>>,
     small: RefCell<Option<(u32, Pixels)>>,
     pdf: RefCell<HashMap<PdfKey, Option<krilla::image::Image>>>,
@@ -157,15 +154,8 @@ pub fn register(bytes: LoroBinaryValue) -> Res<ImageInfo> {
         return Err(Error::TooManyPixels);
     }
     decode(format, &bytes).ok_or(Error::ImageDamaged)?;
-    let (width, height) = pdf_image(format, &bytes)
-        .map_err(|_| Error::NotAnImage)?
-        .size();
-    let info = ImageInfo {
-        hash,
-        width,
-        height,
-        space: space(format, &bytes),
-    };
+    let (width, height) = pdf_image(format, &bytes).map_err(|_| Error::NotAnImage)?.size();
+    let info = ImageInfo { hash, width, height, space: space(format, &bytes) };
     push(Entry {
         info: info.clone(),
         format,
@@ -192,28 +182,15 @@ pub fn upright(bytes: &[u8]) -> Option<Vec<u8>> {
     for y in 0..oh {
         for x in 0..ow {
             let (a, b) = if o >= 5 { (y, x) } else { (x, y) };
-            let a = if matches!(o, 2 | 3 | 7 | 8) {
-                w - 1 - a
-            } else {
-                a
-            };
-            let b = if matches!(o, 3 | 4 | 6 | 7) {
-                h - 1 - b
-            } else {
-                b
-            };
+            let a = if matches!(o, 2 | 3 | 7 | 8) { w - 1 - a } else { a };
+            let b = if matches!(o, 3 | 4 | 6 | 7) { h - 1 - b } else { b };
             let i = 4 * (b * w + a) as usize;
             out.extend_from_slice(&rgba[i..i + 4]);
         }
     }
     let mut file = Vec::new();
     jpeg_encoder::Encoder::new(&mut file, 95)
-        .encode(
-            &out,
-            ow.try_into().ok()?,
-            oh.try_into().ok()?,
-            jpeg_encoder::ColorType::Rgba,
-        )
+        .encode(&out, ow.try_into().ok()?, oh.try_into().ok()?, jpeg_encoder::ColorType::Rgba)
         .ok()?;
     Some(file)
 }
@@ -222,19 +199,11 @@ fn orientation(tiff: &[u8]) -> Option<u16> {
     let le = tiff.starts_with(b"II");
     let u16_at = |i: usize| {
         let b = [*tiff.get(i)?, *tiff.get(i + 1)?];
-        Some(if le {
-            u16::from_le_bytes(b)
-        } else {
-            u16::from_be_bytes(b)
-        })
+        Some(if le { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) })
     };
     let u32_at = |i: usize| {
         let b: [u8; 4] = tiff.get(i..i + 4)?.try_into().ok()?;
-        Some(if le {
-            u32::from_le_bytes(b)
-        } else {
-            u32::from_be_bytes(b)
-        })
+        Some(if le { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) })
     };
     let ifd = u32_at(4)? as usize;
     (0..u16_at(ifd)? as usize)
@@ -247,9 +216,7 @@ fn size(bytes: &[u8]) -> Res<(u32, u32)> {
     let bad = || Error::NotAnImage;
     match format(bytes)? {
         Format::Png => {
-            let r = png::Decoder::new(Cursor::new(bytes))
-                .read_info()
-                .map_err(|_| bad())?;
+            let r = png::Decoder::new(Cursor::new(bytes)).read_info().map_err(|_| bad())?;
             Ok((r.info().width, r.info().height))
         }
         Format::Jpeg => {
@@ -271,11 +238,11 @@ pub fn adjusted(hash: &str, adjust: [f32; 3]) -> Option<u32> {
     }
     let source = entry_by_hash(hash)?;
     IMAGES.with_borrow(|images| {
-        for e in images.iter().flatten().filter(|e| {
-            e.source
-                .as_ref()
-                .is_some_and(|(s, _)| Rc::ptr_eq(s, &source))
-        }) {
+        for e in images
+            .iter()
+            .flatten()
+            .filter(|e| e.source.as_ref().is_some_and(|(s, _)| Rc::ptr_eq(s, &source)))
+        {
             e.pixels.take();
             e.cmyk.take();
             e.small.take();
@@ -283,11 +250,7 @@ pub fn adjusted(hash: &str, adjust: [f32; 3]) -> Option<u32> {
         }
     });
     Some(push(Entry {
-        info: ImageInfo {
-            hash: key,
-            space: Space::Rgb,
-            ..source.info.clone()
-        },
+        info: ImageInfo { hash: key, space: Space::Rgb, ..source.info.clone() },
         format: Format::Png,
         bytes: Vec::new().into(),
         source: Some((source, adjust)),
@@ -300,11 +263,7 @@ pub fn adjusted(hash: &str, adjust: [f32; 3]) -> Option<u32> {
 
 pub fn forget(keep: &[String]) {
     IMAGES.with_borrow(|images| {
-        for e in images
-            .iter()
-            .flatten()
-            .filter(|e| !keep.contains(&e.info.hash))
-        {
+        for e in images.iter().flatten().filter(|e| !keep.contains(&e.info.hash)) {
             e.pixels.take();
             e.cmyk.take();
             e.small.take();
@@ -316,9 +275,7 @@ pub fn forget(keep: &[String]) {
 pub fn retain(keep: &[String]) {
     IMAGES.with_borrow_mut(|images| {
         for slot in images.iter_mut() {
-            let root = slot
-                .as_ref()
-                .map(|e| e.source.as_ref().map_or(e, |(s, _)| s));
+            let root = slot.as_ref().map(|e| e.source.as_ref().map_or(e, |(s, _)| s));
             if root.is_some_and(|r| !keep.contains(&r.info.hash)) {
                 let e = slot.take().unwrap();
                 IDS.with_borrow_mut(|ids| ids.remove(&e.info.hash));
@@ -342,11 +299,7 @@ fn space(format: Format, bytes: &[u8]) -> Space {
         },
         Format::Jpeg => {
             let mut decoder = JpegDecoder::new(Cursor::new(bytes));
-            match decoder
-                .decode_headers()
-                .ok()
-                .and(decoder.input_colorspace())
-            {
+            match decoder.decode_headers().ok().and(decoder.input_colorspace()) {
                 Some(ColorSpace::CMYK | ColorSpace::YCCK) => Space::Cmyk,
                 Some(ColorSpace::Luma | ColorSpace::LumaA) => Space::Gray,
                 _ => Space::Rgb,
@@ -379,18 +332,13 @@ pub fn bytes(id: u32) -> Vec<u8> {
         let c = cmyk(id)?;
         let rgb: Vec<u8> = match id & K != 0 {
             true => c.color.chunks(4).flat_map(|p| [255 - p[3]; 3]).collect(),
-            false if id & CMY != 0 => c
-                .color
-                .chunks(4)
-                .flat_map(|p| [255 - p[0], 255 - p[1], 255 - p[2]])
-                .collect(),
+            false if id & CMY != 0 => {
+                c.color.chunks(4).flat_map(|p| [255 - p[0], 255 - p[1], 255 - p[2]]).collect()
+            }
             false => preview_pixels(&c.color),
         };
-        let rgba: Vec<u8> = rgb
-            .chunks(3)
-            .zip(c.alpha.iter())
-            .flat_map(|(p, &a)| [p[0], p[1], p[2], a])
-            .collect();
+        let rgba: Vec<u8> =
+            rgb.chunks(3).zip(c.alpha.iter()).flat_map(|(p, &a)| [p[0], p[1], p[2], a]).collect();
         encode(&rgba, c.size)
     };
     proof().unwrap_or_default()
@@ -456,18 +404,12 @@ fn build(e: &Entry, id: u32, cmyk: bool, f: u32, quality: u8) -> Option<krilla::
         }
     };
     let px = if f > 1 { shrink(&px, f) } else { px };
-    let kind = if cmyk {
-        jpeg_encoder::ColorType::Cmyk
-    } else {
-        jpeg_encoder::ColorType::Rgb
-    };
+    let kind = if cmyk { jpeg_encoder::ColorType::Cmyk } else { jpeg_encoder::ColorType::Rgb };
     let mut out = Vec::new();
     if quality > 0
         && px.alpha.iter().all(|&a| a == 255)
         && let (Ok(w), Ok(h)) = (u16::try_from(px.size.0), u16::try_from(px.size.1))
-        && jpeg_encoder::Encoder::new(&mut out, quality)
-            .encode(&px.color, w, h, kind)
-            .is_ok()
+        && jpeg_encoder::Encoder::new(&mut out, quality).encode(&px.color, w, h, kind).is_ok()
     {
         return krilla::image::Image::from_jpeg(out.into(), true).ok();
     }
@@ -555,14 +497,12 @@ fn decode(format: Format, bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
             let frame = reader.next_frame(&mut buf).ok()?;
             let rgba: Vec<u8> = match frame.color_type {
                 png::ColorType::Rgba => buf,
-                png::ColorType::Rgb => buf
-                    .chunks(3)
-                    .flat_map(|p| [p[0], p[1], p[2], 255])
-                    .collect(),
-                png::ColorType::GrayscaleAlpha => buf
-                    .chunks(2)
-                    .flat_map(|p| [p[0], p[0], p[0], p[1]])
-                    .collect(),
+                png::ColorType::Rgb => {
+                    buf.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
+                }
+                png::ColorType::GrayscaleAlpha => {
+                    buf.chunks(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect()
+                }
                 png::ColorType::Grayscale => buf.iter().flat_map(|&g| [g, g, g, 255]).collect(),
                 png::ColorType::Indexed => return None,
             };
@@ -611,9 +551,7 @@ fn decode_cmyk(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
 pub fn plate(id: u32, [w, h]: [f32; 2], pick: impl Fn([f32; 4]) -> [f32; 3]) -> Option<Rc<Pixmap>> {
     let c = cmyk(id)?;
     let (cw, ch) = c.size;
-    let f = (cw as f32 / w)
-        .min(ch as f32 / h)
-        .clamp(1.0, cw.min(ch) as f32) as u32;
+    let f = (cw as f32 / w).min(ch as f32 / h).clamp(1.0, cw.min(ch) as f32) as u32;
     let c = if f == 1 {
         c
     } else {
@@ -659,11 +597,7 @@ fn shrink(c: &Pixels, f: u32) -> Pixels {
             alpha.push(avg[k]);
         }
     }
-    Pixels {
-        color: color.into(),
-        alpha: alpha.into(),
-        size: (w, h),
-    }
+    Pixels { color: color.into(), alpha: alpha.into(), size: (w, h) }
 }
 
 #[cfg(test)]
@@ -692,10 +626,7 @@ pub mod tests {
         assert!(proof.red() > 200 && proof.green() < 100, "{proof:?}");
         let [c, m, y, k] = [0, 1, 2, 3].map(|i| cmyk(id).unwrap().color[i]);
         let cmy = pixmap_of(&bytes(id | CMY));
-        assert_eq!(
-            [cmy.red(), cmy.green(), cmy.blue()],
-            [255 - c, 255 - m, 255 - y]
-        );
+        assert_eq!([cmy.red(), cmy.green(), cmy.blue()], [255 - c, 255 - m, 255 - y]);
         let black = pixmap_of(&bytes(id | K));
         assert_eq!([black.red(), black.green(), black.blue()], [255 - k; 3]);
         let px = pixmap(id).unwrap();
@@ -711,20 +642,14 @@ pub mod tests {
     #[test]
     fn a_cmyk_jpeg_keeps_its_own_inks() {
         for (file, want) in [
-            (
-                &include_bytes!("../testdata/cmyk-black.jpg")[..],
-                [0, 0, 0, 255],
-            ),
+            (&include_bytes!("../testdata/cmyk-black.jpg")[..], [0, 0, 0, 255]),
             (include_bytes!("../testdata/ycck-cyan.jpg"), [255, 0, 0, 0]),
         ] {
             let info = register(file.to_vec().into()).unwrap();
             assert_eq!(info.space, Space::Cmyk);
             let c = cmyk(id(&info.hash).unwrap()).unwrap();
             assert!(
-                c.color[..4]
-                    .iter()
-                    .zip(want)
-                    .all(|(&a, b)| a.abs_diff(b) <= 2),
+                c.color[..4].iter().zip(want).all(|(&a, b)| a.abs_diff(b) <= 2),
                 "{:?}",
                 &c.color[..4]
             );
@@ -738,10 +663,7 @@ pub mod tests {
         let (ia, ib) = (id(&a).unwrap(), id(&b).unwrap());
         let dark = adjusted(&a, [-0.5, 0.0, 0.0]).unwrap();
         retain(std::slice::from_ref(&b));
-        assert_eq!(
-            (id(&a), entry(ia).is_none(), entry(dark).is_none()),
-            (None, true, true)
-        );
+        assert_eq!((id(&a), entry(ia).is_none(), entry(dark).is_none()), (None, true, true));
         assert_eq!(id(&b), Some(ib));
         register(png(2, 1).into()).unwrap();
         assert!(id(&a).unwrap() > dark);
@@ -774,14 +696,8 @@ pub mod tests {
 
     #[test]
     fn other_files_are_not_images() {
-        assert_eq!(
-            register(b"GIF89a".to_vec().into()).err(),
-            Some(Error::NotAnImage)
-        );
-        assert_eq!(
-            register(b"\x89PNG broken".to_vec().into()).err(),
-            Some(Error::NotAnImage)
-        );
+        assert_eq!(register(b"GIF89a".to_vec().into()).err(), Some(Error::NotAnImage));
+        assert_eq!(register(b"\x89PNG broken".to_vec().into()).err(), Some(Error::NotAnImage));
         let mut cut = png(40, 40);
         cut.truncate(cut.len() - 30);
         assert_eq!(register(cut.into()).err(), Some(Error::ImageDamaged));
@@ -790,13 +706,7 @@ pub mod tests {
     #[test]
     fn a_turned_photo_is_stored_upright() {
         let rgba: Vec<u8> = (0..16 * 32)
-            .flat_map(|i| {
-                if i % 32 < 16 {
-                    [255, 0, 0, 255]
-                } else {
-                    [0, 0, 255, 255]
-                }
-            })
+            .flat_map(|i| if i % 32 < 16 { [255, 0, 0, 255] } else { [0, 0, 255, 255] })
             .collect();
         let mut jpeg = Vec::new();
         jpeg_encoder::Encoder::new(&mut jpeg, 95)

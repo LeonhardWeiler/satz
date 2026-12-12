@@ -57,28 +57,16 @@ pub fn pdf(pages: &[Vec<Op>], x: &Export) -> crate::error::Res<Vec<u8>> {
     let mut doc = Document::new_with(SerializeSettings {
         no_device_cs: x.preset == Preset::X4,
         xmp_metadata: !print,
-        configuration: ConfigurationBuilder::new()
-            .with_version(version)
-            .finish()
-            .unwrap(),
+        configuration: ConfigurationBuilder::new().with_version(version).finish().unwrap(),
         ..SerializeSettings::default()
     });
     let rasters = RefCell::new(HashMap::new());
     for ops in pages {
-        let Some(&Op::Page {
-            width,
-            height,
-            bleed,
-        }) = ops.first()
-        else {
+        let Some(&Op::Page { width, height, bleed }) = ops.first() else {
             continue;
         };
         let bleed = if print && x.bleed { bleed } else { 0.0 };
-        let slug = if print && x.crop_marks {
-            MARK_SPACE
-        } else {
-            0.0
-        };
+        let slug = if print && x.crop_marks { MARK_SPACE } else { 0.0 };
         let o = bleed + slug;
         let Some(settings) = PageSettings::from_wh(width + 2.0 * o, height + 2.0 * o) else {
             continue;
@@ -96,10 +84,7 @@ pub fn pdf(pages: &[Vec<Op>], x: &Export) -> crate::error::Res<Vec<u8>> {
         let mut s = page.surface();
         s.push_transform(&Transform::from_translate(o, o));
         let area = [-bleed, -bleed, width + 2.0 * bleed, height + 2.0 * bleed];
-        s.push_clip_path(
-            &rect(area[0], area[1], area[2], area[3]),
-            &FillRule::NonZero,
-        );
+        s.push_clip_path(&rect(area[0], area[1], area[2], area[3]), &FillRule::NonZero);
         let env = Env {
             fonts: &fonts,
             ppi: x.ppi,
@@ -151,15 +136,11 @@ fn flatten(ops: &[Op]) -> (Vec<Op>, Vec<[f32; 4]>) {
     let mut i = 0;
     while i < ops.len() {
         let end = match &ops[i] {
-            Op::PushLayer {
-                opacity,
-                blend,
-                blur,
-                shadows,
-            } if *opacity < 1.0
-                || *blend != Blend::Normal
-                || *blur > 0.0
-                || !shadows.is_empty() =>
+            Op::PushLayer { opacity, blend, blur, shadows }
+                if *opacity < 1.0
+                    || *blend != Blend::Normal
+                    || *blur > 0.0
+                    || !shadows.is_empty() =>
             {
                 close(ops, i)
             }
@@ -238,13 +219,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                     s.draw_path(&p);
                 }
             }
-            Op::StrokePath {
-                paint,
-                width,
-                cap,
-                join,
-                path,
-            } => {
+            Op::StrokePath { paint, width, cap, join, path } => {
                 if let Some(p) = build(path) {
                     let (paint, opacity) = convert(paint, env.preset);
                     s.set_fill(None);
@@ -262,15 +237,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                     s.set_stroke(None);
                 }
             }
-            Op::GlyphRun {
-                font,
-                size,
-                paint,
-                glyphs,
-                positions,
-                text,
-                ranges,
-            } => {
+            Op::GlyphRun { font, size, paint, glyphs, positions, text, ranges } => {
                 let Some(&[x0, y0]) = positions.first_chunk() else {
                     i += 1;
                     continue;
@@ -293,21 +260,10 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                     })
                     .collect();
                 s.set_fill(Some(fill(paint, env.preset)));
-                s.draw_glyphs(
-                    Point::from_xy(x0, y0),
-                    &run,
-                    env.font(*font),
-                    text,
-                    *size,
-                    false,
-                );
+                s.draw_glyphs(Point::from_xy(x0, y0), &run, env.font(*font), text, *size, false);
             }
             Op::Image { image, transform } => {
-                let id = if env.proof {
-                    image | image::PROOF
-                } else {
-                    *image
-                };
+                let id = if env.proof { image | image::PROOF } else { *image };
                 let [a, b, c, d, e, f] = *transform;
                 let need = (env.image_ppi > 0.0)
                     .then(|| [a.hypot(b), c.hypot(d)].map(|v| v * env.image_ppi / PT_PER_IN));
@@ -324,11 +280,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                     pb.push_rect(Rect::from_xywh(x, y, w, h).unwrap());
                 }
                 append(&mut pb, path);
-                let rule = if *invert {
-                    FillRule::EvenOdd
-                } else {
-                    FillRule::NonZero
-                };
+                let rule = if *invert { FillRule::EvenOdd } else { FillRule::NonZero };
                 match pb.finish() {
                     Some(p) => {
                         s.push_clip_path(&p, &rule);
@@ -337,12 +289,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                     None => i = close(ops, i),
                 }
             }
-            Op::PushLayer {
-                opacity,
-                blend,
-                blur: sigma,
-                shadows,
-            } => {
+            Op::PushLayer { opacity, blend, blur: sigma, shadows } => {
                 let mut n = 1;
                 if *blend != Blend::Normal {
                     s.push_blend_mode(blend.krilla());
@@ -372,9 +319,7 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                 pops.push(1);
                 i = end;
             }
-            Op::PushTransform {
-                transform: [a, b, c, d, e, f],
-            } => {
+            Op::PushTransform { transform: [a, b, c, d, e, f] } => {
                 s.push_transform(&Transform::from_row(*a, *b, *c, *d, *e, *f));
                 pops.push(1);
             }
@@ -401,12 +346,7 @@ fn raster(
         return;
     };
     let m = 3.0 * sigma;
-    let area = [
-        x + offset[0] - m,
-        y + offset[1] - m,
-        w + 2.0 * m,
-        h + 2.0 * m,
-    ];
+    let area = [x + offset[0] - m, y + offset[1] - m, w + 2.0 * m, h + 2.0 * m];
     let Some([l, t, w, h]) = within(env.page, area) else {
         return;
     };
@@ -417,18 +357,12 @@ fn raster(
             separate(ops, rect, ppi, shadow, sigma, false)
                 .map(|c| Image::from_custom(c, true).unwrap())
         } else {
-            plane(
-                ops,
-                rect,
-                ppi,
-                &|id, _| image::pixmap(id),
-                shadow.map(|s| s.color),
-                sigma,
+            plane(ops, rect, ppi, &|id, _| image::pixmap(id), shadow.map(|s| s.color), sigma).map(
+                |px| {
+                    let (w, h) = (px.width(), px.height());
+                    Image::from_rgba8(px.take_demultiplied(), w, h)
+                },
             )
-            .map(|px| {
-                let (w, h) = (px.width(), px.height());
-                Image::from_rgba8(px.take_demultiplied(), w, h)
-            })
         }
     });
     if let Some(image) = image {
@@ -442,11 +376,7 @@ fn paper(s: &mut Surface, env: &Env, ops: &[Op], area: [f32; 4]) {
     };
     let ppi = fit(w, h, env.ppi);
     let mut all = vec![Op::FillPath {
-        paint: Paint::Solid {
-            color: [1.0; 4],
-            ink: Ink::Cmyk([0.0; 4]),
-            overprint: false,
-        },
+        paint: Paint::Solid { color: [1.0; 4], ink: Ink::Cmyk([0.0; 4]), overprint: false },
         path: crate::display_list::rect(x, y, w, h),
     }];
     all.extend_from_slice(ops);
@@ -490,10 +420,7 @@ fn cached(
 
 fn within(page: [f32; 4], [x, y, w, h]: [f32; 4]) -> Option<[f32; 4]> {
     let (l, t) = (x.max(page[0]), y.max(page[1]));
-    let (r, b) = (
-        (x + w).min(page[0] + page[2]),
-        (y + h).min(page[1] + page[3]),
-    );
+    let (r, b) = ((x + w).min(page[0] + page[2]), (y + h).min(page[1] + page[3]));
     (l < r && t < b).then_some([l, t, r - l, b - t])
 }
 
@@ -501,10 +428,7 @@ fn place(s: &mut Surface, image: Image, x: f32, y: f32, ppi: f32) {
     let scale = PT_PER_IN / ppi;
     let (pw, ph) = image.size();
     s.push_transform(&Transform::from_translate(x, y));
-    s.draw_image(
-        image,
-        Size::from_wh(pw as f32 * scale, ph as f32 * scale).unwrap(),
-    );
+    s.draw_image(image, Size::from_wh(pw as f32 * scale, ph as f32 * scale).unwrap());
     s.pop();
 }
 
@@ -542,10 +466,7 @@ fn separate(
         plane(&recolor(ops, &to), rect, ppi, &images, tint_with, sigma)
     };
     let (cmy, k) = if paper {
-        (
-            layer(|c| [1.0 - c[0], 1.0 - c[1], 1.0 - c[2]])?,
-            layer(|c| [1.0 - c[3], 1.0, 1.0])?,
-        )
+        (layer(|c| [1.0 - c[0], 1.0 - c[1], 1.0 - c[2]])?, layer(|c| [1.0 - c[3], 1.0, 1.0])?)
     } else {
         (layer(|c| [c[0], c[1], c[2]])?, layer(|c| [c[3], 0.0, 0.0])?)
     };
@@ -592,11 +513,7 @@ fn crop_marks(s: &mut Surface, w: f32, h: f32) {
 
 fn fill(p: &Paint, preset: Preset) -> Fill {
     let (paint, opacity) = convert(p, preset);
-    Fill {
-        paint,
-        opacity,
-        rule: FillRule::NonZero,
-    }
+    Fill { paint, opacity, rule: FillRule::NonZero }
 }
 
 fn process(c: [f32; 4]) -> cmyk::Color {
@@ -612,10 +529,7 @@ fn color(rgba: &[f32; 4], ink: &Ink, preset: Preset) -> krilla::color::Color {
         (_, Ink::Cmyk(c)) => process(*c).into(),
         (_, Ink::Spot { name, cmyk, tint }) => separation::Color::new(
             byte(*tint),
-            SeparationSpace::new(
-                SeparationColorant::Custom(name.clone()),
-                process(*cmyk).into(),
-            ),
+            SeparationSpace::new(SeparationColorant::Custom(name.clone()), process(*cmyk).into()),
         )
         .into(),
     }
@@ -628,14 +542,9 @@ fn opacity(rgba: &[f32; 4]) -> NormalizedF32 {
 fn inks(stops: &[ListStop]) -> Vec<Ink> {
     let shared = stops.windows(2).all(|w| match (&w[0].ink, &w[1].ink) {
         (Ink::Rgb, Ink::Rgb) | (Ink::Cmyk(_), Ink::Cmyk(_)) => true,
-        (
-            Ink::Spot {
-                name: a, cmyk: x, ..
-            },
-            Ink::Spot {
-                name: b, cmyk: y, ..
-            },
-        ) => a == b && x == y,
+        (Ink::Spot { name: a, cmyk: x, .. }, Ink::Spot { name: b, cmyk: y, .. }) => {
+            a == b && x == y
+        }
         _ => false,
     });
     stops
@@ -650,22 +559,13 @@ fn inks(stops: &[ListStop]) -> Vec<Ink> {
 fn convert(p: &Paint, preset: Preset) -> (krilla::paint::Paint, NormalizedF32) {
     let over = preset != Preset::Screen && p.overprints();
     let marked = |o| {
-        if over {
-            NormalizedF32::new(pdfx::OVERPRINT).unwrap()
-        } else {
-            o
-        }
+        if over { NormalizedF32::new(pdfx::OVERPRINT).unwrap() } else { o }
     };
     let (transform, stops) = match p {
         Paint::Solid { color: c, ink, .. } => {
             return (color(c, ink, preset).into(), marked(opacity(c)));
         }
-        Paint::Linear {
-            transform, stops, ..
-        }
-        | Paint::Radial {
-            transform, stops, ..
-        } => (
+        Paint::Linear { transform, stops, .. } | Paint::Radial { transform, stops, .. } => (
             Transform::from_row(
                 transform[0],
                 transform[1],
@@ -785,17 +685,11 @@ mod tests {
         let at = pdf.find(&format!("/{name}")).unwrap();
         let at = at + pdf[at..].find('[').unwrap() + 1;
         let end = at + pdf[at..].find(']').unwrap();
-        pdf[at..end]
-            .split_whitespace()
-            .map(|v| v.parse().unwrap())
-            .collect()
+        pdf[at..end].split_whitespace().map(|v| v.parse().unwrap()).collect()
     }
 
     fn assert_close(a: &[f32], b: &[f32]) {
-        assert!(
-            a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.01),
-            "{a:?} vs {b:?}"
-        );
+        assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.01), "{a:?} vs {b:?}");
     }
 
     #[test]
@@ -813,16 +707,9 @@ mod tests {
 
     fn image_width(ops: &[Op], ppi: f32) -> Option<u32> {
         let pdf = write(&[ops.to_vec()], Preset::X4, ppi, ColorMode::Rgb);
-        let at = pdf
-            .find("/Subtype /Image")
-            .or_else(|| pdf.find("/Subtype/Image"))?;
+        let at = pdf.find("/Subtype /Image").or_else(|| pdf.find("/Subtype/Image"))?;
         let w = at + pdf[at..].find("/Width")? + 6;
-        pdf[w..]
-            .trim_start()
-            .split(|c: char| !c.is_ascii_digit())
-            .next()?
-            .parse()
-            .ok()
+        pdf[w..].trim_start().split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
     }
 
     #[test]
@@ -830,11 +717,7 @@ mod tests {
         let png = crate::image::tests::png(40, 20);
         let hash = crate::image::register(png.into()).unwrap().hash;
         let ops = vec![
-            Op::Page {
-                width: 100.0,
-                height: 100.0,
-                bleed: 0.0,
-            },
+            Op::Page { width: 100.0, height: 100.0, bleed: 0.0 },
             Op::Image {
                 image: crate::image::id(&hash).unwrap(),
                 transform: [50.0, 0.0, 0.0, 25.0, 10.0, 10.0],
@@ -846,15 +729,8 @@ mod tests {
     #[test]
     fn a_clip_to_a_single_point_exports() {
         let ops = vec![
-            Op::Page {
-                width: 100.0,
-                height: 100.0,
-                bleed: 0.0,
-            },
-            Op::PushClip {
-                path: vec![crate::display_list::MOVE, 0.5, 0.5],
-                invert: false,
-            },
+            Op::Page { width: 100.0, height: 100.0, bleed: 0.0 },
+            Op::PushClip { path: vec![crate::display_list::MOVE, 0.5, 0.5], invert: false },
             Op::FillPath {
                 paint: Paint::Solid {
                     color: [1.0, 0.0, 0.0, 1.0],
@@ -871,11 +747,7 @@ mod tests {
     #[test]
     fn shadows_are_rasterized_at_the_document_resolution() {
         let ops = vec![
-            Op::Page {
-                width: 100.0,
-                height: 100.0,
-                bleed: 0.0,
-            },
+            Op::Page { width: 100.0, height: 100.0, bleed: 0.0 },
             Op::PushLayer {
                 opacity: 1.0,
                 blend: Blend::Normal,
@@ -903,15 +775,12 @@ mod tests {
     }
 
     fn page(paints: Vec<Paint>) -> String {
-        let mut ops = vec![Op::Page {
-            width: 100.0,
-            height: 100.0,
-            bleed: 0.0,
-        }];
-        ops.extend(paints.into_iter().map(|paint| Op::FillPath {
-            paint,
-            path: rect(10.0, 10.0, 10.0, 10.0),
-        }));
+        let mut ops = vec![Op::Page { width: 100.0, height: 100.0, bleed: 0.0 }];
+        ops.extend(
+            paints
+                .into_iter()
+                .map(|paint| Op::FillPath { paint, path: rect(10.0, 10.0, 10.0, 10.0) }),
+        );
         write(&[ops], Preset::X4, 72.0, ColorMode::Rgb)
     }
 
@@ -919,11 +788,7 @@ mod tests {
     fn spot_colors_are_separations_with_their_cmyk_alternate() {
         let pdf = page(vec![Paint::Solid {
             color: [0.0, 0.5, 0.8, 1.0],
-            ink: Ink::Spot {
-                name: "HKS 43".into(),
-                cmyk: [1.0, 0.6, 0.0, 0.0],
-                tint: 0.5,
-            },
+            ink: Ink::Spot { name: "HKS 43".into(), cmyk: [1.0, 0.6, 0.0, 0.0], tint: 0.5 },
             overprint: false,
         }]);
         assert!(pdf.contains("/Separation/HKS#2043/DeviceCMYK"), "{pdf}");
@@ -931,17 +796,10 @@ mod tests {
 
     #[test]
     fn a_gradient_mixing_rgb_and_cmyk_stops_is_written_in_cmyk() {
-        let stop = |at, ink| Stop {
-            at,
-            color: [1.0, 0.0, 0.0, 1.0],
-            ink,
-        };
+        let stop = |at, ink| Stop { at, color: [1.0, 0.0, 0.0, 1.0], ink };
         let pdf = page(vec![Paint::Linear {
             transform: [10.0, 0.0, 0.0, 10.0, 10.0, 10.0],
-            stops: vec![
-                stop(0.0, Ink::Rgb),
-                stop(1.0, Ink::Cmyk([0.0, 1.0, 1.0, 0.0])),
-            ],
+            stops: vec![stop(0.0, Ink::Rgb), stop(1.0, Ink::Cmyk([0.0, 1.0, 1.0, 0.0]))],
             overprint: false,
         }]);
         assert!(pdf.contains("/ColorSpace/DeviceCMYK"), "{pdf}");
@@ -950,11 +808,7 @@ mod tests {
     fn shadowed() -> Vec<Op> {
         let black = Ink::Cmyk([0.0, 0.0, 0.0, 1.0]);
         vec![
-            Op::Page {
-                width: 100.0,
-                height: 100.0,
-                bleed: 0.0,
-            },
+            Op::Page { width: 100.0, height: 100.0, bleed: 0.0 },
             Op::PushLayer {
                 opacity: 1.0,
                 blend: Blend::Normal,
@@ -967,11 +821,7 @@ mod tests {
                 }],
             },
             Op::FillPath {
-                paint: Paint::Solid {
-                    color: [0.0, 0.0, 0.0, 1.0],
-                    ink: black,
-                    overprint: false,
-                },
+                paint: Paint::Solid { color: [0.0, 0.0, 0.0, 1.0], ink: black, overprint: false },
                 path: rect(10.0, 10.0, 12.0, 12.0),
             },
             Op::PopLayer,
@@ -996,15 +846,9 @@ mod tests {
     }
 
     fn red_image() -> Vec<Op> {
-        let hash = crate::image::register(crate::image::tests::png(4, 4).into())
-            .unwrap()
-            .hash;
+        let hash = crate::image::register(crate::image::tests::png(4, 4).into()).unwrap().hash;
         vec![
-            Op::Page {
-                width: 100.0,
-                height: 100.0,
-                bleed: 0.0,
-            },
+            Op::Page { width: 100.0, height: 100.0, bleed: 0.0 },
             Op::Image {
                 image: crate::image::id(&hash).unwrap(),
                 transform: [10.0, 0.0, 0.0, 10.0, 10.0, 10.0],
@@ -1116,10 +960,7 @@ mod tests {
                 },
                 path: rect(60.0, 60.0, 10.0, 10.0),
             },
-            Op::PushClip {
-                path: rect(10.0, 10.0, 5.0, 5.0),
-                invert: true,
-            },
+            Op::PushClip { path: rect(10.0, 10.0, 5.0, 5.0), invert: true },
             Op::FillPath {
                 paint: Paint::Solid {
                     color: [0.0, 0.0, 0.0, 1.0],
@@ -1165,11 +1006,7 @@ mod tests {
     #[test]
     fn overprinting_paints_overprint_in_print_pdfs() {
         let pages = [vec![
-            Op::Page {
-                width: 100.0,
-                height: 100.0,
-                bleed: 0.0,
-            },
+            Op::Page { width: 100.0, height: 100.0, bleed: 0.0 },
             Op::FillPath {
                 paint: Paint::Solid {
                     color: [0.0, 0.0, 0.0, 1.0],
@@ -1224,13 +1061,7 @@ mod tests {
     #[test]
     fn a_screen_pdf_is_rgb_and_shows_the_trim_box_only() {
         let pdf = clean(&export(&[busy()], Preset::Screen, true, ColorMode::Cmyk));
-        for no in [
-            "/DeviceCMYK",
-            "/Separation",
-            "/OutputIntents",
-            "/BleedBox",
-            "/All",
-        ] {
+        for no in ["/DeviceCMYK", "/Separation", "/OutputIntents", "/BleedBox", "/All"] {
             assert!(!pdf.contains(no), "{no}");
         }
         assert_close(&page_box(&pdf, "MediaBox"), &page_box(&pdf, "TrimBox"));
