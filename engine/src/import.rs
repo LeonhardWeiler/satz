@@ -63,57 +63,60 @@ fn build(name: &str, sheets: Vec<Sheet>) -> Res<Vec<u8>> {
     };
     let mut d = Doc::blank(first.width, first.height, sheets.len(), false, ColorMode::Rgb);
     let pages: Vec<String> = d.build_snapshot().pages.iter().map(|p| p.id.clone()).collect();
-    for (i, (sheet, page)) in sheets.into_iter().zip(pages).enumerate() {
-        d.apply(Command::SetPage {
-            id: page.clone(),
-            width: Some(sheet.width),
-            height: Some(sheet.height),
-            bleed: Some(0.0),
-            scale: false,
-        })?;
-        let title = if i == 0 { name.to_string() } else { format!("{name} {}", i + 1) };
-        let frame = create(
-            &mut d,
-            &page,
-            NewKind::Frame,
-            [0.0, 0.0, sheet.width as f32, sheet.height as f32],
-        )?;
-        set(
-            &mut d,
-            &frame,
-            Props {
-                name: Some(sheet.name.unwrap_or(title)),
-                fills: Some(vec![]),
-                clip: Some(true),
-                ..Props::default()
-            },
-        )?;
-        for item in sheet.items {
-            match item {
-                Item::Shape(s) => shape(&mut d, &frame, s)?,
-                Item::Image(bytes, [x, y, w, h], crop) => {
-                    let Ok(info) = d.add_image(&bytes, None) else {
-                        continue;
-                    };
-                    let id = d
-                        .apply(Command::PlaceImage {
-                            parent: frame.clone(),
-                            image: info.hash,
-                            name: "Image".into(),
-                            x: x.into(),
-                            y: y.into(),
-                            w: w.into(),
-                            h: h.into(),
-                        })?
-                        .remove(0);
-                    if crop != [x, y, w, h] {
-                        let [x, y, w, h] = crop.map(f64::from);
-                        d.apply(Command::SetFrame { id, x, y, w, h, crop: true })?;
+    d.batch(|d| {
+        for (i, (sheet, page)) in sheets.into_iter().zip(pages).enumerate() {
+            d.apply(Command::SetPage {
+                id: page.clone(),
+                width: Some(sheet.width),
+                height: Some(sheet.height),
+                bleed: Some(0.0),
+                scale: false,
+            })?;
+            let title = if i == 0 { name.to_string() } else { format!("{name} {}", i + 1) };
+            let frame = create(
+                d,
+                &page,
+                NewKind::Frame,
+                [0.0, 0.0, sheet.width as f32, sheet.height as f32],
+            )?;
+            set(
+                d,
+                &frame,
+                Props {
+                    name: Some(sheet.name.unwrap_or(title)),
+                    fills: Some(vec![]),
+                    clip: Some(true),
+                    ..Props::default()
+                },
+            )?;
+            for item in sheet.items {
+                match item {
+                    Item::Shape(s) => shape(d, &frame, s)?,
+                    Item::Image(bytes, [x, y, w, h], crop) => {
+                        let Ok(info) = d.add_image(&bytes, None) else {
+                            continue;
+                        };
+                        let id = d
+                            .apply(Command::PlaceImage {
+                                parent: frame.clone(),
+                                image: info.hash,
+                                name: "Image".into(),
+                                x: x.into(),
+                                y: y.into(),
+                                w: w.into(),
+                                h: h.into(),
+                            })?
+                            .remove(0);
+                        if crop != [x, y, w, h] {
+                            let [x, y, w, h] = crop.map(f64::from);
+                            d.apply(Command::SetFrame { id, x, y, w, h, crop: true })?;
+                        }
                     }
                 }
             }
         }
-    }
+        Ok(())
+    })?;
     Ok(d.save())
 }
 
