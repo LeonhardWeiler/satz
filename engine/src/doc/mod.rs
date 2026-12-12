@@ -77,7 +77,7 @@ pub enum Preset {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(test, ts(optional_fields))]
 pub struct Settings {
@@ -955,6 +955,20 @@ fn loro(v: impl Serialize) -> Res<LoroValue> {
     serde_json::from_value(serde_json::to_value(v)?).map_err(err)
 }
 
+fn fields(v: impl Serialize) -> Res<serde_json::Map<String, serde_json::Value>> {
+    match serde_json::to_value(v)? {
+        serde_json::Value::Object(m) => Ok(m),
+        _ => Err(Error::PropsNotAMap),
+    }
+}
+
+fn write(m: &LoroMap, v: impl Serialize) -> Res<()> {
+    for (k, v) in fields(v)?.into_iter().filter(|(_, v)| !v.is_null()) {
+        m.insert(&k, loro(v)?)?;
+    }
+    Ok(())
+}
+
 fn check_frame([x, y, w, h]: [f64; 4]) -> Res<()> {
     within(Some(x), -MAX_LENGTH, MAX_LENGTH, "x")?;
     within(Some(y), -MAX_LENGTH, MAX_LENGTH, "y")?;
@@ -1686,7 +1700,7 @@ impl Doc {
                 Ok(vec![])
             }
             Command::Duplicate { ids, by } => self.duplicate(&ids, by),
-            Command::SetDocument(s) => self.set_document(&s),
+            Command::SetDocument(s) => self.set_document(s),
             Command::Relink { image, to, name } => self.relink_image(image, &to, name),
             Command::Embed { images } => self.embed(&images),
             Command::AddSwatch { name, color, spot } => {
@@ -2064,14 +2078,7 @@ impl Doc {
         for f in props.fills.iter().flatten().filter(|f| f.kind == FillKind::Image) {
             self.image(f.image.as_deref().unwrap_or_default())?;
         }
-        let m = self.meta(id);
-        let serde_json::Value::Object(props) = serde_json::to_value(props)? else {
-            return Err(Error::PropsNotAMap);
-        };
-        for (k, v) in props.into_iter().filter(|(_, v)| !v.is_null()) {
-            m.insert(&k, loro(v)?)?;
-        }
-        Ok(())
+        write(&self.meta(id), props)
     }
 
     fn set_frame(&self, id: TreeID, frame: [f64; 4]) -> Res<()> {

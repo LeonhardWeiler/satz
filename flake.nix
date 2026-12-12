@@ -46,26 +46,43 @@
             withWebkit = false;
           };
           PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+        };
+        cargo = {
+          packages = [
+            rust
+            pkgs.sccache
+          ];
+          RUSTC_WRAPPER = rustc-wrapper;
+        };
+        native = cargo // {
+          packages = cargo.packages ++ (with pkgs; [
+            cargo-deny
+            mupdf
+          ]);
+        };
+        web = cargo // {
+          packages = cargo.packages ++ (with pkgs; [
+            wasm-pack
+            wasm-bindgen-cli
+            binaryen
+            nodejs_24
+            pnpm
+            typescript
+          ]);
           OXLINT_TSGOLINT_PATH = "${pkgs.tsgolint}/bin/tsgolint";
         };
       in {
         packages.canvaskit = pkgs.callPackage ./canvaskit.nix { };
-        devShells.default = pkgs.mkShell (e2e // {
-          packages = e2e.packages ++ (with pkgs; [
-            rust
-            wasm-pack
-            wasm-bindgen-cli
-            binaryen
+        devShells.default = pkgs.mkShell (e2e // web // {
+          packages = e2e.packages ++ native.packages ++ web.packages ++ (with pkgs; [
             python3
             imagemagick
             perl
             librsvg
-            typescript
-            sccache
-            cargo-deny
           ]);
-          RUSTC_WRAPPER = rustc-wrapper;
         });
+        devShells.rust = pkgs.mkShell native;
+        devShells.web = pkgs.mkShell web;
         devShells.e2e = pkgs.mkShell e2e;
       });
 }
