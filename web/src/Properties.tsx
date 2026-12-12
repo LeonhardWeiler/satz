@@ -207,7 +207,7 @@ export function Properties({ editor }: { editor: Editor }) {
         {one?.overrideOf && (
           <>
             <span className="override-note">Overrides master</span>
-            <Button variant="secondary" label="Reset to master" onClick={() => editor.apply({ type: 'resetToMaster', ids: [one.id] })}>
+            <Button variant="secondary" label="Reset to master" onClick={() => ACTIONS.resetToMaster.run(editor)}>
               Reset
             </Button>
           </>
