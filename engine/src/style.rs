@@ -232,51 +232,27 @@ pub enum Blend {
     Luminosity,
 }
 
-impl Blend {
-    pub fn krilla(self) -> krilla::blend::BlendMode {
-        use krilla::blend::BlendMode as B;
-        match self {
-            Blend::Normal => B::Normal,
-            Blend::Multiply => B::Multiply,
-            Blend::Screen => B::Screen,
-            Blend::Overlay => B::Overlay,
-            Blend::Darken => B::Darken,
-            Blend::Lighten => B::Lighten,
-            Blend::ColorDodge => B::ColorDodge,
-            Blend::ColorBurn => B::ColorBurn,
-            Blend::HardLight => B::HardLight,
-            Blend::SoftLight => B::SoftLight,
-            Blend::Difference => B::Difference,
-            Blend::Exclusion => B::Exclusion,
-            Blend::Hue => B::Hue,
-            Blend::Saturation => B::Saturation,
-            Blend::Color => B::Color,
-            Blend::Luminosity => B::Luminosity,
-        }
-    }
+macro_rules! blend_modes {
+    ($($mode:ident)*) => {
+        impl Blend {
+            pub fn krilla(self) -> krilla::blend::BlendMode {
+                match self {
+                    Blend::Normal => krilla::blend::BlendMode::Normal,
+                    $(Blend::$mode => krilla::blend::BlendMode::$mode,)*
+                }
+            }
 
-    pub fn skia(self) -> tiny_skia::BlendMode {
-        use tiny_skia::BlendMode as B;
-        match self {
-            Blend::Normal => B::SourceOver,
-            Blend::Multiply => B::Multiply,
-            Blend::Screen => B::Screen,
-            Blend::Overlay => B::Overlay,
-            Blend::Darken => B::Darken,
-            Blend::Lighten => B::Lighten,
-            Blend::ColorDodge => B::ColorDodge,
-            Blend::ColorBurn => B::ColorBurn,
-            Blend::HardLight => B::HardLight,
-            Blend::SoftLight => B::SoftLight,
-            Blend::Difference => B::Difference,
-            Blend::Exclusion => B::Exclusion,
-            Blend::Hue => B::Hue,
-            Blend::Saturation => B::Saturation,
-            Blend::Color => B::Color,
-            Blend::Luminosity => B::Luminosity,
+            pub fn skia(self) -> tiny_skia::BlendMode {
+                match self {
+                    Blend::Normal => tiny_skia::BlendMode::SourceOver,
+                    $(Blend::$mode => tiny_skia::BlendMode::$mode,)*
+                }
+            }
         }
-    }
+    };
 }
+
+blend_modes!(Multiply Screen Overlay Darken Lighten ColorDodge ColorBurn HardLight SoftLight Difference Exclusion Hue Saturation Color Luminosity);
 
 fn paint(f: &Fill, frame: [f32; 4], s: &Scope, overprint: bool) -> Option<Paint> {
     let transform = f.place(frame);
