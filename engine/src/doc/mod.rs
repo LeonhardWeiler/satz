@@ -403,9 +403,12 @@ pub enum Command {
         name: Name,
     },
     AddVariable {
-        collection: String,
+        collection: Option<String>,
         name: Name,
         value: Value,
+    },
+    DuplicateVariable {
+        id: String,
     },
     SetVariable {
         id: String,
@@ -1850,6 +1853,7 @@ impl Doc {
                 name,
                 value,
             } => self.add_variable(collection, self.variable_name(name), &value),
+            Command::DuplicateVariable { id } => self.duplicate_variable(&id),
             Command::SetVariable {
                 id,
                 name,

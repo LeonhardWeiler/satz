@@ -99,6 +99,7 @@ const verbs: Record<Command['type'], string> = {
   setSwatch: 'change the swatch',
   deleteSwatch: 'delete the swatch',
   addCollection: 'add the collection',
+  duplicateVariable: 'duplicate the variable',
   setCollection: 'rename the collection',
   deleteCollection: 'delete the collection',
   addMode: 'add the mode',

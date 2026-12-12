@@ -136,7 +136,7 @@ pub(super) fn collection(d: &mut Doc, name: &str) -> (String, String) {
 
 pub(super) fn variable(d: &mut Doc, collection: &str, name: &str, value: Value) -> Res<String> {
     d.apply(Command::AddVariable {
-        collection: collection.into(),
+        collection: Some(collection.into()),
         name: name.into(),
         value,
     })

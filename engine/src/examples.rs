@@ -393,7 +393,7 @@ pub(crate) fn booklet() -> Doc {
     });
     let mut variable = |name: &str, light: Color, dark_value: Color| {
         let id = b.one(Command::AddVariable {
-            collection: tone.clone(),
+            collection: Some(tone.clone()),
             name: name.into(),
             value: Value::Color(light),
         });
