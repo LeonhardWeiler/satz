@@ -19,22 +19,10 @@ use std::rc::Rc;
 use std::thread::LocalKey;
 
 const SERIF: [(&[u8], &str); 4] = [
-    (
-        include_bytes!("../fonts/SourceSerif4-Regular.woff2"),
-        "df961dca6fac77ab",
-    ),
-    (
-        include_bytes!("../fonts/SourceSerif4-Bold.woff2"),
-        "08ef6fa8de066a1b",
-    ),
-    (
-        include_bytes!("../fonts/SourceSerif4-It.woff2"),
-        "76aac00707766ff0",
-    ),
-    (
-        include_bytes!("../fonts/SourceSerif4-BoldIt.woff2"),
-        "7f40b6d52fe8438f",
-    ),
+    (include_bytes!("../fonts/SourceSerif4-Regular.woff2"), "df961dca6fac77ab"),
+    (include_bytes!("../fonts/SourceSerif4-Bold.woff2"), "08ef6fa8de066a1b"),
+    (include_bytes!("../fonts/SourceSerif4-It.woff2"), "76aac00707766ff0"),
+    (include_bytes!("../fonts/SourceSerif4-BoldIt.woff2"), "7f40b6d52fe8438f"),
 ];
 pub const BUNDLED: usize = SERIF.len();
 #[cfg(test)]
@@ -117,10 +105,7 @@ pub fn typeface(bytes: &[u8]) -> Res<Typeface> {
     Ok(Typeface {
         name: get(&[StringId::FULL_NAME])?,
         family: get(&[StringId::TYPOGRAPHIC_FAMILY_NAME, StringId::FAMILY_NAME])?,
-        style: get(&[
-            StringId::TYPOGRAPHIC_SUBFAMILY_NAME,
-            StringId::SUBFAMILY_NAME,
-        ])?,
+        style: get(&[StringId::TYPOGRAPHIC_SUBFAMILY_NAME, StringId::SUBFAMILY_NAME])?,
         hash: content_hash(bytes),
     })
 }
@@ -148,10 +133,7 @@ pub fn add_font(bytes: &[u8]) -> Res<Typeface> {
 pub fn font_id(face: Option<&Typeface>) -> u32 {
     let Some(face) = face else { return 0 };
     FONTS
-        .with_borrow(|f| {
-            f.iter()
-                .position(|(t, b)| t.hash == face.hash && !b.is_empty())
-        })
+        .with_borrow(|f| f.iter().position(|(t, b)| t.hash == face.hash && !b.is_empty()))
         .map_or(MISSING, |i| i as u32)
 }
 
@@ -192,10 +174,7 @@ pub fn located(id: u32) -> (u32, Location) {
 pub fn font_bytes(id: u32) -> Rc<[u8]> {
     let id = located(id).0;
     FONTS.with_borrow(|f| {
-        let (_, b) = f
-            .get(id as usize)
-            .filter(|(_, b)| !b.is_empty())
-            .unwrap_or(&f[0]);
+        let (_, b) = f.get(id as usize).filter(|(_, b)| !b.is_empty()).unwrap_or(&f[0]);
         b.clone()
     })
 }
@@ -289,12 +268,7 @@ pub fn fonts_added() -> usize {
 }
 
 pub fn fonts() -> Vec<Typeface> {
-    FONTS.with_borrow(|f| {
-        f.iter()
-            .filter(|(_, b)| !b.is_empty())
-            .map(|(t, _)| t.clone())
-            .collect()
-    })
+    FONTS.with_borrow(|f| f.iter().filter(|(_, b)| !b.is_empty()).map(|(t, _)| t.clone()).collect())
 }
 
 pub const STYLED: [&str; 22] = [
@@ -341,15 +315,8 @@ pub const PARAGRAPH: [&str; 16] = [
 ];
 
 const HYPHEN_COST: f32 = 50.0;
-const FILL: Item = Item::Glue {
-    width: 0.0,
-    stretch: 1e6,
-    shrink: 0.0,
-};
-const FORCE: Item = Item::Penalty {
-    width: 0.0,
-    cost: f32::NEG_INFINITY,
-};
+const FILL: Item = Item::Glue { width: 0.0, stretch: 1e6, shrink: 0.0 };
+const FORCE: Item = Item::Penalty { width: 0.0, cost: f32::NEG_INFINITY };
 
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -623,9 +590,7 @@ fn syllables(para: &str, lang: Lang) -> Vec<usize> {
     while let Some(i) = rest.find(char::is_alphabetic) {
         let word_start = para.len() - rest.len() + i;
         let word = &rest[i..];
-        let len = word
-            .find(|c: char| !c.is_alphabetic())
-            .unwrap_or(word.len());
+        let len = word.find(|c: char| !c.is_alphabetic()).unwrap_or(word.len());
         let mut at = word_start;
         let mut parts = hypher::hyphenate(&word[..len], lang).peekable();
         while let Some(s) = parts.next() {
@@ -773,10 +738,8 @@ pub fn draw(
     let stroked = style.strokes.iter().any(|f| f.visible);
     let mut outlines = Vec::new();
     for (line, geometry) in placed.lines.iter().zip(&placed.geometry) {
-        let line: Vec<_> = (line.iter())
-            .filter(|g| spans[g.span].attrs.object.is_empty())
-            .cloned()
-            .collect();
+        let line: Vec<_> =
+            (line.iter()).filter(|g| spans[g.span].attrs.object.is_empty()).cloned().collect();
         let mut at = 0;
         for run in line.chunk_by(|a, b| {
             a.size == b.size
@@ -819,10 +782,8 @@ pub fn draw(
             let (a, b) = (&spans[a.span].attrs, &spans[b.span].attrs);
             a.text_decoration == b.text_decoration && a.drawn() == b.drawn() && a.fill == b.fill
         }) {
-            let run: Vec<_> = run
-                .iter()
-                .filter(|g| g.size == spans[g.span].attrs.drawn())
-                .collect();
+            let run: Vec<_> =
+                run.iter().filter(|g| g.size == spans[g.span].attrs.drawn()).collect();
             if run.is_empty() {
                 continue;
             }
@@ -836,10 +797,7 @@ pub fn draw(
             let (x0, size) = (run[0].x, a.drawn());
             let line = rect(x0, run[0].y - at * size, x1 - x0, thick * size);
             for paint in &span_paints[run[0].span] {
-                ops.push(Op::FillPath {
-                    paint: paint.clone(),
-                    path: line.clone(),
-                });
+                ops.push(Op::FillPath { paint: paint.clone(), path: line.clone() });
             }
             if stroked {
                 outlines.extend(line);
@@ -875,9 +833,7 @@ fn shading(text: &str, spans: &[Span], placed: &Placed, s: &Scope, overprint: bo
     let mut i = 0;
     while i < placed.lines.len() {
         let first = &placed.geometry[i];
-        let color = placed.lines[i]
-            .first()
-            .and_then(|g| spans[g.span].attrs.shading.as_ref());
+        let color = placed.lines[i].first().and_then(|g| spans[g.span].attrs.shading.as_ref());
         let mut bottom = first.bottom;
         i += 1;
         while let Some(l) = placed.geometry.get(i).filter(|l| {
@@ -890,17 +846,8 @@ fn shading(text: &str, spans: &[Span], placed: &Placed, s: &Scope, overprint: bo
         }
         if let Some(c) = color {
             ops.push(Op::FillPath {
-                paint: Paint::Solid {
-                    color: c.rgba(s),
-                    ink: c.ink(s),
-                    overprint,
-                },
-                path: rect(
-                    first.left,
-                    first.top,
-                    first.right - first.left,
-                    bottom - first.top,
-                ),
+                paint: Paint::Solid { color: c.rgba(s), ink: c.ink(s), overprint },
+                path: rect(first.left, first.top, first.right - first.left, bottom - first.top),
             });
         }
     }
@@ -911,15 +858,9 @@ pub fn outline(id: u32, size: f32, glyphs: &[u16], positions: &[f32]) -> Vec<f32
     let bytes = font_bytes(id);
     let font = skrifa::FontRef::new(&bytes).unwrap();
     let at = located(id).1;
-    let location = font
-        .axes()
-        .location(at.iter().map(|(t, v)| (t.as_str(), *v)));
+    let location = font.axes().location(at.iter().map(|(t, v)| (t.as_str(), *v)));
     let outlines = font.outline_glyphs();
-    let mut pen = Pen {
-        path: Vec::new(),
-        origin: [0.0; 2],
-        at: [0.0; 2],
-    };
+    let mut pen = Pen { path: Vec::new(), origin: [0.0; 2], at: [0.0; 2] };
     for (g, p) in glyphs.iter().zip(positions.chunks(2)) {
         if let Some(o) = outlines.get(skrifa::GlyphId::new(u32::from(*g))) {
             pen.origin = [p[0], p[1]];
@@ -969,8 +910,7 @@ impl skrifa::outline::OutlinePen for Pen {
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
         let ([ax, ay], [bx, by]) = (self.point(cx0, cy0), self.point(cx1, cy1));
         self.at = self.point(x, y);
-        self.path
-            .extend([CUBIC, ax, ay, bx, by, self.at[0], self.at[1]]);
+        self.path.extend([CUBIC, ax, ay, bx, by, self.at[0], self.at[1]]);
     }
     fn close(&mut self) {
         self.path.push(CLOSE);
@@ -984,14 +924,11 @@ fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
     let [at, thick] = match decoration {
         TextDecoration::None => return None,
         TextDecoration::Underline => f.post().ok().map_or([-100, 50], |p| {
-            [
-                p.underline_position().to_i16(),
-                p.underline_thickness().to_i16(),
-            ]
+            [p.underline_position().to_i16(), p.underline_thickness().to_i16()]
         }),
-        TextDecoration::Strikethrough => f.os2().ok().map_or([300, 50], |o| {
-            [o.y_strikeout_position(), o.y_strikeout_size()]
-        }),
+        TextDecoration::Strikethrough => {
+            f.os2().ok().map_or([300, 50], |o| [o.y_strikeout_position(), o.y_strikeout_size()])
+        }
     }
     .map(|v| f32::from(v) / upem);
     Some([at, thick.max(0.02)])
@@ -1016,9 +953,8 @@ fn source(
                 .map(|n| n.cluster)
                 .find(|&n| n > g.cluster)
                 .unwrap_or(text.len());
-            let word = text[g.cluster..next]
-                .find(char::is_whitespace)
-                .map_or(next, |i| g.cluster + i);
+            let word =
+                text[g.cluster..next].find(char::is_whitespace).map_or(next, |i| g.cluster + i);
             for c in text[g.cluster..word].chars() {
                 match c {
                     PAGE_NUMBER | DATE => out.push_str(tf.marker(c)),
@@ -1072,11 +1008,7 @@ impl Shown {
         if !spans.iter().any(|s| s.attrs.hidden) {
             return None;
         }
-        let mut s = Shown {
-            text: String::new(),
-            spans: Vec::new(),
-            at: Vec::new(),
-        };
+        let mut s = Shown { text: String::new(), spans: Vec::new(), at: Vec::new() };
         let (mut byte, mut chars) = (0, text.chars());
         for (i, span) in spans.iter().enumerate() {
             let (start, mut n) = (byte, 0);
@@ -1093,10 +1025,7 @@ impl Shown {
         }
         if s.spans.is_empty() {
             s.at.push((0, 0, 0));
-            s.spans.push(Span {
-                len: 0,
-                ..spans[0].clone()
-            });
+            s.spans.push(Span { len: 0, ..spans[0].clone() });
         }
         Some(s)
     }
@@ -1115,11 +1044,7 @@ impl Shown {
     fn placed(&self, p: Placed) -> Placed {
         let lines = p.lines.into_iter().map(|l| {
             l.into_iter()
-                .map(|g| Glyph {
-                    cluster: self.original(g.cluster),
-                    span: self.at[g.span].0,
-                    ..g
-                })
+                .map(|g| Glyph { cluster: self.original(g.cluster), span: self.at[g.span].0, ..g })
                 .collect()
         });
         let geometry = p.geometry.into_iter().map(|l| Line {
@@ -1131,19 +1056,12 @@ impl Shown {
                     let before = (i > 0 && self.at[i].2 == b)
                         .then(|| self.at[i - 1].1 + b - self.at[i - 1].2)
                         .filter(|&e| e != self.at[i].1);
-                    before
-                        .into_iter()
-                        .chain([self.original(b)])
-                        .map(move |b| (b, x))
+                    before.into_iter().chain([self.original(b)]).map(move |b| (b, x))
                 })
                 .collect(),
             ..l
         });
-        Placed {
-            lines: lines.collect(),
-            geometry: geometry.collect(),
-            ..p
-        }
+        Placed { lines: lines.collect(), geometry: geometry.collect(), ..p }
     }
 }
 
@@ -1179,23 +1097,13 @@ pub fn measure(
     if let Some(s) = Shown::of(text, spans) {
         return measure(&s.text, &s.spans, tf, w, s.shown(from));
     }
-    let (h_in, v_in) = (
-        (tf.inset_left + tf.inset_right) as f32,
-        (tf.inset_top + tf.inset_bottom) as f32,
-    );
+    let (h_in, v_in) =
+        ((tf.inset_left + tf.inset_right) as f32, (tf.inset_top + tf.inset_bottom) as f32);
     let n = tf.columns.max(1) as f32;
-    let wrap = if w.is_some() {
-        tf.wrap.clone()
-    } else {
-        Vec::new()
-    };
+    let wrap = if w.is_some() { tf.wrap.clone() } else { Vec::new() };
     let (rows, cw, w) = if let Some(w) = w {
         let (_, cw) = columns([0.0, 0.0, w, 0.0], tf);
-        (
-            rows(text, spans, Some(cw), from, tf, f32::INFINITY, &[]).0,
-            cw,
-            w,
-        )
+        (rows(text, spans, Some(cw), from, tf, f32::INFINITY, &[]).0, cw, w)
     } else {
         let (rows, natural) = rows(text, spans, None, from, tf, f32::INFINITY, &[]);
         let cw = ceil(natural);
@@ -1291,12 +1199,7 @@ fn face(id: u32) -> Rc<Face> {
                 hyphen: dash.glyph_infos()[0].glyph_id as u16,
                 hyphen_adv: dash.glyph_positions()[0].x_advance as f32 / upem,
             };
-            Rc::new(Face {
-                bytes: bytes.clone(),
-                data,
-                instance,
-                metrics,
-            })
+            Rc::new(Face { bytes: bytes.clone(), data, instance, metrics })
         });
         face.clone()
     })
@@ -1339,9 +1242,7 @@ struct Shaper<'a> {
 
 impl Shaper<'_> {
     fn span_at(&self, byte: usize) -> usize {
-        self.ends
-            .partition_point(|&e| e <= byte)
-            .min(self.spans.len() - 1)
+        self.ends.partition_point(|&e| e <= byte).min(self.spans.len() - 1)
     }
 
     fn vertical(&self, span: usize) -> (f32, f32) {
@@ -1384,16 +1285,9 @@ impl Shaper<'_> {
     fn leader(&self, text: &str, span: usize, cluster: usize, x: f32, w: f32) -> Vec<Glyph> {
         let (copy, lw) = self.shape(text, span, cluster);
         let mut glyphs = Vec::new();
-        let mut at = if lw > 0.0 {
-            (x / lw).ceil() * lw
-        } else {
-            f32::INFINITY
-        };
+        let mut at = if lw > 0.0 { (x / lw).ceil() * lw } else { f32::INFINITY };
         while at + lw <= x + w + 0.01 {
-            glyphs.extend(copy.iter().map(|g| Glyph {
-                x: at + g.x,
-                ..g.clone()
-            }));
+            glyphs.extend(copy.iter().map(|g| Glyph { x: at + g.x, ..g.clone() }));
             at += lw;
         }
         glyphs
@@ -1409,18 +1303,7 @@ impl Shaper<'_> {
 
     fn break_para(
         &self,
-        Para {
-            items,
-            glyphs,
-            clusters,
-            first,
-            start,
-            left,
-            marks,
-            stops: lead,
-            least,
-            head,
-        }: Para,
+        Para { items, glyphs, clusters, first, start, left, marks, stops: lead, least, head }: Para,
         cw: f32,
         rows: &mut Vec<Row>,
     ) {
@@ -1443,11 +1326,7 @@ impl Shaper<'_> {
             .copied()
             .chain(items.iter().flat_map(|it| match *it {
                 Item::Box(w) => [0.0, w, 0.0, 0.0],
-                Item::Glue {
-                    width,
-                    stretch,
-                    shrink,
-                } => [1.0, width, stretch, shrink],
+                Item::Glue { width, stretch, shrink } => [1.0, width, stretch, shrink],
                 Item::Penalty { width, cost } => [2.0, width, cost, 0.0],
             }))
             .map(f32::to_bits)
@@ -1466,11 +1345,9 @@ impl Shaper<'_> {
             };
             let spread = |it: &Item| match *it {
                 Item::Box(adv) => adv,
-                Item::Glue {
-                    width,
-                    stretch,
-                    shrink,
-                } => width + r * if r < 0.0 { shrink } else { stretch },
+                Item::Glue { width, stretch, shrink } => {
+                    width + r * if r < 0.0 { shrink } else { stretch }
+                }
                 Item::Penalty { .. } => 0.0,
             };
             let hyphenated = matches!(items[end], Item::Penalty { width, .. } if width > 0.0);
@@ -1483,21 +1360,14 @@ impl Shaper<'_> {
                 |j| self.point_at(&items[from + j], clusters[from + j]),
                 left,
             );
-            let used: f32 = ws.iter().sum::<f32>()
-                + if hyphenated {
-                    hyphen_width(&items[end])
-                } else {
-                    0.0
-                };
+            let used: f32 =
+                ws.iter().sum::<f32>() + if hyphenated { hyphen_width(&items[end]) } else { 0.0 };
             let spans_here: Vec<usize> = (from..last)
                 .filter(|&k| matches!(items[k], Item::Box(_)) || k == end)
                 .filter_map(|k| glyphs[k].as_ref().map(|g| g.span))
                 .collect();
-            let spans_here = if spans_here.is_empty() {
-                vec![self.span_at(start)]
-            } else {
-                spans_here
-            };
+            let spans_here =
+                if spans_here.is_empty() { vec![self.span_at(start)] } else { spans_here };
             let (above, below) = spans_here
                 .iter()
                 .map(|&s| self.vertical(s))
@@ -1533,10 +1403,7 @@ impl Shaper<'_> {
                     stops.push((clusters[k], cx));
                 }
                 if let Some(g) = &glyphs[k] {
-                    line.push(Glyph {
-                        x: cx + g.x,
-                        ..g.clone()
-                    });
+                    line.push(Glyph { x: cx + g.x, ..g.clone() });
                 }
                 if let Some(&(_, Some(stop))) = leaders.iter().find(|l| from + l.0 == k) {
                     line.extend(self.leader(
@@ -1553,21 +1420,10 @@ impl Shaper<'_> {
                 stops.insert(0, (line_start, stops.first().map_or(cx, |s| s.1)));
             }
             stops.push((clusters[end].max(line_start), end_x.unwrap_or(cx)));
-            rows.push(Row {
-                glyphs: line,
-                above,
-                below,
-                after: 0.0,
-                stops,
-                keep: false,
-                cap,
-            });
+            rows.push(Row { glyphs: line, above, below, after: 0.0, stops, keep: false, cap });
             from = end + 1;
         }
-        let short: f32 = rows[set.min(rows.len())..]
-            .iter()
-            .map(|r| r.above + r.below)
-            .sum::<f32>()
+        let short: f32 = rows[set.min(rows.len())..].iter().map(|r| r.above + r.below).sum::<f32>()
             / (rows.len() - set).max(1) as f32
             * least.saturating_sub(rows.len() - set) as f32;
         let (n, tail) = (rows.len() - set, first.keep_lines as usize);
@@ -1637,10 +1493,7 @@ fn shaping<R>(
     used.dedup();
     let slot: Vec<usize> = ids.iter().map(|i| used.binary_search(i).unwrap()).collect();
     let faces: Vec<Rc<Face>> = used.iter().map(|&i| face(i)).collect();
-    let fonts: Vec<_> = faces
-        .iter()
-        .map(|f| FontRef::new(&f.bytes).unwrap())
-        .collect();
+    let fonts: Vec<_> = faces.iter().map(|f| FontRef::new(&f.bytes).unwrap()).collect();
     let shapers = fonts
         .iter()
         .zip(&faces)
@@ -1707,16 +1560,15 @@ fn rows(
                 }
                 s += 1;
             }
-            let shown: String = [PAGE_NUMBER, DATE]
-                .into_iter()
-                .filter(|&m| para.contains(m))
-                .fold(String::new(), |mut s, m| {
+            let shown: String = [PAGE_NUMBER, DATE].into_iter().filter(|&m| para.contains(m)).fold(
+                String::new(),
+                |mut s, m| {
                     let _ = write!(s, "{m}{}", tf.marker(m));
                     s
-                });
-            let shaped = kept(&SHAPED, (para.to_string(), shown, runs), || {
-                sh.shape_para(para, start)
-            });
+                },
+            );
+            let shaped =
+                kept(&SHAPED, (para.to_string(), shown, runs), || sh.shape_para(para, start));
             let breaks = if first.hyphenate {
                 kept(&SYLLABLES, (para.to_string(), first.lang), || {
                     syllables(para, first.lang).into()
@@ -1765,10 +1617,7 @@ fn rows(
                     a.object_size[0] as f32
                 };
                 if breaks.binary_search(&at).is_ok() {
-                    items.push(Item::Penalty {
-                        width: m.hyphen_adv * size,
-                        cost: HYPHEN_COST,
-                    });
+                    items.push(Item::Penalty { width: m.hyphen_adv * size, cost: HYPHEN_COST });
                     glyphs.push(Some(Glyph {
                         id: m.hyphen,
                         x: 0.0,
@@ -1782,18 +1631,10 @@ fn rows(
                 }
                 clusters.push(cluster);
                 if para[at..].starts_with('\t') {
-                    items.push(Item::Glue {
-                        width: 0.0,
-                        stretch: 0.0,
-                        shrink: 0.0,
-                    });
+                    items.push(Item::Glue { width: 0.0, stretch: 0.0, shrink: 0.0 });
                     glyphs.push(None);
                 } else if para[at..].starts_with(' ') {
-                    items.push(Item::Glue {
-                        width: adv,
-                        stretch: adv / 2.0,
-                        shrink: adv / 3.0,
-                    });
+                    items.push(Item::Glue { width: adv, stretch: adv / 2.0, shrink: adv / 3.0 });
                     glyphs.push(None);
                 } else {
                     items.push(Item::Box(adv));
@@ -1848,11 +1689,7 @@ fn rows(
             let set = |j: usize| sh.tab_at(&items[j], clusters[j]);
             let point = |j: usize| sh.point_at(&items[j], clusters[j]);
             for (k, _) in tabs(&first.tabs, &mut ws, set, point, indent + dw + hang) {
-                items[k] = Item::Glue {
-                    width: ws[k],
-                    stretch: 0.0,
-                    shrink: 0.0,
-                };
+                items[k] = Item::Glue { width: ws[k], stretch: 0.0, shrink: 0.0 };
             }
             let natural: f32 = ws.iter().sum();
             items.extend([FILL, FORCE]);
@@ -1890,11 +1727,7 @@ fn rows(
                 marks,
                 stops: lead,
                 least: if dw > 0.0 { lines } else { 0 },
-                head: if from > start {
-                    0
-                } else {
-                    first.keep_lines as usize
-                },
+                head: if from > start { 0 } else { first.keep_lines as usize },
             };
             let Some(cw) = cw else {
                 paras.push(para);
@@ -1902,10 +1735,7 @@ fn rows(
             };
             let set = rows.len();
             sh.break_para(para, cw, &mut rows);
-            used += rows[set..]
-                .iter()
-                .map(|r| r.above + r.below + r.after)
-                .sum::<f32>();
+            used += rows[set..].iter().map(|r| r.above + r.below + r.after).sum::<f32>();
             if used > room {
                 break;
             }
@@ -1919,10 +1749,7 @@ fn rows(
         if max > 0 && rows.len() > max {
             rows.truncate(max);
             let row = &mut rows[max - 1];
-            let span = row
-                .glyphs
-                .last()
-                .map_or(sh.span_at(row.stops[0].0), |g| g.span);
+            let span = row.glyphs.last().map_or(sh.span_at(row.stops[0].0), |g| g.span);
             let (dots, w) = sh.shape("\u{2026}", span, text.len());
             let right = cw.unwrap_or(widest);
             let mut x = row.stops.last().unwrap().1;
@@ -1931,8 +1758,7 @@ fn rows(
             {
                 x = g.x;
             }
-            row.glyphs
-                .extend(dots.into_iter().map(|g| Glyph { x: x + g.x, ..g }));
+            row.glyphs.extend(dots.into_iter().map(|g| Glyph { x: x + g.x, ..g }));
             row.after = 0.0;
         }
         (rows, widest)
@@ -1960,11 +1786,7 @@ fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Pl
     let mut columns: Vec<(usize, f32)> = Vec::new();
     let (mut col, mut top, mut i, mut first) = (0, iy, 0, 0);
     while let Some(row) = rows.get(i) {
-        let above = if tf.trim && i == first {
-            row.cap
-        } else {
-            row.above
-        };
+        let above = if tf.trim && i == first { row.cap } else { row.above };
         let below = if tf.trim { 0.0 } else { row.below };
         let baseline = snap(top + above);
         let cx = ix + col as f32 * (cw + gutter);
@@ -2032,11 +1854,8 @@ fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Pl
                 .iter()
                 .map(|g| Glyph {
                     x: cx + g.x,
-                    y: if tf.round_baselines {
-                        iy + (baseline - iy).round()
-                    } else {
-                        baseline
-                    } + g.y,
+                    y: if tf.round_baselines { iy + (baseline - iy).round() } else { baseline }
+                        + g.y,
                     ..g.clone()
                 })
                 .collect(),

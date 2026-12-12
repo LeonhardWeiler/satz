@@ -1,15 +1,8 @@
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Item {
     Box(f32),
-    Glue {
-        width: f32,
-        stretch: f32,
-        shrink: f32,
-    },
-    Penalty {
-        width: f32,
-        cost: f32,
-    },
+    Glue { width: f32, stretch: f32, shrink: f32 },
+    Penalty { width: f32, cost: f32 },
 }
 
 const LINE_PENALTY: f64 = 10.0;
@@ -21,11 +14,7 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
     for (k, it) in items.iter().enumerate() {
         let d = match *it {
             Item::Box(w) => [w, 0.0, 0.0],
-            Item::Glue {
-                width,
-                stretch,
-                shrink,
-            } => [width, stretch, shrink],
+            Item::Glue { width, stretch, shrink } => [width, stretch, shrink],
             Item::Penalty { .. } => [0.0; 3],
         };
         sum[k + 1] = [0, 1, 2].map(|c| sum[k][c] + f64::from(d[c]));
@@ -52,17 +41,9 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
                 _ => f64::INFINITY.copysign(slack),
             };
             let b = (100.0 * r.abs().powi(3)).min(INF_BAD);
-            let p = if cost.is_finite() {
-                cost.signum() * cost * cost
-            } else {
-                0.0
-            };
+            let p = if cost.is_finite() { cost.signum() * cost * cost } else { 0.0 };
             let d = (LINE_PENALTY + b).powi(2) + p;
-            let d = if r < -1.0 {
-                d - OVERFULL * (slack + z)
-            } else {
-                d
-            };
+            let d = if r < -1.0 { d - OVERFULL * (slack + z) } else { d };
             (d, r)
         };
         let lines: Vec<_> = starts
@@ -72,15 +53,11 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
                 (n, d + ld, r, (l + 1).min(last))
             })
             .collect();
-        let mut fits = lines
-            .iter()
-            .map(|l| l.2 >= -1.0 && cost != f64::NEG_INFINITY);
+        let mut fits = lines.iter().map(|l| l.2 >= -1.0 && cost != f64::NEG_INFINITY);
         starts.retain(|_| fits.next().unwrap());
         for next in 0..=last {
-            let Some(best) = lines
-                .iter()
-                .filter(|l| l.3 == next)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
+            let Some(best) =
+                lines.iter().filter(|l| l.3 == next).min_by(|a, b| a.1.total_cmp(&b.1))
             else {
                 continue;
             };
@@ -89,10 +66,7 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
         }
     }
     let mut breaks = Vec::new();
-    let mut at = starts
-        .iter()
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .and_then(|s| s.0);
+    let mut at = starts.iter().min_by(|a, b| a.1.total_cmp(&b.1)).and_then(|s| s.0);
     while let Some(n) = at {
         let (j, prev, r) = nodes[n];
         breaks.push((j, r));
@@ -107,21 +81,10 @@ mod tests {
     use super::*;
     use Item::*;
 
-    const SPACE: Item = Glue {
-        width: 1.0,
-        stretch: 2.0,
-        shrink: 1.0,
-    };
+    const SPACE: Item = Glue { width: 1.0, stretch: 2.0, shrink: 1.0 };
     const END: [Item; 2] = [
-        Glue {
-            width: 0.0,
-            stretch: 1e6,
-            shrink: 0.0,
-        },
-        Penalty {
-            width: 0.0,
-            cost: f32::NEG_INFINITY,
-        },
+        Glue { width: 0.0, stretch: 1e6, shrink: 0.0 },
+        Penalty { width: 0.0, cost: f32::NEG_INFINITY },
     ];
 
     fn ends(items: &[Item], width: f32) -> Vec<usize> {
@@ -154,14 +117,7 @@ mod tests {
 
     #[test]
     fn a_line_as_wide_as_its_width_but_for_rounding_is_one_line() {
-        let mut items = vec![
-            Box(67.0),
-            Penalty {
-                width: 0.0,
-                cost: 0.0,
-            },
-            Box(0.770_001),
-        ];
+        let mut items = vec![Box(67.0), Penalty { width: 0.0, cost: 0.0 }, Box(0.770_001)];
         items.extend(END);
         assert_eq!(ends(&items, 67.77), vec![items.len() - 1]);
     }
@@ -175,10 +131,7 @@ mod tests {
     #[test]
     fn a_narrower_first_line_takes_fewer_words() {
         let items = words(&[4.0; 8]);
-        let ends: Vec<_> = break_lines(&items, &[4.0, 14.0])
-            .iter()
-            .map(|l| l.0)
-            .collect();
+        let ends: Vec<_> = break_lines(&items, &[4.0, 14.0]).iter().map(|l| l.0).collect();
         assert_eq!(ends, vec![1, 7, 13, 16]);
     }
 }

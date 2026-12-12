@@ -125,19 +125,15 @@ impl Color {
     fn of(mode: ColorMode, rgb: u32, k: f32) -> Color {
         match mode {
             ColorMode::Rgb => Color::Rgb(rgb),
-            ColorMode::Cmyk => Color::Cmyk {
-                cmyk: [0.0, 0.0, 0.0, k],
-                alpha: 1.0,
-            },
+            ColorMode::Cmyk => Color::Cmyk { cmyk: [0.0, 0.0, 0.0, k], alpha: 1.0 },
         }
     }
 
     pub fn convert(&self, mode: ColorMode) -> Option<Color> {
         match (self, mode) {
-            (Color::Rgb(c), ColorMode::Cmyk) => Some(Color::Cmyk {
-                cmyk: separate(c >> 8),
-                alpha: unit((c & 0xff) as u8),
-            }),
+            (Color::Rgb(c), ColorMode::Cmyk) => {
+                Some(Color::Cmyk { cmyk: separate(c >> 8), alpha: unit((c & 0xff) as u8) })
+            }
             (Color::Cmyk { cmyk, alpha }, ColorMode::Rgb) => {
                 let [r, g, b] = to_rgb(*cmyk);
                 Some(Color::Rgb(u32::from_be_bytes([r, g, b, *alpha].map(byte))))
@@ -149,23 +145,11 @@ impl Color {
     fn fade(&self, a: f32) -> Color {
         match self.clone() {
             Color::Rgb(c) => Color::Rgb(c & !0xff | ((c & 0xff) as f32 * a).round() as u32),
-            Color::Cmyk { cmyk, alpha } => Color::Cmyk {
-                cmyk,
-                alpha: alpha * a,
-            },
-            Color::Swatch {
-                swatch,
-                tint,
-                alpha,
-            } => Color::Swatch {
-                swatch,
-                tint,
-                alpha: alpha * a,
-            },
-            Color::Variable { variable, alpha } => Color::Variable {
-                variable,
-                alpha: alpha * a,
-            },
+            Color::Cmyk { cmyk, alpha } => Color::Cmyk { cmyk, alpha: alpha * a },
+            Color::Swatch { swatch, tint, alpha } => {
+                Color::Swatch { swatch, tint, alpha: alpha * a }
+            }
+            Color::Variable { variable, alpha } => Color::Variable { variable, alpha: alpha * a },
         }
     }
 
@@ -181,42 +165,27 @@ impl Color {
 
     pub fn resolve(&self, s: &Scope) -> Color {
         match self.bind(s) {
-            Color::Swatch {
-                swatch,
-                tint,
-                alpha,
-            } => match s.swatches().iter().find(|w| w.id == swatch) {
-                Some(Swatch {
-                    color: Color::Cmyk { cmyk, alpha: a },
-                    spot: true,
-                    ..
-                }) => Color::Cmyk {
-                    cmyk: cmyk.map(|v| v * tint),
-                    alpha: a * alpha,
-                },
-                Some(w) if matches!(w.color, Color::Rgb(_) | Color::Cmyk { .. }) => {
-                    w.color.fade(alpha)
+            Color::Swatch { swatch, tint, alpha } => {
+                match s.swatches().iter().find(|w| w.id == swatch) {
+                    Some(Swatch { color: Color::Cmyk { cmyk, alpha: a }, spot: true, .. }) => {
+                        Color::Cmyk { cmyk: cmyk.map(|v| v * tint), alpha: a * alpha }
+                    }
+                    Some(w) if matches!(w.color, Color::Rgb(_) | Color::Cmyk { .. }) => {
+                        w.color.fade(alpha)
+                    }
+                    _ => Color::Rgb(0),
                 }
-                _ => Color::Rgb(0),
-            },
+            }
             c => c,
         }
     }
 
     pub fn ink(&self, s: &Scope) -> Ink {
         if let Color::Swatch { swatch, tint, .. } = self.bind(s)
-            && let Some(Swatch {
-                name,
-                color: Color::Cmyk { cmyk, .. },
-                spot: true,
-                ..
-            }) = s.swatches().iter().find(|w| w.id == swatch)
+            && let Some(Swatch { name, color: Color::Cmyk { cmyk, .. }, spot: true, .. }) =
+                s.swatches().iter().find(|w| w.id == swatch)
         {
-            return Ink::Spot {
-                name: name.clone(),
-                cmyk: *cmyk,
-                tint,
-            };
+            return Ink::Spot { name: name.clone(), cmyk: *cmyk, tint };
         }
         match self.resolve(s) {
             Color::Cmyk { cmyk, .. } => Ink::Cmyk(cmyk),
@@ -376,19 +345,11 @@ pub fn to_cmyk(rgb: [f32; 3]) -> [f32; 4] {
 }
 
 fn linear(v: f32) -> f32 {
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
-    }
+    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
 }
 
 fn gamma(v: f32) -> f32 {
-    if v <= 0.0031308 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
+    if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
 }
 
 pub fn out_of_gamut(rgb: [f32; 3]) -> bool {
@@ -407,13 +368,7 @@ fn chroma(rgb: [f32; 3]) -> [f32; 2] {
         0.2126 * r + 0.7152 * g + 0.0722 * b,
         (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089,
     ]
-    .map(|t| {
-        if t > 0.008856 {
-            t.cbrt()
-        } else {
-            7.787 * t + 16.0 / 116.0
-        }
-    });
+    .map(|t| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 });
     [500.0 * (xyz[0] - xyz[1]), 200.0 * (xyz[1] - xyz[2])]
 }
 
@@ -452,11 +407,7 @@ mod tests {
         let bytes = |cmyk| to_rgb(cmyk).map(byte);
         assert_eq!(bytes(to_cmyk([0.0; 3])), [0; 3]);
         assert_eq!(bytes([0.0; 4]), [255; 3]);
-        assert!(
-            to_rgb([0.0, 0.0, 0.0, 1.0])
-                .iter()
-                .all(|&v| v > 0.0 && v < 0.1)
-        );
+        assert!(to_rgb([0.0, 0.0, 0.0, 1.0]).iter().all(|&v| v > 0.0 && v < 0.1));
     }
 
     #[test]
@@ -465,9 +416,7 @@ mod tests {
         let rgb = preview_pixels(&cmyk.map(byte));
         let one = to_rgb(cmyk).map(|v| i32::from(byte(v)));
         assert!(
-            rgb.iter()
-                .zip(one)
-                .all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
+            rgb.iter().zip(one).all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
             "{rgb:?} vs {one:?}"
         );
     }
@@ -477,10 +426,7 @@ mod tests {
         let cmyk = separate_pixels(&[255, 0, 0, 255, 0, 0, 0, 0]);
         let red = separate(0xff0000).map(|v| (v * 255.0).round() as i32);
         assert!(
-            cmyk[..4]
-                .iter()
-                .zip(red)
-                .all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
+            cmyk[..4].iter().zip(red).all(|(&a, b)| (i32::from(a) - b).abs() <= 2),
             "{cmyk:?} vs {red:?}"
         );
         assert!(cmyk[7] > 200);

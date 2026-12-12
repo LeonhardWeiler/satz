@@ -7,11 +7,7 @@ pub fn zip(files: &[(String, Vec<u8>)], date: &str) -> Vec<u8> {
         let store = std::path::Path::new(&name)
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("jpg"));
-        let packed = if store {
-            data
-        } else {
-            &crate::deflate::deflate(data)
-        };
+        let packed = if store { data } else { &crate::deflate::deflate(data) };
         let head = [
             &[20, 0, 0, 8, if store { 0 } else { 8 }, 0][..],
             &time.to_le_bytes(),
@@ -59,10 +55,7 @@ pub fn unzip(zip: &[u8]) -> Vec<(String, Vec<u8>)> {
         };
         assert_eq!(crc32fast::hash(&data), u32_at(i + 14));
         assert_eq!(data.len(), u32_at(i + 22) as usize);
-        files.push((
-            String::from_utf8(zip[i + 30..start].to_vec()).unwrap(),
-            data,
-        ));
+        files.push((String::from_utf8(zip[i + 30..start].to_vec()).unwrap(), data));
         i = start + size;
     }
     let end = zip.len() - 22;

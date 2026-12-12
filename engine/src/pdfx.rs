@@ -22,12 +22,8 @@ pub fn pdfx(mut pdf: Vec<u8>, preset: Preset, rgb: bool, title: &str, date: &str
     let catalog = dict(&pdf, root);
     let pages = starts(&pdf, PAGE);
 
-    let pdf_date = format!(
-        "D:{}Z00'00'",
-        date.chars()
-            .filter(char::is_ascii_digit)
-            .collect::<String>()
-    );
+    let pdf_date =
+        format!("D:{}Z00'00'", date.chars().filter(char::is_ascii_digit).collect::<String>());
     let (version, xmp_version) = match preset {
         Preset::X1a => (
             "/GTS_PDFXVersion(PDF/X-1:2003)/GTS_PDFXConformance(PDF/X-1a:2003)",
@@ -43,10 +39,7 @@ pub fn pdfx(mut pdf: Vec<u8>, preset: Preset, rgb: bool, title: &str, date: &str
         let _ = write!(s, "{u:04X}");
         s
     });
-    let xml_title = title
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
+    let xml_title = title.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let xmp = format!(
         "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
 <x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
@@ -87,13 +80,7 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
         o
     };
     let mut objects = vec![
-        (
-            size,
-            stream(
-                format!("<</N 4/Length {}/Filter/FlateDecode>>", icc.len()),
-                &icc,
-            ),
-        ),
+        (size, stream(format!("<</N 4/Length {}/Filter/FlateDecode>>", icc.len()), &icc)),
         (
             size + 1,
             format!("<</Type/OutputIntent/S/GTS_PDFX{condition}/DestOutputProfile {size} 0 R>>")
@@ -101,10 +88,7 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
         ),
         (
             size + 2,
-            stream(
-                format!("<</Type/Metadata/Subtype/XML/Length {}>>", xmp.len()),
-                xmp.as_bytes(),
-            ),
+            stream(format!("<</Type/Metadata/Subtype/XML/Length {}>>", xmp.len()), xmp.as_bytes()),
         ),
         (
             size + 3,
@@ -120,10 +104,7 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
         let srgb = crate::deflate::zlib(&srgb);
         objects.push((
             size + 4,
-            stream(
-                format!("<</N 3/Length {}/Filter/FlateDecode>>", srgb.len()),
-                &srgb,
-            ),
+            stream(format!("<</N 3/Length {}/Filter/FlateDecode>>", srgb.len()), &srgb),
         ));
         for &(n, at) in &pages {
             let group = format!(
@@ -134,11 +115,7 @@ xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\
             objects.push((n, group.into_bytes()));
         }
     }
-    let catalog = format!(
-        "{catalog}/OutputIntents[{} 0 R]/Metadata {} 0 R>>",
-        size + 1,
-        size + 2
-    );
+    let catalog = format!("{catalog}/OutputIntents[{} 0 R]/Metadata {} 0 R>>", size + 1, size + 2);
     objects.push((root, catalog.into_bytes()));
     for (n, at) in starts(&pdf, STATE) {
         let state = body(&pdf, at);
@@ -183,10 +160,7 @@ fn starts(pdf: &[u8], head: &[u8]) -> Vec<(usize, usize)> {
         .filter(|(_, w)| *w == head)
         .map(|(at, _)| {
             let start = pdf[..at].iter().rposition(|&b| b == b'\n').unwrap() + 1;
-            let n = std::str::from_utf8(&pdf[start..at])
-                .unwrap()
-                .parse()
-                .unwrap();
+            let n = std::str::from_utf8(&pdf[start..at]).unwrap().parse().unwrap();
             (n, at + b" 0 obj\n".len())
         })
         .collect()
@@ -194,10 +168,7 @@ fn starts(pdf: &[u8], head: &[u8]) -> Vec<(usize, usize)> {
 
 fn dict(pdf: &[u8], n: usize) -> String {
     let start = format!("\n{n} 0 obj\n");
-    body(
-        pdf,
-        rfind(pdf, start.as_bytes()).expect("krilla writes the object") + start.len(),
-    )
+    body(pdf, rfind(pdf, start.as_bytes()).expect("krilla writes the object") + start.len())
 }
 
 fn body(pdf: &[u8], at: usize) -> String {

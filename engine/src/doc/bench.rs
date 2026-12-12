@@ -19,10 +19,7 @@ fn heavy_page(n: usize) -> (Doc, String, String, String) {
     let d = heavy(n);
     let s = d.snapshot();
     let p = &s.pages[n / 2];
-    let (shape, frame) = (
-        p.children[0].id.clone(),
-        p.children.last().unwrap().id.clone(),
-    );
+    let (shape, frame) = (p.children[0].id.clone(), p.children.last().unwrap().id.clone());
     let id = p.id.clone();
     drop(s);
     (d, id, shape, frame)
@@ -31,20 +28,15 @@ fn heavy_page(n: usize) -> (Doc, String, String, String) {
 #[test]
 #[ignore = "benchmark, run on demand"]
 fn bench() {
+    AUDIT.set(false);
     println!("pages  set_frame  keystroke  json   render  hit    save   (median, ms)");
     for n in [1, 8, 32] {
         let (mut d, page, shape, frame) = heavy_page(n);
         let mut x = 0.0;
         let set_frame = median(21, || {
             x = 10.0 - x;
-            let cmd = Command::SetFrame {
-                id: shape.clone(),
-                x,
-                y: 0.0,
-                w: 40.0,
-                h: 40.0,
-                crop: false,
-            };
+            let cmd =
+                Command::SetFrame { id: shape.clone(), x, y: 0.0, w: 40.0, h: 40.0, crop: false };
             d.apply(cmd).unwrap();
         });
         let at = flow(&d, &frame).1 + 10;
@@ -87,27 +79,19 @@ fn bench() {
     let (mut d, _) = empty();
     let t = text(&mut d, &"ab".repeat(1500));
     for i in 0..1500 {
-        format(
-            &mut d,
-            &t,
-            Some([2 * i, 2 * i + 1]),
-            sized(10.0 + i as f64 % 7.0),
-        )
-        .unwrap();
+        format(&mut d, &t, Some([2 * i, 2 * i + 1]), sized(10.0 + i as f64 % 7.0)).unwrap();
     }
     let at = 1500;
     let keystroke = median(21, || {
         edit(&mut d, &t, [at, at], "X").unwrap();
     });
-    println!(
-        "keystroke in 1500 runs {:.2} ms",
-        keystroke.as_secs_f64() * 1e3
-    );
+    println!("keystroke in 1500 runs {:.2} ms", keystroke.as_secs_f64() * 1e3);
 }
 
 #[test]
 #[ignore = "profile run, on demand"]
 fn prof() {
+    AUDIT.set(false);
     let n = std::env::var("PAGES").map_or(32, |p| p.parse().unwrap());
     let (mut d, page, shape, frame) = heavy_page(n);
     let at = flow(&d, &frame).1 + 10;
@@ -149,10 +133,7 @@ fn prof() {
         }
         runs += 1;
     }
-    println!(
-        "{:.2} ms each",
-        start.elapsed().as_secs_f64() * 1e3 / f64::from(runs)
-    );
+    println!("{:.2} ms each", start.elapsed().as_secs_f64() * 1e3 / f64::from(runs));
 }
 
 #[test]
@@ -252,19 +233,9 @@ fn fuzz() {
                 "to" if kind == "order" => json!(["forward", "backward", "front", "back"][rand(4)]),
                 "prop" if kind == "bind" => json!(["opacity", "fills", "gap"][rand(3)]),
                 "prop" => {
-                    let k = [
-                        "opacity",
-                        "rotation",
-                        "radius",
-                        "hidden",
-                        "gap",
-                        "paddingTop",
-                    ][rand(6)];
-                    cmd[k] = if k == "hidden" {
-                        json!(rand(2) == 1)
-                    } else {
-                        json!(n)
-                    };
+                    let k =
+                        ["opacity", "rotation", "radius", "hidden", "gap", "paddingTop"][rand(6)];
+                    cmd[k] = if k == "hidden" { json!(rand(2) == 1) } else { json!(n) };
                     continue;
                 }
                 "color" => json!(rand(0x1000000)),

@@ -37,10 +37,7 @@ The document is set up for offset printing in CMYK. The accent colour is a spot 
 Before export, preflight checks the document: text that does not fit its frames, fonts that are missing, images below 300 ppi, objects that reach the trim but stop short of the bleed, and RGB colour in a CMYK document. The photograph is an RGB file, so preflight lists it, and the PDF separates it into the four process inks.";
 
 fn cmyk(c: f32, m: f32, y: f32, k: f32, alpha: f32) -> Color {
-    Color::Cmyk {
-        cmyk: [c, m, y, k],
-        alpha,
-    }
+    Color::Cmyk { cmyk: [c, m, y, k], alpha }
 }
 
 fn photo_black(alpha: f32) -> Color {
@@ -48,26 +45,17 @@ fn photo_black(alpha: f32) -> Color {
     cmyk(c, m, y, k, alpha)
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "it fills an optional field of Props"
-)]
+#[expect(clippy::unnecessary_wraps, reason = "it fills an optional field of Props")]
 fn solid(c: Color) -> Option<Vec<Fill>> {
     Some(vec![Fill::solid(c)])
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "it fills an optional field of Props"
-)]
+#[expect(clippy::unnecessary_wraps, reason = "it fills an optional field of Props")]
 fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<(f32, Color)>) -> Option<Vec<Fill>> {
     Some(vec![Fill {
         kind,
         transform,
-        stops: stops
-            .into_iter()
-            .map(|(at, color)| FillStop { at, color })
-            .collect(),
+        stops: stops.into_iter().map(|(at, color)| FillStop { at, color }).collect(),
         ..Fill::default()
     }])
 }
@@ -83,20 +71,11 @@ fn auto(direction: Direction, align_main: MainAlign, gap: f64, name: &str) -> Pr
 }
 
 fn hug(horizontal: Size) -> Props {
-    Props {
-        sizing: Some(Sizing {
-            horizontal,
-            vertical: Size::Hug,
-        }),
-        ..Props::default()
-    }
+    Props { sizing: Some(Sizing { horizontal, vertical: Size::Hug }), ..Props::default() }
 }
 
 fn named(name: &str) -> Props {
-    Props {
-        name: Some(name.into()),
-        ..Props::default()
-    }
+    Props { name: Some(name.into()), ..Props::default() }
 }
 
 struct Build(Doc);
@@ -130,10 +109,7 @@ impl Build {
     }
 
     fn set(&mut self, id: &str, props: Props) {
-        self.run(Command::Set {
-            id: id.into(),
-            props,
-        });
+        self.run(Command::Set { id: id.into(), props });
     }
 
     fn frame(&mut self, id: &str, [x, y, w, h]: [f64; 4]) {
@@ -155,25 +131,15 @@ impl Build {
         format: TextProps,
     ) -> String {
         let id = self.add(parent, NewKind::Text, [x, y, 0.0, 0.0], Props::default());
-        self.run(Command::SetText {
-            id: id.clone(),
-            text: text.into(),
-        });
-        self.run(Command::Format {
-            id: id.clone(),
-            range: None,
-            props: format,
-        });
+        self.run(Command::SetText { id: id.clone(), text: text.into() });
+        self.run(Command::Format { id: id.clone(), range: None, props: format });
         if w > 0.0 {
             self.frame(&id, [x, y, w, h.max(1.0)]);
             let vertical = if h == 0.0 { Size::Hug } else { Size::Fixed };
             self.set(
                 &id,
                 Props {
-                    sizing: Some(Sizing {
-                        horizontal: Size::Fixed,
-                        vertical,
-                    }),
+                    sizing: Some(Sizing { horizontal: Size::Fixed, vertical }),
                     ..Props::default()
                 },
             );
@@ -195,10 +161,7 @@ impl Build {
         self.set(
             &id,
             Props {
-                fills: Some(vec![Fill {
-                    transform,
-                    ..Fill::image(&hash)
-                }]),
+                fills: Some(vec![Fill { transform, ..Fill::image(&hash) }]),
                 ..Props::default()
             },
         );
@@ -206,16 +169,8 @@ impl Build {
     }
 
     fn swatch(&mut self, name: &str, color: Color, spot: bool) -> Color {
-        let swatch = self.one(Command::AddSwatch {
-            name: name.into(),
-            color,
-            spot,
-        });
-        Color::Swatch {
-            swatch,
-            tint: 1.0,
-            alpha: 1.0,
-        }
+        let swatch = self.one(Command::AddSwatch { name: name.into(), color, spot });
+        Color::Swatch { swatch, tint: 1.0, alpha: 1.0 }
     }
 }
 
@@ -228,16 +183,9 @@ pub(crate) fn poster() -> Doc {
         p,
         NewKind::Rect,
         [-3.0, -3.0, 426.0, 600.0],
-        Props {
-            fills: solid(photo_black(1.0)),
-            ..named("Background")
-        },
+        Props { fills: solid(photo_black(1.0)), ..named("Background") },
     );
-    let photo = b.photo(
-        p,
-        [83.0, 30.0, 254.0, 254.0],
-        [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-    );
+    let photo = b.photo(p, [83.0, 30.0, 254.0, 254.0], [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
     let mask = b.add(
         p,
         NewKind::Rect,
@@ -246,20 +194,13 @@ pub(crate) fn poster() -> Doc {
             fills: gradient(
                 FillKind::Radial,
                 [0.5, 0.0, 0.0, 0.5, 0.5, 0.5],
-                vec![
-                    (0.0, photo_black(1.0)),
-                    (0.75, photo_black(1.0)),
-                    (1.0, photo_black(0.0)),
-                ],
+                vec![(0.0, photo_black(1.0)), (0.75, photo_black(1.0)), (1.0, photo_black(0.0))],
             ),
             mask: Some(true),
             ..named("Vignette")
         },
     );
-    let group = b.one(Command::Group {
-        ids: vec![photo, mask],
-        frame: false,
-    });
+    let group = b.one(Command::Group { ids: vec![photo, mask], frame: false });
     b.set(&group, named("Photograph"));
     b.add(
         p,
@@ -326,44 +267,22 @@ This poster was set with Satz, which lays out pages in the browser and writes pr
             ..TextProps::default()
         },
     );
-    b.set(
-        &body,
-        Props {
-            columns: Some(2),
-            gutter: Some(10.0 * MM),
-            ..named("Text")
-        },
-    );
+    b.set(&body, Props { columns: Some(2), gutter: Some(10.0 * MM), ..named("Text") });
     b.add(
         p,
         NewKind::Line,
         [60.0, 552.0, 300.0, 0.0],
-        Props {
-            strokes: solid(orange),
-            stroke_weight: Some(1.5),
-            ..named("Rule")
-        },
+        Props { strokes: solid(orange), stroke_weight: Some(1.5), ..named("Rule") },
     );
     let footer = b.add(
         p,
         NewKind::Frame,
         [60.0, 558.0, 300.0, 10.0],
-        auto(
-            Direction::Horizontal,
-            MainAlign::SpaceBetween,
-            0.0,
-            "Footer",
-        ),
+        auto(Direction::Horizontal, MainAlign::SpaceBetween, 0.0, "Footer"),
     );
-    for line in [
-        "Photograph AS08-14-2383 by William Anders, NASA",
-        "Set with Satz",
-    ] {
-        let format = TextProps {
-            size: Some(12.0),
-            fill: Some(light.clone()),
-            ..TextProps::default()
-        };
+    for line in ["Photograph AS08-14-2383 by William Anders, NASA", "Set with Satz"] {
+        let format =
+            TextProps { size: Some(12.0), fill: Some(light.clone()), ..TextProps::default() };
         b.text(&footer, [60.0, 558.0, 0.0, 0.0], line, format);
     }
     b.set(&footer, hug(Size::Fixed));
@@ -378,19 +297,10 @@ pub(crate) fn booklet() -> Doc {
         pages.push(b.one(Command::AddPage { after: None }));
     }
     let accent = b.swatch("Satz Orange", cmyk(0.0, 0.55, 1.0, 0.0, 1.0), true);
-    let ids = b.run(Command::AddCollection {
-        name: "Tone".into(),
-    });
+    let ids = b.run(Command::AddCollection { name: "Tone".into() });
     let (tone, light) = (ids[0].clone(), ids[1].clone());
-    b.run(Command::SetMode {
-        collection: tone.clone(),
-        id: light.clone(),
-        name: "Light".into(),
-    });
-    let dark = b.one(Command::AddMode {
-        collection: tone.clone(),
-        name: "Dark".into(),
-    });
+    b.run(Command::SetMode { collection: tone.clone(), id: light.clone(), name: "Light".into() });
+    let dark = b.one(Command::AddMode { collection: tone.clone(), name: "Dark".into() });
     let mut variable = |name: &str, light: Color, dark_value: Color| {
         let id = b.one(Command::AddVariable {
             collection: tone.clone(),
@@ -403,17 +313,10 @@ pub(crate) fn booklet() -> Doc {
             mode: Some(dark.clone()),
             value: Some(Value::Color(dark_value)),
         });
-        Color::Variable {
-            variable: id,
-            alpha: 1.0,
-        }
+        Color::Variable { variable: id, alpha: 1.0 }
     };
     let paper = variable("Paper", cmyk(0.0, 0.0, 0.0, 0.0, 1.0), photo_black(1.0));
-    let ink = variable(
-        "Ink",
-        cmyk(0.0, 0.0, 0.0, 0.9, 1.0),
-        cmyk(0.0, 0.0, 0.0, 0.0, 1.0),
-    );
+    let ink = variable("Ink", cmyk(0.0, 0.0, 0.0, 0.9, 1.0), cmyk(0.0, 0.0, 0.0, 0.0, 1.0));
     let styles: Vec<String> = [("Body", 10.5, 15.0, 4.0), ("Heading", 16.0, 20.0, 5.0)]
         .into_iter()
         .map(|(name, size, line_height, paragraph_spacing)| {
@@ -443,19 +346,10 @@ pub(crate) fn booklet() -> Doc {
     };
 
     let mut master = |name: &str| {
-        let m = b.one(Command::AddMaster {
-            like: None,
-            layers: false,
-        });
-        b.run(Command::SetMaster {
-            id: m.clone(),
-            name: name.into(),
-        });
+        let m = b.one(Command::AddMaster { like: None, layers: false });
+        b.run(Command::SetMaster { id: m.clone(), name: name.into() });
         for x in [-w - 3.0, 0.0] {
-            let paper = Props {
-                fills: solid(paper.clone()),
-                ..named("Paper")
-            };
+            let paper = Props { fills: solid(paper.clone()), ..named("Paper") };
             b.add(&m, NewKind::Rect, [x, -3.0, w + 3.0, h + 6.0], paper);
         }
         m
@@ -463,21 +357,12 @@ pub(crate) fn booklet() -> Doc {
     let body = master("Body");
     let cover = master("Cover");
     for (x, align) in [(-w + 14.0, TextAlign::Left), (18.0, TextAlign::Right)] {
-        b.text(
-            &body,
-            [x, 10.0, 116.0, 0.0],
-            "EARTHRISE",
-            small(&ink, align),
-        );
+        b.text(&body, [x, 10.0, 116.0, 0.0], "EARTHRISE", small(&ink, align));
         b.add(
             &body,
             NewKind::Line,
             [x, 16.0, 116.0, 0.0],
-            Props {
-                strokes: solid(accent.clone()),
-                stroke_weight: Some(0.75),
-                ..named("Rule")
-            },
+            Props { strokes: solid(accent.clone()), stroke_weight: Some(0.75), ..named("Rule") },
         );
         let number = PAGE_NUMBER.to_string();
         b.text(&body, [x, 196.0, 116.0, 0.0], &number, small(&ink, align));
@@ -511,11 +396,7 @@ pub(crate) fn booklet() -> Doc {
             ..named("Fade")
         },
     );
-    let title = TextProps {
-        size: Some(48.0),
-        fill: Some(ink.clone()),
-        ..TextProps::default()
-    };
+    let title = TextProps { size: Some(48.0), fill: Some(ink.clone()), ..TextProps::default() };
     b.text(&p[0], [14.0, 160.0, 120.0, 0.0], "Earthrise", title);
     let subtitle = TextProps {
         size: Some(10.0),
@@ -523,12 +404,7 @@ pub(crate) fn booklet() -> Doc {
         fill: Some(accent.clone()),
         ..TextProps::default()
     };
-    b.text(
-        &p[0],
-        [14.0, 180.0, 120.0, 0.0],
-        "APOLLO 8  ·  DECEMBER 1968",
-        subtitle,
-    );
+    b.text(&p[0], [14.0, 180.0, 120.0, 0.0], "APOLLO 8  ·  DECEMBER 1968", subtitle);
 
     b.text(&p[1], [14.0, 30.0, 116.0, 0.0], "Contents", style(1));
     let list = b.add(
@@ -551,26 +427,12 @@ pub(crate) fn booklet() -> Doc {
     }
     b.set(&list, hug(Size::Fixed));
 
-    b.photo(
-        &p[4],
-        [0.0, -3.0, w + 3.0, 96.0],
-        [1.656, 0.0, 0.0, 2.604, -0.427, -0.854],
-    );
+    b.photo(&p[4], [0.0, -3.0, w + 3.0, 96.0], [1.656, 0.0, 0.0, 2.604, -0.427, -0.854]);
     let frames: Vec<String> = [(2, 18.0, 26.0), (3, 14.0, 26.0), (4, 18.0, 102.0)]
         .into_iter()
-        .map(|(i, x, top)| {
-            b.text(
-                &p[i],
-                [x, top, 116.0, 188.0 - top],
-                "",
-                TextProps::default(),
-            )
-        })
+        .map(|(i, x, top)| b.text(&p[i], [x, top, 116.0, 188.0 - top], "", TextProps::default()))
         .collect();
-    b.run(Command::SetText {
-        id: frames[0].clone(),
-        text: STORY.into(),
-    });
+    b.run(Command::SetText { id: frames[0].clone(), text: STORY.into() });
     let utf16 = |s: &str| s.encode_utf16().count();
     b.run(Command::Format {
         id: frames[0].clone(),
@@ -588,17 +450,11 @@ pub(crate) fn booklet() -> Doc {
         b.run(Command::Format {
             id: frames[0].clone(),
             range: Some([at, at + utf16(title)]),
-            props: TextProps {
-                text_align: Some(TextAlign::Left),
-                ..style(1)
-            },
+            props: TextProps { text_align: Some(TextAlign::Left), ..style(1) },
         });
     }
     for f in frames.windows(2) {
-        b.run(Command::Thread {
-            from: f[0].clone(),
-            to: f[1].clone(),
-        });
+        b.run(Command::Thread { from: f[0].clone(), to: f[1].clone() });
     }
 
     b.text(&p[5], [14.0, 30.0, 116.0, 0.0], FIGURES, style(1));
@@ -629,11 +485,7 @@ pub(crate) fn booklet() -> Doc {
     }
     b.set(&table, hug(Size::Fixed));
 
-    b.photo(
-        &p[6],
-        [0.0, -3.0, w + 3.0, h + 6.0],
-        [1.43, 0.0, 0.0, 1.0, -0.3, 0.0],
-    );
+    b.photo(&p[6], [0.0, -3.0, w + 3.0, h + 6.0], [1.43, 0.0, 0.0, 1.0, -0.3, 0.0]);
     b.text(
         &p[6],
         [14.0, 14.0, 120.0, 0.0],
@@ -665,11 +517,7 @@ pub(crate) fn booklet() -> Doc {
 }
 
 fn issues(d: &Doc) -> Vec<(String, Problem)> {
-    d.build_snapshot()
-        .preflight
-        .into_iter()
-        .map(|i| (i.name, i.problem))
-        .collect()
+    d.build_snapshot().preflight.into_iter().map(|i| (i.name, i.problem)).collect()
 }
 
 fn write(name: &str, d: &Doc) {
@@ -723,24 +571,15 @@ fn the_saved_examples_load_as_they_were_built() {
 pub(crate) fn heavy(n: usize) -> Doc {
     let (w, h) = (210.0, 297.0);
     let (mut b, first) = Build::new(w, h, true);
-    let master = b.one(Command::AddMaster {
-        like: None,
-        layers: false,
-    });
+    let master = b.one(Command::AddMaster { like: None, layers: false });
     for (x, align) in [(-w + 15.0, TextAlign::Left), (15.0, TextAlign::Right)] {
-        let small = || TextProps {
-            size: Some(8.0),
-            text_align: Some(align),
-            ..TextProps::default()
-        };
+        let small =
+            || TextProps { size: Some(8.0), text_align: Some(align), ..TextProps::default() };
         b.text(&master, [x, 10.0, 180.0, 0.0], "HEAVY", small());
         let number = PAGE_NUMBER.to_string();
         b.text(&master, [x, 285.0, 180.0, 0.0], &number, small());
     }
-    b.run(Command::UseMaster {
-        pages: vec![first.clone()],
-        master: Some(master),
-    });
+    b.run(Command::UseMaster { pages: vec![first.clone()], master: Some(master) });
     let p = &first;
     let color = |i: usize| {
         let f = |k: usize| ((i * k) % 10) as f32 / 10.0;
@@ -754,24 +593,12 @@ pub(crate) fn heavy(n: usize) -> Doc {
             p,
             kind,
             [x, y, 16.0, 16.0],
-            Props {
-                fills: solid(color(i)),
-                strokes,
-                ..named(&format!("Shape {i}"))
-            },
+            Props { fills: solid(color(i)), strokes, ..named(&format!("Shape {i}")) },
         );
     }
     for i in 0..20 {
-        let (x, y) = (
-            f64::from(i % 5) * 38.0 + 10.0,
-            f64::from(i / 5) * 8.0 + 140.0,
-        );
-        b.text(
-            p,
-            [x, y, 36.0, 0.0],
-            &format!("Label {i}"),
-            TextProps::default(),
-        );
+        let (x, y) = (f64::from(i % 5) * 38.0 + 10.0, f64::from(i / 5) * 8.0 + 140.0);
+        b.text(p, [x, y, 36.0, 0.0], &format!("Label {i}"), TextProps::default());
     }
     let parts: Vec<String> = (0..5)
         .map(|i| {
@@ -780,17 +607,11 @@ pub(crate) fn heavy(n: usize) -> Doc {
                 p,
                 NewKind::Rect,
                 [x, 175.0, 10.0, 10.0],
-                Props {
-                    fills: solid(color(i + 60)),
-                    ..Props::default()
-                },
+                Props { fills: solid(color(i + 60)), ..Props::default() },
             )
         })
         .collect();
-    b.run(Command::Group {
-        ids: parts,
-        frame: false,
-    });
+    b.run(Command::Group { ids: parts, frame: false });
     let row = b.add(
         p,
         NewKind::Frame,
@@ -802,28 +623,21 @@ pub(crate) fn heavy(n: usize) -> Doc {
             &row,
             NewKind::Rect,
             [80.0, 175.0, 15.0, 10.0],
-            Props {
-                fills: solid(color(i + 70)),
-                ..Props::default()
-            },
+            Props { fills: solid(color(i + 70)), ..Props::default() },
         );
     }
     b.photo(p, [10.0, 195.0, 60.0, 40.0], [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
     let story = b.text(p, [80.0, 195.0, 120.0, 80.0], "", TextProps::default());
     let mut frames = vec![story];
     for _ in 1..n {
-        let page = b.one(Command::DuplicatePage {
-            id: b.0.snapshot().pages.last().unwrap().id.clone(),
-        });
+        let page =
+            b.one(Command::DuplicatePage { id: b.0.snapshot().pages.last().unwrap().id.clone() });
         let s = b.0.snapshot();
         let page = s.pages.iter().find(|q| q.id == page).unwrap();
         frames.push(page.children.last().unwrap().id.clone());
     }
     let text = vec![SAMPLE_STORY; 3 * n].join("\n");
-    b.run(Command::SetText {
-        id: frames[0].clone(),
-        text,
-    });
+    b.run(Command::SetText { id: frames[0].clone(), text });
     b.run(Command::Format {
         id: frames[0].clone(),
         range: None,
@@ -834,10 +648,7 @@ pub(crate) fn heavy(n: usize) -> Doc {
         },
     });
     for f in frames.windows(2) {
-        b.run(Command::Thread {
-            from: f[0].clone(),
-            to: f[1].clone(),
-        });
+        b.run(Command::Thread { from: f[0].clone(), to: f[1].clone() });
     }
     b.0
 }

@@ -94,11 +94,7 @@ pub struct Settings {
 
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Deserialize)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[cfg_attr(test, ts(optional_fields = nullable))]
 pub enum Command {
     Create {
@@ -548,20 +544,10 @@ impl Props {
         within(f(self.inner), 0.0, 1.0, "inner radius")?;
         within(f(self.opacity), 0.0, 1.0, "opacity")?;
         within(self.rotation, -360.0, 360.0, "rotation")?;
-        for p in [
-            self.padding_top,
-            self.padding_right,
-            self.padding_bottom,
-            self.padding_left,
-        ] {
+        for p in [self.padding_top, self.padding_right, self.padding_bottom, self.padding_left] {
             within(p, 0.0, MAX_LENGTH, "padding")?;
         }
-        for p in [
-            self.inset_top,
-            self.inset_right,
-            self.inset_bottom,
-            self.inset_left,
-        ] {
+        for p in [self.inset_top, self.inset_right, self.inset_bottom, self.inset_left] {
             within(p, 0.0, MAX_LENGTH, "inset")?;
         }
         within(self.columns.map(f64::from), 1.0, 20.0, "columns")?;
@@ -642,15 +628,8 @@ pub struct TextProps {
     pub keep_next: Option<bool>,
     pub tabs: Option<Vec<text::Tab>>,
     pub list: Option<text::List>,
-    #[serde(
-        default,
-        deserialize_with = "some",
-        skip_serializing_if = "Option::is_none"
-    )]
-    #[expect(
-        clippy::option_option,
-        reason = "a missing shading keeps it, null clears it"
-    )]
+    #[serde(default, deserialize_with = "some", skip_serializing_if = "Option::is_none")]
+    #[expect(clippy::option_option, reason = "a missing shading keeps it, null clears it")]
     pub shading: Option<Option<Color>>,
 }
 
@@ -662,26 +641,11 @@ fn some<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
 
 impl TextProps {
     fn check(&self) -> Res<()> {
-        check_text(
-            self.size,
-            self.line_height,
-            self.letter_spacing,
-            self.paragraph_spacing,
-        )?;
-        for v in [
-            self.paragraph_indent,
-            self.indent_left,
-            self.indent_right,
-            self.space_before,
-        ] {
+        check_text(self.size, self.line_height, self.letter_spacing, self.paragraph_spacing)?;
+        for v in [self.paragraph_indent, self.indent_left, self.indent_right, self.space_before] {
             within(v, 0.0, MAX_LENGTH, "indents and spacing")?;
         }
-        within(
-            self.baseline_shift,
-            -MAX_LENGTH,
-            MAX_LENGTH,
-            "baseline shift",
-        )?;
+        within(self.baseline_shift, -MAX_LENGTH, MAX_LENGTH, "baseline shift")?;
         if self.drop_lines.is_some_and(|v| v > 20)
             || self.drop_chars.is_some_and(|v| !(1..=20).contains(&v))
         {
@@ -698,12 +662,7 @@ impl TextProps {
         {
             return Err(Error::TabStop);
         }
-        if let Some(f) = self
-            .features
-            .iter()
-            .flatten()
-            .find(|f| f.parse::<Feature>().is_err())
-        {
+        if let Some(f) = self.features.iter().flatten().find(|f| f.parse::<Feature>().is_err()) {
             return Err(Error::NotAFeature { feature: f.clone() });
         }
         if (self.axes.iter().flatten())
@@ -711,10 +670,7 @@ impl TextProps {
         {
             return Err(Error::Axis);
         }
-        self.fill
-            .iter()
-            .chain(self.shading.iter().flatten())
-            .try_for_each(Color::check)
+        self.fill.iter().chain(self.shading.iter().flatten()).try_for_each(Color::check)
     }
 }
 
@@ -944,14 +900,10 @@ fn touched(d: &ContainerDiff, nodes: &mut HashSet<TreeID>) -> bool {
             nodes.insert(i.target);
             let parents = match i.action {
                 TreeExternalDiff::Create { parent, .. } => [parent, parent],
-                TreeExternalDiff::Move {
-                    parent, old_parent, ..
-                } => [parent, old_parent],
+                TreeExternalDiff::Move { parent, old_parent, .. } => [parent, old_parent],
                 TreeExternalDiff::Delete { old_parent, .. } => [old_parent, old_parent],
             };
-            parents
-                .into_iter()
-                .all(|p| parent_node(p).map(|p| nodes.insert(p)).is_some())
+            parents.into_iter().all(|p| parent_node(p).map(|p| nodes.insert(p)).is_some())
         });
     }
     let node = d.path.iter().find_map(|(_, i)| match i {
@@ -975,12 +927,7 @@ fn parent_node(p: TreeParentId) -> Option<TreeID> {
 }
 
 fn union(boxes: impl Iterator<Item = [f64; 4]>) -> [f64; 4] {
-    let mut b = [
-        f64::INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::NEG_INFINITY,
-    ];
+    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
     for [x, y, w, h] in boxes {
         b = [b[0].min(x), b[1].min(y), b[2].max(x + w), b[3].max(y + h)];
     }
@@ -1006,14 +953,11 @@ fn container(m: &LoroMap, key: &str) -> Option<Container> {
 }
 
 fn value(m: &LoroMap, key: &str) -> Option<LoroValue> {
-    m.get(key)
-        .and_then(|v: ValueOrContainer| v.into_value().ok())
+    m.get(key).and_then(|v: ValueOrContainer| v.into_value().ok())
 }
 
 fn num(m: &LoroMap, key: &str) -> f64 {
-    value(m, key)
-        .and_then(|v| v.into_double().ok())
-        .unwrap_or(0.0)
+    value(m, key).and_then(|v| v.into_double().ok()).unwrap_or(0.0)
 }
 
 fn field<T: DeserializeOwned>(v: &LoroValue, key: &str) -> Option<T> {
@@ -1098,16 +1042,9 @@ impl<'de> Deserializer<'de> for De {
 impl Doc {
     fn with(doc: LoroDoc) -> Doc {
         let mut styles = StyleConfigMap::new();
-        styles.insert(
-            anchor::OBJECT.into(),
-            StyleConfig {
-                expand: ExpandType::None,
-            },
-        );
+        styles.insert(anchor::OBJECT.into(), StyleConfig { expand: ExpandType::None });
         doc.config_text_style(styles);
-        doc.config_default_text_style(Some(StyleConfig {
-            expand: ExpandType::After,
-        }));
+        doc.config_default_text_style(Some(StyleConfig { expand: ExpandType::After }));
         doc.set_record_timestamp(true);
         doc.set_change_merge_interval(60);
         let tree = doc.get_tree("nodes");
@@ -1191,58 +1128,22 @@ impl Doc {
                 })
                 .unwrap()
                 .remove(0);
-            d.apply(Command::Set {
-                id: id.clone(),
-                props,
-            })
-            .unwrap();
+            d.apply(Command::Set { id: id.clone(), props }).unwrap();
             id
         };
-        let fill = |c| Props {
-            fills: Some(vec![Fill::solid(c)]),
-            ..Props::default()
-        };
-        add(
-            &page,
-            NewKind::Rect,
-            [-3.0, -3.0, 154.0, 80.0],
-            fill(0xe8452cff),
-        );
-        let text = add(
-            &page,
-            NewKind::Text,
-            [15.0, 95.0, 118.0, 70.0],
-            Props::default(),
-        );
-        let frame = add(
-            &page,
-            NewKind::Frame,
-            [15.0, 172.0, 118.0, 23.0],
-            fill(0xf2efe8ff),
-        );
-        add(
-            &frame,
-            NewKind::Rect,
-            [95.0, 180.0, 60.0, 40.0],
-            fill(0x2c5fd9ff),
-        );
+        let fill = |c| Props { fills: Some(vec![Fill::solid(c)]), ..Props::default() };
+        add(&page, NewKind::Rect, [-3.0, -3.0, 154.0, 80.0], fill(0xe8452cff));
+        let text = add(&page, NewKind::Text, [15.0, 95.0, 118.0, 70.0], Props::default());
+        let frame = add(&page, NewKind::Frame, [15.0, 172.0, 118.0, 23.0], fill(0xf2efe8ff));
+        add(&frame, NewKind::Rect, [95.0, 180.0, 60.0, 40.0], fill(0x2c5fd9ff));
         let mm = MM as f32;
         let gradient = |kind, transform, stops: &[(f32, u32)]| Fill {
             kind,
             transform,
-            stops: stops
-                .iter()
-                .map(|&(at, color)| FillStop {
-                    at,
-                    color: color.into(),
-                })
-                .collect(),
+            stops: stops.iter().map(|&(at, color)| FillStop { at, color: color.into() }).collect(),
             ..Fill::default()
         };
-        let named = |name: &str| Props {
-            name: Some(name.into()),
-            ..Props::default()
-        };
+        let named = |name: &str| Props { name: Some(name.into()), ..Props::default() };
         let shapes = [
             add(
                 &page,
@@ -1338,22 +1239,12 @@ impl Doc {
                 &page,
                 NewKind::Ellipse,
                 [8.0, 56.0, 66.0, 16.0],
-                Props {
-                    mask: Some(true),
-                    ..named("Mask")
-                },
+                Props { mask: Some(true), ..named("Mask") },
             ),
         ];
         let mut group = |ids: Vec<String>, name: &str| {
-            let g = d
-                .apply(Command::Group { ids, frame: false })
-                .unwrap()
-                .remove(0);
-            d.apply(Command::Set {
-                id: g.clone(),
-                props: named(name),
-            })
-            .unwrap();
+            let g = d.apply(Command::Group { ids, frame: false }).unwrap().remove(0);
+            d.apply(Command::Set { id: g.clone(), props: named(name) }).unwrap();
             g
         };
         let masked = group(masked.to_vec(), "Masked");
@@ -1367,11 +1258,7 @@ impl Doc {
             crop: false,
         })
         .unwrap();
-        d.apply(Command::SetText {
-            id: text.clone(),
-            text: SAMPLE.into(),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: text.clone(), text: SAMPLE.into() }).unwrap();
         d.apply(Command::Format {
             id: text,
             range: None,
@@ -1391,10 +1278,7 @@ impl Doc {
     pub fn save(&self) -> Vec<u8> {
         let used = self.used_images();
         let images = self.doc.get_map("images");
-        let unused: Vec<_> = images
-            .keys()
-            .filter(|h| !used.contains(h.as_str()))
-            .collect();
+        let unused: Vec<_> = images.keys().filter(|h| !used.contains(h.as_str())).collect();
         let doc = if unused.is_empty() {
             self.doc.clone()
         } else {
@@ -1467,10 +1351,7 @@ impl Doc {
         Ok(d)
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "this is Doc::read, which runs check_file"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "this is Doc::read, which runs check_file")]
     pub(super) fn read(bytes: &[u8]) -> Res<Doc> {
         let doc = LoroDoc::new();
         doc.import(bytes).map_err(|_| Error::NotSatz)?;
@@ -1559,11 +1440,7 @@ impl Doc {
                 _ => check_frame(self.bounds(n))?,
             }
             for d in self.own_text(n).map_or_default(|t| t.to_delta()) {
-                if let TextDelta::Insert {
-                    attributes: Some(a),
-                    ..
-                } = d
-                {
+                if let TextDelta::Insert { attributes: Some(a), .. } = d {
                     text(json(a.into())?)?;
                 }
             }
@@ -1592,11 +1469,12 @@ impl Doc {
                             "variable" => add("variable", x),
                             "textStyle" => add("textStyle", x),
                             "master" => add("master", x),
-                            TOC => x
-                                .as_array()
-                                .into_iter()
-                                .flatten()
-                                .for_each(|s| add("textStyle", s)),
+                            TOC => {
+                                x.as_array()
+                                    .into_iter()
+                                    .flatten()
+                                    .for_each(|s| add("textStyle", s));
+                            }
                             "grep" => x
                                 .as_array()
                                 .into_iter()
@@ -1673,7 +1551,7 @@ impl Doc {
         }
         let out = out?;
         #[cfg(test)]
-        {
+        if tests::AUDIT.get() {
             self.check_file().unwrap();
             self.check_refs();
         }
@@ -1715,12 +1593,9 @@ impl Doc {
                 }
             }
             Command::FillArea { x, y, .. } => [x, y].into_iter().for_each(cents),
-            Command::SetPage {
-                width,
-                height,
-                bleed,
-                ..
-            } => [width, height, bleed].into_iter().flatten().for_each(cents),
+            Command::SetPage { width, height, bleed, .. } => {
+                [width, height, bleed].into_iter().flatten().for_each(cents);
+            }
             _ => {}
         }
         cmd
@@ -1728,31 +1603,13 @@ impl Doc {
 
     fn run(&mut self, cmd: Command) -> Res<Vec<String>> {
         match cmd {
-            Command::Create {
-                parent,
-                kind,
-                x,
-                y,
-                w,
-                h,
-            } => Ok(vec![self.create(&parent, kind, [x, y, w, h])?.to_string()]),
-            Command::PlaceImage {
-                parent,
-                image,
-                name,
-                x,
-                y,
-                w,
-                h,
-            } => self.place_image(&parent, &image, name, [x, y, w, h]),
-            Command::SetFrame {
-                id,
-                x,
-                y,
-                w,
-                h,
-                crop,
-            } => self.reframe(&id, x, y, w, h, crop),
+            Command::Create { parent, kind, x, y, w, h } => {
+                Ok(vec![self.create(&parent, kind, [x, y, w, h])?.to_string()])
+            }
+            Command::PlaceImage { parent, image, name, x, y, w, h } => {
+                self.place_image(&parent, &image, name, [x, y, w, h])
+            }
+            Command::SetFrame { id, x, y, w, h, crop } => self.reframe(&id, x, y, w, h, crop),
             Command::SetText { id, text } => self.set_text(&id, &story::clean(&text)),
             Command::EditText { id, range, text } => {
                 self.edit_text(&id, range, &story::clean(&text))
@@ -1765,12 +1622,9 @@ impl Doc {
             Command::AddTextStyle { name, props } => {
                 self.add_text_style(self.text_style_name(name), props)
             }
-            Command::SetTextStyle {
-                id,
-                name,
-                grep,
-                props,
-            } => self.set_text_style(&id, name, grep, props),
+            Command::SetTextStyle { id, name, grep, props } => {
+                self.set_text_style(&id, name, grep, props)
+            }
             Command::DeleteTextStyle { id } => self.delete_text_style(&id),
             Command::Toc { id, styles } => self.toc(&id, &styles),
             Command::Anchor { id, text, at } => self.anchor(id, &text, at),
@@ -1822,20 +1676,11 @@ impl Doc {
             Command::AddSwatch { name, color, spot } => {
                 self.add_swatch(self.swatch_name(name), color, spot)
             }
-            Command::SetSwatch {
-                id,
-                name,
-                color,
-                spot,
-            } => self.set_swatch(&id, name, color, spot),
+            Command::SetSwatch { id, name, color, spot } => self.set_swatch(&id, name, color, spot),
             Command::DeleteSwatch { id } => self.delete_swatch(&id),
             Command::SetCollection { id, name } => self.set_collection(&id, name),
             Command::DeleteCollection { id } => self.delete_collection(&id),
-            Command::SetMode {
-                collection,
-                id,
-                name,
-            } => self.set_mode(&collection, &id, name),
+            Command::SetMode { collection, id, name } => self.set_mode(&collection, &id, name),
             Command::DeleteMode { collection, id } => self.delete_mode(&collection, id),
             Command::DeleteVariable { id } => {
                 self.delete_variable(&id)?;
@@ -1845,40 +1690,24 @@ impl Doc {
             Command::AddMode { collection, name } => {
                 self.add_mode(&collection, self.mode_name(&collection, name)?)
             }
-            Command::AddVariable {
-                collection,
-                name,
-                value,
-            } => self.add_variable(collection, self.variable_name(name), &value),
-            Command::SetVariable {
-                id,
-                name,
-                mode,
-                value,
-            } => self.set_variable(&id, name, mode, value),
+            Command::AddVariable { collection, name, value } => {
+                self.add_variable(collection, self.variable_name(name), &value)
+            }
+            Command::SetVariable { id, name, mode, value } => {
+                self.set_variable(&id, name, mode, value)
+            }
             Command::Bind { id, prop, variable } => self.bind(&id, prop, variable),
-            Command::UseMode {
-                id,
-                collection,
-                mode,
-            } => self.use_mode(&id, collection, mode),
+            Command::UseMode { id, collection, mode } => self.use_mode(&id, collection, mode),
             Command::Copy { ids } => self.copy(&ids),
-            Command::Paste {
-                above,
-                page,
-                at,
-                into,
-            } => self.paste_clipboard(&above, page, at, into),
+            Command::Paste { above, page, at, into } => {
+                self.paste_clipboard(&above, page, at, into)
+            }
             Command::AddPage { after } => self.add_page(after),
             Command::SetSection { id, section } => self.set_section(&id, section),
             Command::DuplicatePage { id } => self.duplicate_page(&id),
-            Command::SetPage {
-                id,
-                width,
-                height,
-                bleed,
-                scale,
-            } => self.set_page(&id, width, height, bleed, scale),
+            Command::SetPage { id, width, height, bleed, scale } => {
+                self.set_page(&id, width, height, bleed, scale)
+            }
             Command::SetGrids { id, grids } => self.set_grids(&id, grids),
             Command::SetGuides { id, guides } => self.set_guides(&id, guides),
             Command::DeletePages { ids } => self.delete_pages(&ids),
@@ -1913,32 +1742,12 @@ impl Doc {
         };
         let line = vec![MOVE, 0.0, 0.0, LINE, 1.0, 0.0];
         let (name, shape, props) = match kind {
-            NewKind::Rect => (
-                NodeKind::Shape,
-                "rect",
-                Props {
-                    radius: Some(0.0),
-                    ..closed
-                },
-            ),
+            NewKind::Rect => (NodeKind::Shape, "rect", Props { radius: Some(0.0), ..closed }),
             NewKind::Ellipse => (NodeKind::Shape, "ellipse", closed),
-            NewKind::Polygon => (
-                NodeKind::Shape,
-                "polygon",
-                Props {
-                    count: Some(3),
-                    ..closed
-                },
-            ),
-            NewKind::Star => (
-                NodeKind::Shape,
-                "star",
-                Props {
-                    count: Some(5),
-                    ratio: Some(0.382),
-                    ..closed
-                },
-            ),
+            NewKind::Polygon => (NodeKind::Shape, "polygon", Props { count: Some(3), ..closed }),
+            NewKind::Star => {
+                (NodeKind::Shape, "star", Props { count: Some(5), ratio: Some(0.382), ..closed })
+            }
             NewKind::Line => (NodeKind::Shape, "path", open(line)),
             NewKind::Path => (NodeKind::Shape, "path", open(Vec::new())),
             NewKind::Text => {
@@ -1949,10 +1758,7 @@ impl Doc {
                     "",
                     Props {
                         fills: Some(vec![Fill::solid(Color::black(mode))]),
-                        sizing: Some(Sizing {
-                            horizontal: Size::Hug,
-                            vertical: Size::Hug,
-                        }),
+                        sizing: Some(Sizing { horizontal: Size::Hug, vertical: Size::Hug }),
                         ..Props::default()
                     },
                 )
@@ -2011,10 +1817,7 @@ impl Doc {
         self.numbers.take();
         self.check_links();
         debug_assert!(
-            self.prevs
-                .borrow()
-                .as_ref()
-                .is_none_or(|p| **p == self.links()),
+            self.prevs.borrow().as_ref().is_none_or(|p| **p == self.links()),
             "a kept link back differs from the thread"
         );
         let palette = self.palette();
@@ -2035,9 +1838,7 @@ impl Doc {
                 self.lay_out(p)?;
                 done.insert(p);
             }
-            let heads = reach
-                .as_ref()
-                .map_or_else(|| self.heads(), |r| r.heads.clone());
+            let heads = reach.as_ref().map_or_else(|| self.heads(), |r| r.heads.clone());
             let moved = self.place_anchored(&heads)?;
             let changed = moved | (!history && self.refresh_tocs()?);
             debug_assert!(!changed || rounds < 8, "layout did not settle in 8 rounds");
@@ -2055,11 +1856,7 @@ impl Doc {
                 self.lay_out(p)?;
             }
             self.place_anchored(&self.heads())?;
-            assert_eq!(
-                self.doc.get_pending_txn_len(),
-                0,
-                "a page left out lays out otherwise"
-            );
+            assert_eq!(self.doc.get_pending_txn_len(), 0, "a page left out lays out otherwise");
         }
         self.palette.replace(Some(palette));
         let flows = self.flow_all(reach.as_ref());
@@ -2103,19 +1900,12 @@ impl Doc {
         let Some((horizontal, pad)) = l.axes() else {
             return Ok(());
         };
-        let flow: Vec<TreeID> = kids
-            .into_iter()
-            .filter(|&c| !self.layout(c).absolute)
-            .collect();
+        let flow: Vec<TreeID> = kids.into_iter().filter(|&c| !self.layout(c).absolute).collect();
         let mut fixed = Vec::new();
         for (a, side) in [(true, "width"), (false, "height")] {
             if l.size(a) == Size::Hug && flow.iter().all(|&c| self.layout(c).size(a) == Size::Fill)
             {
-                *if a {
-                    &mut l.sizing.horizontal
-                } else {
-                    &mut l.sizing.vertical
-                } = Size::Fixed;
+                *if a { &mut l.sizing.horizontal } else { &mut l.sizing.vertical } = Size::Fixed;
                 fixed.push(side);
             }
         }
@@ -2125,31 +1915,19 @@ impl Doc {
                 let note = format!(
                     "{} of {} set to fixed: its layers fill it",
                     fixed.join(" and "),
-                    Some(self.name(id))
-                        .filter(|n| !n.is_empty())
-                        .unwrap_or("Frame".into())
+                    Some(self.name(id)).filter(|n| !n.is_empty()).unwrap_or("Frame".into())
                 );
-                self.notes
-                    .borrow_mut()
-                    .push(note[..1].to_uppercase() + &note[1..]);
+                self.notes.borrow_mut().push(note[..1].to_uppercase() + &note[1..]);
             }
         }
         if flow.is_empty() {
             return Ok(());
         }
         let axes = |[x, y, w, h]: [f64; 4]| {
-            if horizontal {
-                [[x, w], [y, h]]
-            } else {
-                [[y, h], [x, w]]
-            }
+            if horizontal { [[x, w], [y, h]] } else { [[y, h], [x, w]] }
         };
         let unaxes = |[[m0, ms], [c0, cs]]: [[f64; 2]; 2]| {
-            if horizontal {
-                [m0, c0, ms, cs]
-            } else {
-                [c0, m0, cs, ms]
-            }
+            if horizontal { [m0, c0, ms, cs] } else { [c0, m0, cs, ms] }
         };
         let fill = |c: TreeID| {
             let cl = self.layout(c);
@@ -2196,9 +1974,7 @@ impl Doc {
     }
 
     fn json<T: DeserializeOwned + Default>(&self, id: TreeID, key: &str) -> T {
-        value(&self.meta(id), key)
-            .and_then(from_loro)
-            .unwrap_or_default()
+        value(&self.meta(id), key).and_then(from_loro).unwrap_or_default()
     }
 
     fn list<T: DeserializeOwned>(&self, name: &str) -> Vec<T> {
@@ -2210,10 +1986,7 @@ impl Doc {
         let i = all
             .iter()
             .position(|v| v["id"] == id)
-            .ok_or_else(|| Error::NotFound {
-                what: name.trim_end_matches('s'),
-                id: id.into(),
-            })?;
+            .ok_or_else(|| Error::NotFound { what: name.trim_end_matches('s'), id: id.into() })?;
         Ok((i, serde_json::from_value(all[i].clone())?))
     }
 
@@ -2234,11 +2007,7 @@ impl Doc {
                         m.delete(k)?;
                     }
                     let n = m.ensure_mergeable_map(k)?;
-                    for k in n
-                        .keys()
-                        .filter(|k| !v.contains_key(k.as_str()))
-                        .collect::<Vec<_>>()
-                    {
+                    for k in n.keys().filter(|k| !v.contains_key(k.as_str())).collect::<Vec<_>>() {
                         n.delete(&k)?;
                     }
                     for (k, v) in v.iter() {
@@ -2261,19 +2030,13 @@ impl Doc {
     }
 
     fn setting<T: DeserializeOwned>(&self, key: &str, default: T) -> T {
-        value(&self.doc.get_map("document"), key)
-            .and_then(from_loro)
-            .unwrap_or(default)
+        value(&self.doc.get_map("document"), key).and_then(from_loro).unwrap_or(default)
     }
 
     fn set(&self, id: TreeID, props: Props) -> Res<()> {
         props.check()?;
         let images = |fills: &Option<Vec<Fill>>| {
-            fills
-                .iter()
-                .flatten()
-                .filter(|f| f.kind == FillKind::Image)
-                .count()
+            fills.iter().flatten().filter(|f| f.kind == FillKind::Image).count()
         };
         if images(&props.strokes) > 0 {
             return Err(Error::ImageStroke);
@@ -2281,12 +2044,7 @@ impl Doc {
         if images(&props.fills) > 0 && self.kind(id) == Some(NodeKind::Text) {
             return Err(Error::ImageTextFill);
         }
-        for f in props
-            .fills
-            .iter()
-            .flatten()
-            .filter(|f| f.kind == FillKind::Image)
-        {
+        for f in props.fills.iter().flatten().filter(|f| f.kind == FillKind::Image) {
             self.image(f.image.as_deref().unwrap_or_default())?;
         }
         let m = self.meta(id);
@@ -2314,10 +2072,7 @@ impl Doc {
                 let sy = if oh > 0.0 { h / oh } else { 1.0 };
                 for c in self.children(id) {
                     let [cx, cy, cw, ch] = self.bounds(c);
-                    self.set_frame(
-                        c,
-                        [x + (cx - ox) * sx, y + (cy - oy) * sy, cw * sx, ch * sy],
-                    )?;
+                    self.set_frame(c, [x + (cx - ox) * sx, y + (cy - oy) * sy, cw * sx, ch * sy])?;
                 }
                 return Ok(());
             }
@@ -2361,11 +2116,7 @@ impl Doc {
         let angle = self.angle(to);
         let mut moves = Vec::new();
         for &id in ids {
-            let p = self
-                .tree
-                .parent(id)
-                .and_then(parent_node)
-                .ok_or(Error::NoParent)?;
+            let p = self.tree.parent(id).and_then(parent_node).ok_or(Error::NoParent)?;
             let [x, y, w, h] = self.bounds(id);
             let c = [x + w / 2.0, y + h / 2.0];
             let [sx, sy] = geom::apply(self.turn(p), c);
@@ -2380,11 +2131,7 @@ impl Doc {
             moves.push((id, [x + dx, y + dy, w, h], r));
         }
         let mut groups: Vec<(TreeID, [f64; 4])> = Vec::new();
-        for id in ids
-            .iter()
-            .filter_map(|&id| self.tree.parent(id)?.tree_id())
-            .chain([to])
-        {
+        for id in ids.iter().filter_map(|&id| self.tree.parent(id)?.tree_id()).chain([to]) {
             let mut g = Some(id);
             while let Some(n) = g.filter(|&n| self.kind(n) == Some(NodeKind::Group)) {
                 if !groups.iter().any(|&(o, _)| o == n) {
@@ -2438,11 +2185,7 @@ impl Doc {
         let index = self.index(top) + 1;
         let g = self.new_node(parent, Some(index))?;
         let m = self.meta(g);
-        let kind = if frame {
-            NodeKind::Frame
-        } else {
-            NodeKind::Group
-        };
+        let kind = if frame { NodeKind::Frame } else { NodeKind::Group };
         m.insert(KIND, kind.as_str())?;
         let olds: Vec<_> = ids.iter().map(|&id| self.tree.parent(id)).collect();
         self.reparent(ids, g, 0)?;
@@ -2519,10 +2262,7 @@ impl Doc {
     }
 
     fn trash_root(&self) -> Option<TreeID> {
-        self.tree
-            .roots()
-            .into_iter()
-            .find(|&r| self.kind(r) == Some(NodeKind::Trash))
+        self.tree.roots().into_iter().find(|&r| self.kind(r) == Some(NodeKind::Trash))
     }
 
     fn new_node(&self, parent: impl Into<TreeParentId>, index: Option<usize>) -> Res<TreeID> {
@@ -2572,10 +2312,7 @@ impl Doc {
                 _ => break,
             }
         }
-        Err(Error::NotFound {
-            what: "node",
-            id: id.into(),
-        })
+        Err(Error::NotFound { what: "node", id: id.into() })
     }
 
     fn layer(&self, id: &str) -> Res<TreeID> {
@@ -2657,11 +2394,7 @@ impl Doc {
         let id = self.create(parent, NewKind::Rect, frame)?;
         self.set(
             id,
-            Props {
-                name: Some(name),
-                fills: Some(vec![Fill::image(image)]),
-                ..Props::default()
-            },
+            Props { name: Some(name), fills: Some(vec![Fill::image(image)]), ..Props::default() },
         )?;
         Ok(vec![id.to_string()])
     }
@@ -2679,10 +2412,8 @@ impl Doc {
         self.unbind(id, |p| p == "w" && w != ow || p == "h" && h != oh)?;
         let old = self.layout(id).sizing;
         let mut sizing = old;
-        for (size, changed) in [
-            (&mut sizing.horizontal, w != ow),
-            (&mut sizing.vertical, h != oh),
-        ] {
+        for (size, changed) in [(&mut sizing.horizontal, w != ow), (&mut sizing.vertical, h != oh)]
+        {
             if changed {
                 *size = Size::Fixed;
             }
@@ -2714,10 +2445,7 @@ impl Doc {
                             geom::invert(geom::rotation(r, new)),
                             geom::invert(unit(new)),
                         );
-                        Fill {
-                            transform: geom::then(page, back).map(|v| v as f32),
-                            ..f
-                        }
+                        Fill { transform: geom::then(page, back).map(|v| v as f32), ..f }
                     }
                     _ => f,
                 })
@@ -2774,13 +2502,7 @@ impl Doc {
             boolean::follow(&self.lines_of(id)?, path, &seeds)
         };
         let areas = geom::map(&seeds, |[px, py]| [scale(px - l, nw), scale(py - t, nh)]);
-        self.set(
-            id,
-            Props {
-                path: Some(fit(path, [0.0, 0.0, 1.0, 1.0])),
-                ..Props::default()
-            },
-        )?;
+        self.set(id, Props { path: Some(fit(path, [0.0, 0.0, 1.0, 1.0])), ..Props::default() })?;
         if !areas.is_empty() {
             self.meta(id).insert("areas", loro(areas)?)?;
         }
@@ -2827,24 +2549,14 @@ impl Doc {
         if fit == Fit::Frame {
             self.set_frame(id, [x, y, w, w / a])?;
         }
-        self.set(
-            id,
-            Props {
-                fills: Some(fills),
-                ..Props::default()
-            },
-        )?;
+        self.set(id, Props { fills: Some(fills), ..Props::default() })?;
         Ok(vec![])
     }
 
     fn flip(&self, id: &str, vertical: bool) -> Res<Vec<String>> {
         let id = self.layer(id)?;
         let [x, y, w, h] = self.bounds(id);
-        self.mirror(
-            id,
-            if vertical { y + h / 2.0 } else { x + w / 2.0 },
-            vertical,
-        )?;
+        self.mirror(id, if vertical { y + h / 2.0 } else { x + w / 2.0 }, vertical)?;
         Ok(vec![])
     }
 
@@ -2891,10 +2603,7 @@ impl Doc {
         if self.kind(id) == Some(NodeKind::Shape) {
             let v = m.get_value();
             let flipped = |p: &[f32]| {
-                geom::map(
-                    p,
-                    |[u, v]| if vertical { [u, 1.0 - v] } else { [1.0 - u, v] },
-                )
+                geom::map(p, |[u, v]| if vertical { [u, 1.0 - v] } else { [1.0 - u, v] })
             };
             match typed(v)? {
                 Shape::Rect { corners, .. } if corners.len() == 4 => {
@@ -2932,11 +2641,8 @@ impl Doc {
             return Ok(());
         }
         let [x, y, w, h] = self.bounds(id);
-        let frame = if vertical {
-            [x, 2.0 * at - y - h, w, h]
-        } else {
-            [2.0 * at - x - w, y, w, h]
-        };
+        let frame =
+            if vertical { [x, 2.0 * at - y - h, w, h] } else { [2.0 * at - x - w, y, w, h] };
         self.unbind(id, |p| p == if vertical { "y" } else { "x" })?;
         let m = self.meta(id);
         for (k, v) in ["x", "y"].into_iter().zip(frame) {
@@ -2969,24 +2675,12 @@ impl Doc {
         if self.kind(id) == Some(NodeKind::Text) {
             m.delete("text")?;
             m.insert(KIND, NodeKind::Shape.as_str())?;
-            self.set(
-                id,
-                Props {
-                    sizing: Some(Sizing::default()),
-                    ..Props::default()
-                },
-            )?;
+            self.set(id, Props { sizing: Some(Sizing::default()), ..Props::default() })?;
         }
         m.insert("shape", "path")?;
         m.insert("rotation", 0.0)?;
         m.delete("areas")?;
-        self.set(
-            id,
-            Props {
-                path: Some(fit(path, [0.0, 0.0, 1.0, 1.0])),
-                ..Props::default()
-            },
-        )?;
+        self.set(id, Props { path: Some(fit(path, [0.0, 0.0, 1.0, 1.0])), ..Props::default() })?;
         self.set_frame(id, bounds(path).map(f64::from))
     }
 
@@ -3005,41 +2699,22 @@ impl Doc {
             .chain(&snap.masters)
             .find_map(|p| find(&p.children, id))
             .ok_or(Error::NoLayer)?;
-        let Kind::Text {
-            content,
-            frame: tf,
-            prev: None,
-            next: None,
-            placed,
-            ..
-        } = &n.kind
-        else {
+        let Kind::Text { content, frame: tf, prev: None, next: None, placed, .. } = &n.kind else {
             return Err(Error::FlattenThreaded);
         };
-        let s = Scope {
-            palette: &snap.palette,
-            modes: &n.active_modes,
-        };
-        let style = Style {
-            fills: vec![Fill::solid(Color::gray(ColorMode::Rgb))],
-            ..Style::default()
-        };
-        Ok(
-            text::draw(&content.text, &content.spans, &style, frame, tf, &s, placed)
-                .into_iter()
-                .flat_map(|op| match op {
-                    Op::GlyphRun {
-                        font,
-                        size,
-                        glyphs,
-                        positions,
-                        ..
-                    } => text::outline(font, size, &glyphs, &positions),
-                    Op::FillPath { path, .. } => path,
-                    _ => Vec::new(),
-                })
-                .collect(),
-        )
+        let s = Scope { palette: &snap.palette, modes: &n.active_modes };
+        let style =
+            Style { fills: vec![Fill::solid(Color::gray(ColorMode::Rgb))], ..Style::default() };
+        Ok(text::draw(&content.text, &content.spans, &style, frame, tf, &s, placed)
+            .into_iter()
+            .flat_map(|op| match op {
+                Op::GlyphRun { font, size, glyphs, positions, .. } => {
+                    text::outline(font, size, &glyphs, &positions)
+                }
+                Op::FillPath { path, .. } => path,
+                _ => Vec::new(),
+            })
+            .collect())
     }
 
     fn delete(&self, ids: &[String]) -> Res<Vec<String>> {
@@ -3057,11 +2732,7 @@ impl Doc {
             if !matches!(self.kind(g), Some(NodeKind::Group | NodeKind::Frame)) {
                 continue;
             }
-            let parent = self
-                .tree
-                .parent(g)
-                .and_then(parent_node)
-                .ok_or(Error::NoParent)?;
+            let parent = self.tree.parent(g).and_then(parent_node).ok_or(Error::NoParent)?;
             let kids = self.children(g);
             self.reparent(&kids, parent, self.index(g))?;
             out.extend(kids.iter().map(std::string::ToString::to_string));
@@ -3093,16 +2764,8 @@ impl Doc {
             }
             _ => false,
         };
-        let f = if single {
-            ids[0]
-        } else {
-            self.group(&ids, true)?
-        };
-        let mut kids: Vec<_> = self
-            .children(f)
-            .into_iter()
-            .map(|c| (c, self.bounds(c)))
-            .collect();
+        let f = if single { ids[0] } else { self.group(&ids, true)? };
+        let mut kids: Vec<_> = self.children(f).into_iter().map(|c| (c, self.bounds(c))).collect();
         let spread = |a: usize| {
             let centers = kids.iter().map(|(_, b)| b[a] + b[a + 2] / 2.0);
             centers.clone().fold(f64::MIN, f64::max) - centers.fold(f64::MAX, f64::min)
@@ -3113,10 +2776,8 @@ impl Doc {
         for (i, &(c, _)) in kids.iter().enumerate() {
             self.tree.mov_to(c, f, i)?;
         }
-        let gaps: Vec<f64> = kids
-            .windows(2)
-            .map(|w| w[1].1[a] - w[0].1[a] - w[0].1[a + 2])
-            .collect();
+        let gaps: Vec<f64> =
+            kids.windows(2).map(|w| w[1].1[a] - w[0].1[a] - w[0].1[a + 2]).collect();
         let gap = (gaps.iter().sum::<f64>() / gaps.len().max(1) as f64).max(0.0);
         let [x, y, w, h] = self.bounds(f);
         let [cx, cy, cw, ch] = union(kids.iter().map(|k| k.1));
@@ -3138,10 +2799,7 @@ impl Doc {
                 padding_right: Some(right),
                 padding_bottom: Some(bottom),
                 padding_left: Some(left),
-                sizing: Some(Sizing {
-                    horizontal: Size::Hug,
-                    vertical: Size::Hug,
-                }),
+                sizing: Some(Sizing { horizontal: Size::Hug, vertical: Size::Hug }),
                 clip: (!single).then_some(false),
                 ..Props::default()
             },
@@ -3160,11 +2818,7 @@ impl Doc {
             up = self.tree.parent(n).and_then(parent_node);
         }
         let olds: Vec<_> = ids.iter().map(|&id| self.tree.parent(id)).collect();
-        let others = self
-            .children(p)
-            .into_iter()
-            .filter(|c| !ids.contains(c))
-            .count();
+        let others = self.children(p).into_iter().filter(|c| !ids.contains(c)).count();
         self.reparent(&ids, p, index.min(others))?;
         for p in olds {
             self.prune(p)?;

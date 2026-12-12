@@ -71,20 +71,14 @@ impl<'a> Tail<'a> {
         let o = &old.story;
         if old.fonts != fonts
             || old.frames.len() != frames.len()
-            || spans
-                .iter()
-                .chain(&o.spans)
-                .any(|s| s.attrs.list == text::List::Number)
+            || spans.iter().chain(&o.spans).any(|s| s.attrs.list == text::List::Number)
         {
             return None;
         }
         let (a, b) = (o.text.as_bytes(), text.as_bytes());
         let p = a.iter().zip(b).take_while(|(x, y)| x == y).count();
         let most = a.len().min(b.len()) - p;
-        let q = (a.iter().rev().zip(b.iter().rev()))
-            .take(most)
-            .take_while(|(x, y)| x == y)
-            .count();
+        let q = (a.iter().rev().zip(b.iter().rev())).take(most).take_while(|(x, y)| x == y).count();
         let head = o.text[..p].rfind('\n').and_then(|h| {
             let h16 = utf16_of(text, h);
             let (mut end, mut kept) = (0, 0);
@@ -107,11 +101,7 @@ impl<'a> Tail<'a> {
         Some(Tail {
             old,
             head,
-            same: frames
-                .iter()
-                .zip(&old.frames)
-                .take_while(|(x, y)| x == y)
-                .count(),
+            same: frames.iter().zip(&old.frames).take_while(|(x, y)| x == y).count(),
             q,
             bytes: b.len() as isize - a.len() as isize,
             frames: frames.len() - same.take_while(|(x, y)| x == y).count(),
@@ -148,11 +138,9 @@ impl<'a> Tail<'a> {
 
     fn from(&self, j: usize) -> impl Iterator<Item = Placing> {
         let moved = |v: usize| v.wrapping_add_signed(self.bytes);
-        self.old.out[j..]
-            .iter()
-            .map(move |(f, start, next, placed)| {
-                (*f, moved(*start), next.map(moved), placed.clone())
-            })
+        self.old.out[j..].iter().map(move |(f, start, next, placed)| {
+            (*f, moved(*start), next.map(moved), placed.clone())
+        })
     }
 }
 
@@ -190,30 +178,18 @@ fn part(story: &Story, b: Range<usize>, u: [usize; 2]) -> Story {
             break;
         }
         let len = (start + s.len).min(u[1]).saturating_sub(start.max(u[0]));
-        spans.push(Span {
-            len,
-            attrs: s.attrs.clone(),
-        });
+        spans.push(Span { len, attrs: s.attrs.clone() });
         start += s.len;
     }
-    Story {
-        text: story.text[b].into(),
-        spans,
-    }
+    Story { text: story.text[b].into(), spans }
 }
 
 pub(super) fn paragraphs(text: &str, r: &Range<usize>) -> Range<usize> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let nl = |c: &u16| *c == '\n' as u16;
     let last = if r.end > r.start { r.end - 1 } else { r.end }.min(units.len());
-    let start = units[..r.start.min(units.len())]
-        .iter()
-        .rposition(nl)
-        .map_or(0, |i| i + 1);
-    let end = units[last..]
-        .iter()
-        .position(nl)
-        .map_or(units.len(), |i| last + i + 1);
+    let start = units[..r.start.min(units.len())].iter().rposition(nl).map_or(0, |i| i + 1);
+    let end = units[last..].iter().position(nl).map_or(units.len(), |i| last + i + 1);
     start..end
 }
 
@@ -225,11 +201,7 @@ pub(super) fn byte_of(s: &str, index: usize) -> Res<usize> {
         }
         units += c.len_utf16();
     }
-    if units >= index {
-        Ok(s.len())
-    } else {
-        Err(Error::IndexOutsideText)
-    }
+    if units >= index { Ok(s.len()) } else { Err(Error::IndexOutsideText) }
 }
 
 pub(super) fn utf16_of(s: &str, byte: usize) -> usize {
@@ -283,10 +255,7 @@ impl Doc {
     pub(super) fn frame_lines(&self, n: TreeID) -> Res<(Rc<Story>, Vec<text::Line>)> {
         let flows = self.flows();
         let f = flows.get(&n).ok_or(Error::NotText)?;
-        Ok((
-            f.story.clone(),
-            f.placed.shifted(f.start as isize, 0).geometry,
-        ))
+        Ok((f.story.clone(), f.placed.shifted(f.start as isize, 0).geometry))
     }
 
     pub(super) fn flow(&self, head: TreeID) -> Res<(Rc<Story>, Vec<Placing>)> {
@@ -294,10 +263,7 @@ impl Doc {
         let v = serde_json::to_value(self.meta(head).get_deep_value())?;
         let palette = self.palette();
         let modes = self.active_modes(head);
-        let s = Scope {
-            palette: &palette,
-            modes: &modes,
-        };
+        let s = Scope { palette: &palette, modes: &modes };
         let spans = self.spans(head, &v, &s);
         let frames: Vec<_> = self
             .thread(head)
@@ -345,12 +311,7 @@ impl Doc {
             "a story set on from its last setting differs from one set anew"
         );
         let story = Rc::new(Story { text, spans });
-        let s = Set {
-            story: story.clone(),
-            frames,
-            fonts,
-            out: out.clone(),
-        };
+        let s = Set { story: story.clone(), frames, fonts, out: out.clone() };
         self.sets.borrow_mut().insert(head, s);
         Ok((story, out))
     }
@@ -425,11 +386,7 @@ impl Doc {
         let t = self.text(n)?.to_string();
         let [a, b] = [anchor.min(focus), anchor.max(focus)].map(|i| byte_of(&t, i));
         let (a, b) = (a?, b?);
-        let solid = |color| Paint::Solid {
-            color,
-            ink: Ink::Rgb,
-            overprint: false,
-        };
+        let solid = |color| Paint::Solid { color, ink: Ink::Rgb, overprint: false };
         if a == b {
             let f = self.holding(n, a)?;
             if self.root(f) != page {
@@ -481,18 +438,11 @@ impl Doc {
         if transform == [1.0, 0.0, 0.0, 1.0, 0.0, 0.0] {
             return ops;
         }
-        [
-            vec![Op::PushTransform { transform }],
-            ops,
-            vec![Op::PopTransform],
-        ]
-        .concat()
+        [vec![Op::PushTransform { transform }], ops, vec![Op::PopTransform]].concat()
     }
 
     pub(super) fn own_text(&self, id: TreeID) -> Res<LoroText> {
-        container(&self.meta(id), "text")
-            .and_then(|c| c.into_text().ok())
-            .ok_or(Error::NotText)
+        container(&self.meta(id), "text").and_then(|c| c.into_text().ok()).ok_or(Error::NotText)
     }
 
     pub(super) fn next_of(&self, id: TreeID) -> Option<TreeID> {
@@ -532,9 +482,7 @@ impl Doc {
                 let next = self.next_of(n).filter(|&x| shown && x != n);
                 let was: Vec<_> = prevs.iter().filter(|e| *e.1 == n).map(|e| *e.0).collect();
                 was == next.into_iter().collect::<Vec<_>>()
-                    && prevs
-                        .get(&n)
-                        .is_none_or(|&p| shown && self.next_of(p) == Some(n))
+                    && prevs.get(&n).is_none_or(|&p| shown && self.next_of(p) == Some(n))
             })
         });
         if !kept {
@@ -563,10 +511,7 @@ impl Doc {
 
     pub(super) fn thread(&self, head: TreeID) -> Vec<TreeID> {
         let mut out = vec![head];
-        while let Some(n) = self
-            .next_of(*out.last().unwrap())
-            .filter(|n| !out.contains(n))
-        {
+        while let Some(n) = self.next_of(*out.last().unwrap()).filter(|n| !out.contains(n)) {
             out.push(n);
         }
         out
@@ -575,10 +520,7 @@ impl Doc {
     pub(super) fn unlink_all(&self, id: TreeID) -> Res<()> {
         let mut all = Vec::new();
         self.walk(id, &mut all);
-        for n in all
-            .into_iter()
-            .filter(|&n| self.kind(n) == Some(NodeKind::Text))
-        {
+        for n in all.into_iter().filter(|&n| self.kind(n) == Some(NodeKind::Text)) {
             let next = self.next_of(n);
             match (self.prev_of(n), next) {
                 (Some(p), x) => self.set_next(p, x)?,
@@ -605,11 +547,7 @@ impl Doc {
         }
         let mut b = self.bindings(x);
         let own = b.clone();
-        b.extend(
-            self.bindings(n)
-                .into_iter()
-                .filter(|(k, _)| k == "size" || k == "font"),
-        );
+        b.extend(self.bindings(n).into_iter().filter(|(k, _)| k == "size" || k == "font"));
         if b != own {
             to.insert(BINDINGS, loro(b)?)?;
         }
@@ -630,10 +568,7 @@ impl Doc {
         let m = self.meta(id);
         let palette = self.palette();
         let modes = self.active_modes(id);
-        let s = Scope {
-            palette: &palette,
-            modes: &modes,
-        };
+        let s = Scope { palette: &palette, modes: &modes };
         let find = |id: &str| palette.text_styles.iter().find(|t| t.id == id && only(id));
         let own = value(&m, "textStyle")
             .and_then(|v| v.into_string().ok())
@@ -676,10 +611,8 @@ impl Doc {
     }
 
     pub(super) fn put_text_style(&self, i: Option<usize>, s: TextStyle) -> Res<()> {
-        let taken = self
-            .list::<TextStyle>("textStyles")
-            .iter()
-            .any(|o| o.id != s.id && o.name == s.name);
+        let taken =
+            self.list::<TextStyle>("textStyles").iter().any(|o| o.id != s.id && o.name == s.name);
         if taken {
             return Err(Error::TextStyleExists { name: s.name });
         }
@@ -687,10 +620,7 @@ impl Doc {
     }
 
     pub(super) fn fit(&self, id: TreeID) -> Res<()> {
-        let Sizing {
-            horizontal,
-            vertical,
-        } = self.layout(id).sizing;
+        let Sizing { horizontal, vertical } = self.layout(id).sizing;
         if vertical != Size::Hug || self.next_of(id).is_some() {
             return Ok(());
         }
@@ -721,21 +651,11 @@ impl Doc {
         });
         let measure = || text::measure(&story.text, &story.spans, &tf, fw, from);
         Ok(if let Some(size) = kept {
-            debug_assert_eq!(
-                size,
-                measure(),
-                "a kept fit differs from one measured again"
-            );
+            debug_assert_eq!(size, measure(), "a kept fit differs from one measured again");
             size
         } else {
             let size = measure();
-            let fit = Measured {
-                story: story.clone(),
-                frame: tf.clone(),
-                w: fw,
-                from,
-                size,
-            };
+            let fit = Measured { story: story.clone(), frame: tf.clone(), w: fw, from, size };
             self.fits.borrow_mut().insert(id, fit);
             size
         })
@@ -755,10 +675,7 @@ impl Doc {
         let mut todo = self.texts(&roots.iter().copied().collect::<Vec<_>>());
         todo.retain(|&t| self.reflows(t, &nodes, old));
         todo.extend(nodes.iter().filter(|n| old.contains_key(n)));
-        for &n in nodes
-            .iter()
-            .filter(|&&n| value(&self.meta(n), ANCHORED).is_some())
-        {
+        for &n in nodes.iter().filter(|&&n| value(&self.meta(n), ANCHORED).is_some()) {
             todo.extend(self.texts(&[self.root(n)]));
         }
         for &n in nodes.iter().filter(|&&n| !self.is_sheet(self.root(n))) {
@@ -785,11 +702,7 @@ impl Doc {
                 todo.extend(thread);
             }
         }
-        Some(Reach {
-            roots,
-            texts,
-            heads,
-        })
+        Some(Reach { roots, texts, heads })
     }
 
     fn reflows(&self, n: TreeID, nodes: &HashSet<TreeID>, old: &HashMap<TreeID, Flow>) -> bool {
@@ -798,11 +711,11 @@ impl Doc {
             let Some(TreeParentId::Node(p)) = self.tree.parent(a) else {
                 let sets = self.sets.borrow();
                 let was = old.get(&n).and_then(|f| sets.get(&f.head));
-                return was
-                    .and_then(|s| s.frames.iter().find(|f| f.0 == n))
-                    .is_none_or(|(_, b, f)| {
+                return was.and_then(|s| s.frames.iter().find(|f| f.0 == n)).is_none_or(
+                    |(_, b, f)| {
                         *b != self.bounds(n).map(|v| v as f32) || *f != self.text_frame_of(n)
-                    });
+                    },
+                );
             };
             a = p;
         }
@@ -835,12 +748,8 @@ impl Doc {
             self.flows.take();
             let old = std::mem::take(&mut self.sheets.borrow_mut().0);
             out = Rc::try_unwrap(old).unwrap_or_else(|o| (*o).clone());
-            gone = (r.texts.iter())
-                .filter_map(|t| Some((*t, out.remove(t)?)))
-                .collect();
-            self.sets
-                .borrow_mut()
-                .retain(|h, _| r.heads.contains(h) || !r.texts.contains(h));
+            gone = (r.texts.iter()).filter_map(|t| Some((*t, out.remove(t)?))).collect();
+            self.sets.borrow_mut().retain(|h, _| r.heads.contains(h) || !r.texts.contains(h));
             r.heads.clone()
         } else {
             let heads = self.heads();
@@ -983,10 +892,7 @@ impl Doc {
         let serde_json::Value::Object(set) = serde_json::to_value(props)? else {
             return Err(Error::PropsNotAMap);
         };
-        let set: Vec<_> = set
-            .into_iter()
-            .filter(|(k, v)| !v.is_null() || k == "shading")
-            .collect();
+        let set: Vec<_> = set.into_iter().filter(|(k, v)| !v.is_null() || k == "shading").collect();
         let text = t.to_string();
         let m = self.meta(n);
         let styled = value(&m, "textStyle").is_some_and(|v| v.as_string().is_some_and(|s| !s.is_empty()))
@@ -1073,9 +979,7 @@ impl Doc {
         let (i, mut s) = self.find::<TextStyle>("textStyles", id)?;
         for g in grep.iter().flatten() {
             if g.pattern.is_empty() || regex::Regex::new(&g.pattern).is_err() {
-                return Err(Error::NotARegex {
-                    pattern: g.pattern.clone(),
-                });
+                return Err(Error::NotARegex { pattern: g.pattern.clone() });
             }
             if g.style == id {
                 return Err(Error::GrepSetsStyle);
@@ -1155,10 +1059,7 @@ impl Doc {
             let mut delta = if head {
                 vec![]
             } else {
-                vec![TextDelta::Retain {
-                    retain: at + 1,
-                    attributes: None,
-                }]
+                vec![TextDelta::Retain { retain: at + 1, attributes: None }]
             };
             delta.extend(own.to_delta());
             story.apply_delta(&delta)?;
@@ -1245,11 +1146,7 @@ mod tests {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 90.0, 90.0]);
         let t = create(&mut d, &f, NewKind::Text, [1.0, 1.0, 50.0, 50.0]);
-        d.apply(Command::SetText {
-            id: t.clone(),
-            text: "Hi".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: t.clone(), text: "Hi".into() }).unwrap();
         d.snapshot();
         d.apply(Command::Delete { ids: vec![f] }).unwrap();
         d.snapshot();
@@ -1260,20 +1157,13 @@ mod tests {
     fn set_text_changes_text() {
         let mut d = Doc::sample();
         let id = page(&d).children[1].id.clone();
-        d.apply(Command::SetText {
-            id: id.clone(),
-            text: "Hallo".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: id.clone(), text: "Hallo".into() }).unwrap();
         assert!(
             matches!(&page(&d).children[1].kind, Kind::Text { content, .. } if content.text == "Hallo")
         );
         assert_eq!(
-            d.apply(Command::SetText {
-                id: page(&d).children[0].id.clone(),
-                text: String::new()
-            })
-            .err(),
+            d.apply(Command::SetText { id: page(&d).children[0].id.clone(), text: String::new() })
+                .err(),
             Some(Error::NotText)
         );
     }
@@ -1284,11 +1174,7 @@ mod tests {
         let t = text(&mut d, "Hello world");
         format(&mut d, &t, Some([0, 5]), sized(20.0)).unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(5, 20.0), (6, 12.0)]);
-        d.apply(Command::SetText {
-            id: t.clone(),
-            text: "Hello, world".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: t.clone(), text: "Hello, world".into() }).unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(6, 20.0), (6, 12.0)]);
         format(&mut d, &t, None, sized(9.0)).unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(12, 9.0)]);
@@ -1296,11 +1182,7 @@ mod tests {
         assert_eq!(lens_and(&d, |a| a.size), [(6, 20.0), (6, 12.0)]);
         assert_eq!(
             format(&mut d, &t, None, sized(0.0)).err(),
-            Some(Error::OutOfRange {
-                what: "text size",
-                lo: 0.1,
-                hi: MAX_TEXT
-            })
+            Some(Error::OutOfRange { what: "text size", lo: 0.1, hi: MAX_TEXT })
         );
         assert_eq!(
             format(&mut d, &t, Some([3, 99]), sized(9.0)).err(),
@@ -1327,14 +1209,7 @@ mod tests {
         format(&mut d, &t, Some([4, 4]), centred).unwrap();
         let s = spans(&d);
         let aligns: Vec<_> = s.iter().map(|s| (s.len, s.attrs.text_align)).collect();
-        assert_eq!(
-            aligns,
-            [
-                (3, TextAlign::Left),
-                (3, TextAlign::Center),
-                (2, TextAlign::Left)
-            ]
-        );
+        assert_eq!(aligns, [(3, TextAlign::Left), (3, TextAlign::Center), (2, TextAlign::Left)]);
         assert_eq!(s[1].attrs.paragraph_spacing, 6.0);
         assert_eq!((s[1].attrs.hyphenate, s[1].attrs.lang), (true, Lang::De));
         assert_eq!((s[2].attrs.hyphenate, s[2].attrs.lang), (false, Lang::En));
@@ -1345,17 +1220,11 @@ mod tests {
     fn shading_set_on_all_text_comes_off_one_paragraph() {
         let (mut d, _) = empty();
         let t = text(&mut d, "ab\ncd");
-        let shade = |c| TextProps {
-            shading: Some(c),
-            ..TextProps::default()
-        };
+        let shade = |c| TextProps { shading: Some(c), ..TextProps::default() };
         let red = Color::Rgb(0xff0000ff);
         format(&mut d, &t, None, shade(Some(red.clone()))).unwrap();
         format(&mut d, &t, Some([4, 4]), shade(None)).unwrap();
-        let s: Vec<_> = spans(&d)
-            .into_iter()
-            .map(|s| (s.len, s.attrs.shading))
-            .collect();
+        let s: Vec<_> = spans(&d).into_iter().map(|s| (s.len, s.attrs.shading)).collect();
         assert_eq!(s, [(3, Some(red)), (2, None)]);
         format(&mut d, &t, None, shade(None)).unwrap();
         assert_eq!(spans(&d)[0].attrs.shading, None);
@@ -1365,26 +1234,18 @@ mod tests {
     fn a_range_color_draws_its_glyphs_in_that_color_and_the_rest_in_the_fills() {
         let (mut d, _) = empty();
         let t = text(&mut d, "Hi there");
-        let red = TextProps {
-            fill: Some(Color::Rgb(0xff0000ff)),
-            ..TextProps::default()
-        };
+        let red = TextProps { fill: Some(Color::Rgb(0xff0000ff)), ..TextProps::default() };
         format(&mut d, &t, Some([0, 2]), red).unwrap();
         let colors: Vec<_> = page_ops(&d)
             .into_iter()
             .filter_map(|op| match op {
-                Op::GlyphRun {
-                    paint: Paint::Solid { color, .. },
-                    glyphs,
-                    ..
-                } => Some((glyphs.len(), color)),
+                Op::GlyphRun { paint: Paint::Solid { color, .. }, glyphs, .. } => {
+                    Some((glyphs.len(), color))
+                }
                 _ => None,
             })
             .collect();
-        assert_eq!(
-            colors,
-            [(2, [1.0, 0.0, 0.0, 1.0]), (5, [0.0, 0.0, 0.0, 1.0])]
-        );
+        assert_eq!(colors, [(2, [1.0, 0.0, 0.0, 1.0]), (5, [0.0, 0.0, 0.0, 1.0])]);
     }
 
     #[test]
@@ -1393,42 +1254,23 @@ mod tests {
         let t = text(&mut d, "Chapter 12 ends\nNo 3");
         let body = style(&mut d, "Body", 10.0);
         let num = style(&mut d, "Number", 20.0);
-        let styled = TextProps {
-            text_style: Some(body.clone()),
-            ..TextProps::default()
-        };
+        let styled = TextProps { text_style: Some(body.clone()), ..TextProps::default() };
         format(&mut d, &t, None, styled).unwrap();
         let grep = |pattern: &str, style: &str| Command::SetTextStyle {
             id: body.clone(),
             name: None,
-            grep: Some(vec![Grep {
-                pattern: pattern.into(),
-                style: style.into(),
-            }]),
+            grep: Some(vec![Grep { pattern: pattern.into(), style: style.into() }]),
             props: TextProps::default(),
         };
-        assert_eq!(
-            d.apply(grep("(", &num)).err(),
-            Some(Error::NotARegex {
-                pattern: "(".into()
-            })
-        );
+        assert_eq!(d.apply(grep("(", &num)).err(), Some(Error::NotARegex { pattern: "(".into() }));
         assert_eq!(
             d.apply(grep("", &num)).err(),
-            Some(Error::NotARegex {
-                pattern: String::new()
-            })
+            Some(Error::NotARegex { pattern: String::new() })
         );
-        assert_eq!(
-            d.apply(grep(r"\d+", &body)).err(),
-            Some(Error::GrepSetsStyle)
-        );
+        assert_eq!(d.apply(grep(r"\d+", &body)).err(), Some(Error::GrepSetsStyle));
         assert_eq!(
             d.apply(grep(r"\d+", "nothing")).err(),
-            Some(Error::NotFound {
-                what: "textStyle",
-                id: "nothing".into()
-            })
+            Some(Error::NotFound { what: "textStyle", id: "nothing".into() })
         );
         d.apply(grep(r"\d+", &num)).unwrap();
         let sizes = [(8, 10.0), (2, 20.0), (9, 10.0), (1, 20.0)];
@@ -1438,10 +1280,7 @@ mod tests {
         assert_eq!(lens_and(&d, |a| a.size)[1..3], [(1, 5.0), (1, 20.0)]);
 
         d.apply(Command::DeleteTextStyle { id: num }).unwrap();
-        assert_eq!(
-            d.snapshot().palette.text_styles[0].grep,
-            [] as [text::Grep; 0]
-        );
+        assert_eq!(d.snapshot().palette.text_styles[0].grep, [] as [text::Grep; 0]);
         assert_eq!(lens_and(&d, |a| a.size)[1], (1, 5.0));
         assert_eq!(lens_and(&d, |a| a.size)[2], (11, 10.0));
     }
@@ -1451,16 +1290,10 @@ mod tests {
         let (mut d, p) = empty();
         let t = text(&mut d, "Hello world");
         let body = style(&mut d, "Body", 10.0);
-        let styled = |id: &str| TextProps {
-            text_style: Some(id.into()),
-            ..TextProps::default()
-        };
+        let styled = |id: &str| TextProps { text_style: Some(id.into()), ..TextProps::default() };
         format(&mut d, &t, Some([0, 5]), styled(&body)).unwrap();
         let s = spans(&d);
-        assert_eq!(
-            (s[0].len, s[0].attrs.size, s[0].attrs.line_height),
-            (5, 10.0, 14.0)
-        );
+        assert_eq!((s[0].len, s[0].attrs.size, s[0].attrs.line_height), (5, 10.0, 14.0));
         assert_eq!(s[0].attrs.text_style, body);
         assert_eq!(s[1].attrs.text_style, "");
 
@@ -1468,20 +1301,14 @@ mod tests {
             id: body.clone(),
             name: None,
             grep: None,
-            props: TextProps {
-                size: Some(11.0),
-                ..TextProps::default()
-            },
+            props: TextProps { size: Some(11.0), ..TextProps::default() },
         })
         .unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(5, 11.0), (6, 12.0)]);
 
         let (c, _) = collection(&mut d, "Type");
         let big = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Big".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Big".into() })
             .unwrap()
             .remove(0);
         let v = variable(&mut d, &c, "Body size", Value::Number(8.0)).unwrap();
@@ -1496,23 +1323,14 @@ mod tests {
         );
         assert_eq!(
             bind(&mut d, &body, "dropLines", Some(&v)).err(),
-            Some(Error::NotBindable {
-                prop: "dropLines".into()
-            })
+            Some(Error::NotBindable { prop: "dropLines".into() })
         );
 
         format(&mut d, &t, Some([0, 2]), sized(30.0)).unwrap();
         let s = spans(&d);
         let got: Vec<_> = s
             .iter()
-            .map(|s| {
-                (
-                    s.len,
-                    s.attrs.size,
-                    s.attrs.line_height,
-                    s.attrs.text_style.clone(),
-                )
-            })
+            .map(|s| (s.len, s.attrs.size, s.attrs.line_height, s.attrs.text_style.clone()))
             .collect();
         assert_eq!(
             got,
@@ -1523,19 +1341,12 @@ mod tests {
             ]
         );
 
-        d.apply(Command::DeleteTextStyle { id: body.clone() })
-            .unwrap();
-        let got: Vec<_> = spans(&d)
-            .iter()
-            .map(|s| (s.len, s.attrs.size, s.attrs.text_style.clone()))
-            .collect();
+        d.apply(Command::DeleteTextStyle { id: body.clone() }).unwrap();
+        let got: Vec<_> =
+            spans(&d).iter().map(|s| (s.len, s.attrs.size, s.attrs.text_style.clone())).collect();
         assert_eq!(
             got,
-            [
-                (2, 30.0, String::new()),
-                (3, 16.0, String::new()),
-                (6, 12.0, String::new())
-            ]
+            [(2, 30.0, String::new()), (3, 16.0, String::new()), (6, 12.0, String::new())]
         );
         assert_eq!(d.snapshot().palette.text_styles, [] as [text::TextStyle; 0]);
     }
@@ -1549,22 +1360,11 @@ mod tests {
             &mut d,
             &t,
             None,
-            TextProps {
-                text_style: Some(head.clone()),
-                ..TextProps::default()
-            },
+            TextProps { text_style: Some(head.clone()), ..TextProps::default() },
         )
         .unwrap();
-        d.apply(Command::SetText {
-            id: t.clone(),
-            text: String::new(),
-        })
-        .unwrap();
-        d.apply(Command::SetText {
-            id: t.clone(),
-            text: "New".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetText { id: t.clone(), text: String::new() }).unwrap();
+        d.apply(Command::SetText { id: t.clone(), text: "New".into() }).unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(3, 24.0)]);
         format(&mut d, &t, None, sized(9.0)).unwrap();
         let s = spans(&d);
@@ -1574,10 +1374,7 @@ mod tests {
             &mut d,
             &t,
             None,
-            TextProps {
-                text_style: Some(head.clone()),
-                ..TextProps::default()
-            },
+            TextProps { text_style: Some(head.clone()), ..TextProps::default() },
         )
         .unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(3, 24.0)]);
@@ -1606,49 +1403,25 @@ mod tests {
             &mut d,
             &t,
             Some([0, 2]),
-            TextProps {
-                font: Some(mono.clone()),
-                ..TextProps::default()
-            },
+            TextProps { font: Some(mono.clone()), ..TextProps::default() },
         )
         .unwrap();
         let (c, _) = collection(&mut d, "Type");
         let alt = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Alt".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Alt".into() })
             .unwrap()
             .remove(0);
         let v = variable(&mut d, &c, "Face", Value::Font(None)).unwrap();
         set_value(&mut d, &v, &alt, Value::Font(Some(mono.clone()))).unwrap();
         let n = variable(&mut d, &c, "Size", Value::Number(9.0)).unwrap();
-        assert_eq!(
-            bind(&mut d, &t, "font", Some(&n)).err(),
-            Some(Error::BindType)
-        );
-        assert_eq!(
-            bind(&mut d, &t, "size", Some(&v)).err(),
-            Some(Error::BindType)
-        );
-        assert_eq!(
-            bind(&mut d, &r, "font", Some(&v)).err(),
-            Some(Error::NotText)
-        );
+        assert_eq!(bind(&mut d, &t, "font", Some(&n)).err(), Some(Error::BindType));
+        assert_eq!(bind(&mut d, &t, "size", Some(&v)).err(), Some(Error::BindType));
+        assert_eq!(bind(&mut d, &r, "font", Some(&v)).err(), Some(Error::NotText));
         bind(&mut d, &t, "font", Some(&v)).unwrap();
         assert_eq!(lens_and(&d, |a| a.font.clone()), [(8, None)]);
         use_mode(&mut d, &p, &c, Some(&alt));
         assert_eq!(lens_and(&d, |a| a.font.clone()), [(8, Some(mono.clone()))]);
-        format(
-            &mut d,
-            &t,
-            None,
-            TextProps {
-                font: Some(mono),
-                ..TextProps::default()
-            },
-        )
-        .unwrap();
+        format(&mut d, &t, None, TextProps { font: Some(mono), ..TextProps::default() }).unwrap();
         assert!(page(&d).children[1].bindings.is_empty());
     }
 
@@ -1658,29 +1431,20 @@ mod tests {
         let t = text(&mut d, "Hi there you");
         let (c, _) = collection(&mut d, "Edition");
         let short = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Short".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Short".into() })
             .unwrap()
             .remove(0);
         let long = variable(&mut d, &c, "Long", Value::Boolean(true)).unwrap();
         set_value(&mut d, &long, &short, Value::Boolean(false)).unwrap();
         let n = variable(&mut d, &c, "Size", Value::Number(9.0)).unwrap();
-        let when = |v: &str| TextProps {
-            condition: Some(v.into()),
-            ..TextProps::default()
-        };
+        let when = |v: &str| TextProps { condition: Some(v.into()), ..TextProps::default() };
         assert_eq!(
             format(&mut d, &t, Some([3, 9]), when(&n)).err(),
             Some(Error::ConditionNotBoolean)
         );
         assert_eq!(
             format(&mut d, &t, Some([3, 9]), when("nope")).err(),
-            Some(Error::NotFound {
-                what: "variable",
-                id: "nope".into()
-            })
+            Some(Error::NotFound { what: "variable", id: "nope".into() })
         );
         format(&mut d, &t, Some([3, 9]), when(&long)).unwrap();
         let x = |d: &Doc, i| d.caret(&t, i).unwrap()[0];
@@ -1700,11 +1464,7 @@ mod tests {
         let (mut d, _) = empty();
         let t = text(&mut d, "Hi there");
         format(&mut d, &t, Some([0, 2]), sized(20.0)).unwrap();
-        d.apply(Command::Duplicate {
-            ids: vec![t],
-            by: None,
-        })
-        .unwrap();
+        d.apply(Command::Duplicate { ids: vec![t], by: None }).unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(2, 20.0), (6, 12.0)]);
     }
 
@@ -1733,47 +1493,19 @@ mod tests {
         assert_eq!(frame.columns, 3);
         for (bad, e) in [
             (
-                Props {
-                    columns: Some(0),
-                    ..Props::default()
-                },
-                Error::OutOfRange {
-                    what: "columns",
-                    lo: 1.0,
-                    hi: 20.0,
-                },
+                Props { columns: Some(0), ..Props::default() },
+                Error::OutOfRange { what: "columns", lo: 1.0, hi: 20.0 },
             ),
             (
-                Props {
-                    inset_right: Some(-1.0),
-                    ..Props::default()
-                },
-                Error::OutOfRange {
-                    what: "inset",
-                    lo: 0.0,
-                    hi: MAX_LENGTH,
-                },
+                Props { inset_right: Some(-1.0), ..Props::default() },
+                Error::OutOfRange { what: "inset", lo: 0.0, hi: MAX_LENGTH },
             ),
             (
-                Props {
-                    baseline_grid: Some(-2.0),
-                    ..Props::default()
-                },
-                Error::OutOfRange {
-                    what: "baseline grid",
-                    lo: 1.0,
-                    hi: MAX_LENGTH,
-                },
+                Props { baseline_grid: Some(-2.0), ..Props::default() },
+                Error::OutOfRange { what: "baseline grid", lo: 1.0, hi: MAX_LENGTH },
             ),
         ] {
-            assert_eq!(
-                d.apply(Command::Set {
-                    id: t.clone(),
-                    props: bad
-                })
-                .err(),
-                Some(e)
-            );
+            assert_eq!(d.apply(Command::Set { id: t.clone(), props: bad }).err(), Some(e));
         }
     }
 
@@ -1793,15 +1525,8 @@ mod tests {
         set_text(&mut d, &t, "Text\nText text");
         let [_, _, w2, h2] = frames(&d, &t)[0];
         assert!(w2 > w1 * 1.5 && close(h2, 2.0 * LEADING), "{w2} {h2}");
-        set_text(
-            &mut d,
-            &t,
-            "Satz sets type in the browser. The engine shapes it.",
-        );
-        assert_eq!(
-            page(&d).children[0].name,
-            "Satz sets type in the browser. The…"
-        );
+        set_text(&mut d, &t, "Satz sets type in the browser. The engine shapes it.");
+        assert_eq!(page(&d).children[0].name, "Satz sets type in the browser. The…");
         set_text(&mut d, &t, "Text\nText text");
         let (c, m) = collection(&mut d, "Type");
         let v = variable(&mut d, &c, "Size", Value::Number(24.0)).unwrap();
@@ -1839,44 +1564,18 @@ mod tests {
         set_frame(&mut d, &t, [0.0, 0.0, auto_width[2] / 2.0, auto_width[3]]);
         assert_eq!(node_sizing(&d, &t), sizing(Size::Fixed, Size::Hug).unwrap());
         let [.., w, h] = frames(&d, &t)[0];
-        assert!(
-            close(w, auto_width[2] / 2.0) && close(h, 2.0 * LEADING),
-            "{w} {h}"
-        );
+        assert!(close(w, auto_width[2] / 2.0) && close(h, 2.0 * LEADING), "{w} {h}");
         set_frame(&mut d, &t, [0.0, 0.0, w, 100.0]);
-        assert_eq!(
-            node_sizing(&d, &t),
-            sizing(Size::Fixed, Size::Fixed).unwrap()
-        );
+        assert_eq!(node_sizing(&d, &t), sizing(Size::Fixed, Size::Fixed).unwrap());
         assert_eq!(frames(&d, &t)[0], [0.0, 0.0, w, 100.0]);
-        set(
-            &mut d,
-            &t,
-            Props {
-                sizing: sizing(Size::Hug, Size::Fixed),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &t, Props { sizing: sizing(Size::Hug, Size::Fixed), ..Props::default() });
         assert_eq!(node_sizing(&d, &t), sizing(Size::Hug, Size::Hug).unwrap());
         assert_eq!(frames(&d, &t)[0], auto_width);
         set_frame(&mut d, &t, [0.0, 0.0, 50.0, 50.0]);
-        assert_eq!(
-            node_sizing(&d, &t),
-            sizing(Size::Fixed, Size::Fixed).unwrap()
-        );
-        set(
-            &mut d,
-            &t,
-            Props {
-                sizing: sizing(Size::Hug, Size::Hug),
-                ..Props::default()
-            },
-        );
+        assert_eq!(node_sizing(&d, &t), sizing(Size::Fixed, Size::Fixed).unwrap());
+        set(&mut d, &t, Props { sizing: sizing(Size::Hug, Size::Hug), ..Props::default() });
         set_frame(&mut d, &t, [0.0, 0.0, auto_width[2], 50.0]);
-        assert_eq!(
-            node_sizing(&d, &t),
-            sizing(Size::Fixed, Size::Fixed).unwrap()
-        );
+        assert_eq!(node_sizing(&d, &t), sizing(Size::Fixed, Size::Fixed).unwrap());
     }
 
     #[test]
@@ -1897,14 +1596,7 @@ mod tests {
                 ..Props::default()
             },
         );
-        set(
-            &mut d,
-            &t,
-            Props {
-                sizing: sizing(Size::Fill, Size::Hug),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &t, Props { sizing: sizing(Size::Fill, Size::Hug), ..Props::default() });
         set_text(&mut d, &t, "Hi there Hi there Hi there Hi there Hi there");
         let [outer, text] = frames(&d, &f)[..] else {
             panic!("one child");
@@ -1933,14 +1625,8 @@ mod tests {
         assert!(
             matches!(&page(&d).children[0].kind, Kind::Text { content, .. } if content.text == "Jello!")
         );
-        assert_eq!(
-            edit(&mut d, &t, [3, 9], "x").err(),
-            Some(Error::RangeOutsideText)
-        );
-        assert_eq!(
-            edit(&mut d, &t, [4, 3], "x").err(),
-            Some(Error::RangeOutsideText)
-        );
+        assert_eq!(edit(&mut d, &t, [3, 9], "x").err(), Some(Error::RangeOutsideText));
+        assert_eq!(edit(&mut d, &t, [4, 3], "x").err(), Some(Error::RangeOutsideText));
     }
 
     #[test]
@@ -1987,10 +1673,7 @@ mod tests {
         assert_eq!(frames(&d, &f)[0], [0.0, 0.0, 35.0, 20.0]);
         d.apply(Command::Delete { ids: vec![r] }).unwrap();
         assert_eq!(frames(&d, &f), [[0.0, 0.0, 35.0, 20.0]]);
-        assert_eq!(
-            node_sizing(&d, &f),
-            sizing(Size::Fixed, Size::Fixed).unwrap()
-        );
+        assert_eq!(node_sizing(&d, &f), sizing(Size::Fixed, Size::Fixed).unwrap());
         d.apply(Command::Undo).unwrap();
         assert_eq!(node_sizing(&d, &f), sizing(Size::Hug, Size::Hug).unwrap());
     }
@@ -2000,30 +1683,13 @@ mod tests {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 1.0, 1.0]);
         let r = create(&mut d, &f, NewKind::Rect, [0.0, 0.0, 30.0, 20.0]);
-        auto(
-            &mut d,
-            &f,
-            Props {
-                sizing: sizing(Size::Hug, Size::Hug),
-                ..Props::default()
-            },
-        );
+        auto(&mut d, &f, Props { sizing: sizing(Size::Hug, Size::Hug), ..Props::default() });
         assert_eq!(d.notes(), [] as [std::string::String; 0]);
-        set(
-            &mut d,
-            &r,
-            Props {
-                sizing: sizing(Size::Fixed, Size::Fill),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { sizing: sizing(Size::Fixed, Size::Fill), ..Props::default() });
         assert_eq!(frames(&d, &f), [[0.0, 0.0, 30.0, 20.0]; 2]);
         assert_eq!(node_sizing(&d, &f), sizing(Size::Hug, Size::Fixed).unwrap());
         let name = d.snapshot().pages[0].children[0].name.clone();
-        assert_eq!(
-            d.notes(),
-            [format!("Height of {name} set to fixed: its layers fill it")]
-        );
+        assert_eq!(d.notes(), [format!("Height of {name} set to fixed: its layers fill it")]);
         assert_eq!(d.notes(), [] as [std::string::String; 0]);
     }
 
@@ -2049,10 +1715,7 @@ mod tests {
     #[test]
     fn text_flattens_into_the_outlines_of_its_glyphs_unless_threaded() {
         let (mut d, _, _, a, _) = two_pages();
-        assert_eq!(
-            d.apply(Command::Flatten { id: a }).err(),
-            Some(Error::FlattenThreaded)
-        );
+        assert_eq!(d.apply(Command::Flatten { id: a }).err(), Some(Error::FlattenThreaded));
         let t = text(&mut d, "Hi");
         d.apply(Command::Flatten { id: t.clone() }).unwrap();
         let p = page(&d);
@@ -2061,22 +1724,14 @@ mod tests {
             panic!("{:?}", n.kind);
         };
         assert!(geom::closed(path));
-        assert!(
-            n.w > 10.0 && n.w < 14.0 && n.h > 6.0 && n.h < 9.0,
-            "{} {}",
-            n.w,
-            n.h
-        );
+        assert!(n.w > 10.0 && n.w < 14.0 && n.h > 6.0 && n.h < 9.0, "{} {}", n.w, n.h);
     }
 
     #[test]
     fn threaded_frames_share_one_story_and_each_sets_its_part() {
         let (d, _, _, a, b) = two_pages();
         let story = "Hi\nHi\nHi\nHi".to_string();
-        assert_eq!(
-            flow(&d, &a),
-            (story.clone(), 0, 6, None, Some(b.clone()), false)
-        );
+        assert_eq!(flow(&d, &a), (story.clone(), 0, 6, None, Some(b.clone()), false));
         assert_eq!(flow(&d, &b), (story, 6, 11, Some(a), None, false));
     }
 
@@ -2131,20 +1786,14 @@ mod tests {
     #[test]
     fn a_layer_that_starts_to_wrap_a_frame_grows_the_auto_height_frame_its_story_ends_in() {
         let (mut d, p1, _, _, b) = two_pages();
-        let auto = Props {
-            sizing: sizing(Size::Fixed, Size::Hug),
-            ..Props::default()
-        };
+        let auto = Props { sizing: sizing(Size::Fixed, Size::Hug), ..Props::default() };
         set(&mut d, &b, auto);
         let r = create(&mut d, &p1, NewKind::Rect, [0.0, 0.0, 100.0, LEADING]);
         let height = |d: &Doc| frame(&d.snapshot().pages[1].children[0])[3];
         let h = height(&d);
         set_frame(&mut d, &r, [0.0, 1.0, 100.0, LEADING]);
         assert_eq!((flow(&d, &b).1, height(&d)), (6, h));
-        let jump = Props {
-            wrap: Some(Wrap::Jump),
-            ..Props::default()
-        };
+        let jump = Props { wrap: Some(Wrap::Jump), ..Props::default() };
         set(&mut d, &r, jump);
         assert_eq!(flow(&d, &b).1, 3);
         assert!(height(&d) > h);
@@ -2183,34 +1832,14 @@ mod tests {
         let a = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
         set_text(&mut d, &a, "Hi Hi Hi Hi");
         set_frame(&mut d, &a, [0.0, 0.0, 30.0, LEADING]);
-        set(
-            &mut d,
-            &a,
-            Props {
-                sizing: sizing(Size::Fixed, Size::Hug),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &a, Props { sizing: sizing(Size::Fixed, Size::Hug), ..Props::default() });
         let b = create(&mut d, &p, NewKind::Text, [0.0, 100.0, 0.0, 0.0]);
         set_text(&mut d, &b, "Yo");
         let c = fixed_text(&mut d, &p, [0.0, 200.0, 30.0, 30.0]);
-        set(
-            &mut d,
-            &c,
-            Props {
-                sizing: sizing(Size::Fixed, Size::Hug),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &c, Props { sizing: sizing(Size::Fixed, Size::Hug), ..Props::default() });
         thread(&mut d, &a, &b).unwrap();
-        assert_eq!(
-            node_sizing(&d, &a),
-            sizing(Size::Fixed, Size::Fixed).unwrap()
-        );
-        assert_eq!(
-            node_sizing(&d, &b),
-            sizing(Size::Fixed, Size::Fixed).unwrap()
-        );
+        assert_eq!(node_sizing(&d, &a), sizing(Size::Fixed, Size::Fixed).unwrap());
+        assert_eq!(node_sizing(&d, &b), sizing(Size::Fixed, Size::Fixed).unwrap());
         assert_eq!(flow(&d, &a).0, "Hi Hi Hi Hi\nYo");
         assert!(close(frames(&d, &a)[0][3], 2.0 * LEADING));
         thread(&mut d, &b, &c).unwrap();
@@ -2221,19 +1850,11 @@ mod tests {
         assert_eq!(flow(&d, &c).1, 12);
         assert!(close(frames(&d, &c)[0][3], LEADING));
         for ((id, s), e) in [
-            (
-                (&a, sizing(Size::Fixed, Size::Hug)),
-                Error::ThreadedAutoHeight,
-            ),
+            ((&a, sizing(Size::Fixed, Size::Hug)), Error::ThreadedAutoHeight),
             ((&c, sizing(Size::Hug, Size::Hug)), Error::ThreadedAutoWidth),
         ] {
-            let bad = Command::Set {
-                id: id.clone(),
-                props: Props {
-                    sizing: s,
-                    ..Props::default()
-                },
-            };
+            let bad =
+                Command::Set { id: id.clone(), props: Props { sizing: s, ..Props::default() } };
             assert_eq!(d.apply(bad).err(), Some(e), "{id:?}");
         }
         assert_eq!(thread(&mut d, &a, &a).err(), Some(Error::Threaded));
@@ -2262,11 +1883,7 @@ mod tests {
         let c = fixed_text(&mut d, &p, [0.0, 100.0, 50.0, 20.0]);
         let b = fixed_text(&mut d, &p, [0.0, 50.0, 50.0, 20.0]);
         thread(&mut d, &a, &c).unwrap();
-        d.apply(Command::ThreadBefore {
-            id: c.clone(),
-            to: b.clone(),
-        })
-        .unwrap();
+        d.apply(Command::ThreadBefore { id: c.clone(), to: b.clone() }).unwrap();
         assert_eq!(flow(&d, &a).4, Some(b.clone()));
         assert_eq!(flow(&d, &b).4, Some(c.clone()));
     }
@@ -2276,16 +1893,9 @@ mod tests {
         let (mut d, _, p2, a, b) = two_pages();
         let n = fixed_text(&mut d, &p2, [10.0, 0.0, 100.0, 2.0 * LEADING + 1.0]);
         set_text(&mut d, &n, "Yo");
-        d.apply(Command::ThreadBefore {
-            id: a.clone(),
-            to: n.clone(),
-        })
-        .unwrap();
+        d.apply(Command::ThreadBefore { id: a.clone(), to: n.clone() }).unwrap();
         let (text, start, _, prev, next, _) = flow(&d, &n);
-        assert_eq!(
-            (text.as_str(), start, prev),
-            ("Yo\nHi\nHi\nHi\nHi", 0, None)
-        );
+        assert_eq!((text.as_str(), start, prev), ("Yo\nHi\nHi\nHi\nHi", 0, None));
         assert_eq!(next, Some(a.clone()));
         assert_eq!(flow(&d, &a).3, Some(n.clone()));
         assert_eq!(flow(&d, &b).3, Some(a.clone()));
@@ -2305,16 +1915,10 @@ mod tests {
         thread(&mut d, &a, &b).unwrap();
         thread(&mut d, &b, &c).unwrap();
         format(&mut d, &a, None, sized(10.0)).unwrap();
-        d.apply(Command::Delete {
-            ids: vec![b.clone()],
-        })
-        .unwrap();
+        d.apply(Command::Delete { ids: vec![b.clone()] }).unwrap();
         assert_eq!(flow(&d, &a).4, Some(c.clone()));
         assert_eq!(flow(&d, &c).1, 3);
-        d.apply(Command::Delete {
-            ids: vec![a.clone()],
-        })
-        .unwrap();
+        d.apply(Command::Delete { ids: vec![a.clone()] }).unwrap();
         let (text, start, _, prev, ..) = flow(&d, &c);
         assert_eq!((text.as_str(), start, prev), ("Hi\nHo\nHu", 0, None));
         assert!(spans(&d).iter().all(|s| s.attrs.size == 10.0));
@@ -2330,18 +1934,10 @@ mod tests {
         let b = fixed_text(&mut d, &p, [0.0, 50.0, 100.0, 100.0]);
         set_text(&mut d, &a, "Hi\nHo");
         thread(&mut d, &a, &b).unwrap();
-        let copy = d
-            .apply(Command::Duplicate {
-                ids: vec![b.clone()],
-                by: None,
-            })
-            .unwrap()
-            .remove(0);
+        let copy =
+            d.apply(Command::Duplicate { ids: vec![b.clone()], by: None }).unwrap().remove(0);
         let (text, start, _, prev, next, _) = flow(&d, &copy);
-        assert_eq!(
-            (text.as_str(), start, prev, next),
-            ("Hi\nHo", 0, None, None)
-        );
+        assert_eq!((text.as_str(), start, prev, next), ("Hi\nHo", 0, None, None));
         assert_eq!(flow(&d, &a).4, Some(b));
     }
 
@@ -2373,14 +1969,8 @@ mod tests {
         let (m1, m2) = (add_master(&mut d), add_master(&mut d));
         let on_page = fixed_text(&mut d, &p, [0.0, 0.0, 100.0, 100.0]);
         let [a, b, c] = [&m1, &m1, &m2].map(|m| fixed_text(&mut d, m, [0.0, 0.0, 100.0, 100.0]));
-        assert_eq!(
-            thread(&mut d, &a, &on_page).err(),
-            Some(Error::ThreadAcross)
-        );
-        assert_eq!(
-            thread(&mut d, &on_page, &a).err(),
-            Some(Error::ThreadAcross)
-        );
+        assert_eq!(thread(&mut d, &a, &on_page).err(), Some(Error::ThreadAcross));
+        assert_eq!(thread(&mut d, &on_page, &a).err(), Some(Error::ThreadAcross));
         assert_eq!(thread(&mut d, &a, &c).err(), Some(Error::ThreadAcross));
         thread(&mut d, &a, &b).unwrap();
     }
@@ -2427,10 +2017,7 @@ mod tests {
         let shift = d.snapshot().pages[1].x;
         for frame in [false, true] {
             let g = d
-                .apply(Command::Group {
-                    ids: vec![a.clone(), b.clone()],
-                    frame,
-                })
+                .apply(Command::Group { ids: vec![a.clone(), b.clone()], frame })
                 .unwrap()
                 .remove(0);
             let [x, ..] = d.bounds(d.node(&a).unwrap());
@@ -2450,10 +2037,7 @@ mod tests {
         thread(&mut d, &a, &b).unwrap();
         thread(&mut d, &b, &c).unwrap();
 
-        let page = d
-            .apply(Command::DuplicatePage { id: p.clone() })
-            .unwrap()
-            .remove(0);
+        let page = d.apply(Command::DuplicatePage { id: p.clone() }).unwrap().remove(0);
         let [a2, b2, c2] = d.snapshot().pages[1]
             .children
             .iter()
@@ -2467,12 +2051,8 @@ mod tests {
         assert_eq!(flow(&d, &a).4, Some(b.clone()));
         d.apply(Command::DeletePages { ids: vec![page] }).unwrap();
 
-        let copies = d
-            .apply(Command::Duplicate {
-                ids: vec![b.clone(), c.clone()],
-                by: None,
-            })
-            .unwrap();
+        let copies =
+            d.apply(Command::Duplicate { ids: vec![b.clone(), c.clone()], by: None }).unwrap();
         let (text, start, _, prev, next, _) = flow(&d, &copies[0]);
         assert_eq!(
             (text.as_str(), start, prev, next),
@@ -2481,18 +2061,9 @@ mod tests {
         assert_eq!(flow(&d, &copies[1]).1, 3);
         assert_eq!(flow(&d, &c).3, Some(b.clone()));
 
-        d.apply(Command::Copy {
-            ids: vec![a.clone(), b.clone()],
-        })
-        .unwrap();
-        let pasted = d
-            .apply(Command::Paste {
-                above: vec![],
-                page: None,
-                at: None,
-                into: None,
-            })
-            .unwrap();
+        d.apply(Command::Copy { ids: vec![a.clone(), b.clone()] }).unwrap();
+        let pasted =
+            d.apply(Command::Paste { above: vec![], page: None, at: None, into: None }).unwrap();
         assert_eq!(flow(&d, &pasted[0]).4, Some(pasted[1].clone()));
         assert_eq!(flow(&d, &pasted[1]).1, 3);
     }
@@ -2504,10 +2075,7 @@ mod tests {
         assert_eq!(face.hash.len(), 16);
         assert_eq!(text::add_font(MONO).unwrap(), face);
         assert_eq!(text::add_font(b"not a font").err(), Some(Error::NotAFont));
-        assert_eq!(
-            text::add_font(b"wOF2 compressed").err(),
-            Some(Error::FontDamaged)
-        );
+        assert_eq!(text::add_font(b"wOF2 compressed").err(), Some(Error::FontDamaged));
         let woff2 = text::add_font(include_bytes!("../../fonts/DMMono-Regular.woff2")).unwrap();
         assert_eq!(woff2.name, face.name);
         let id = text::font_id(Some(&woff2));
@@ -2528,31 +2096,19 @@ mod tests {
         assert_ne!(glyphs, &plain[0].1[..5]);
         let steps: Vec<f32> = xy.chunks(2).map(|p| p[0]).collect();
         let steps: Vec<f32> = steps.windows(2).map(|w| w[1] - w[0]).collect();
-        assert!(
-            steps.iter().all(|s| (s - steps[0]).abs() < 0.01),
-            "{steps:?}"
-        );
+        assert!(steps.iter().all(|s| (s - steps[0]).abs() < 0.01), "{steps:?}");
         assert_eq!(r[1].0, 0);
-        assert_eq!(
-            d.snapshot().missing_fonts,
-            [] as [crate::doc::draw::MissingFont; 0]
-        );
-        assert!(
-            String::from_utf8_lossy(&pdf(&d))
-                .matches("/FontFile")
-                .count()
-                >= 2
-        );
+        assert_eq!(d.snapshot().missing_fonts, [] as [crate::doc::draw::MissingFont; 0]);
+        assert!(String::from_utf8_lossy(&pdf(&d)).matches("/FontFile").count() >= 2);
     }
 
     #[test]
     fn a_variable_font_is_set_at_its_axes_on_the_canvas_and_in_the_pdf() {
         let (mut d, _) = empty();
         let t = text(&mut d, "Hello world");
-        let face = text::add_font(include_bytes!(
-            "../../../web/src/fonts/hanken-grotesk-latin.woff2"
-        ))
-        .unwrap();
+        let face =
+            text::add_font(include_bytes!("../../../web/src/fonts/hanken-grotesk-latin.woff2"))
+                .unwrap();
         format(&mut d, &t, None, in_font(face.clone())).unwrap();
         let axes = &d.snapshot().axes[&face.hash];
         assert_eq!(axes[0].tag, "wght");
@@ -2562,10 +2118,7 @@ mod tests {
         let before = ink(&d);
         let printed = pdf(&d);
         let bold = TextProps {
-            axes: Some(BTreeMap::from([
-                ("wght".into(), 2000.0),
-                ("wdth".into(), 50.0),
-            ])),
+            axes: Some(BTreeMap::from([("wght".into(), 2000.0), ("wdth".into(), 50.0)])),
             ..TextProps::default()
         };
         format(&mut d, &t, None, bold).unwrap();
@@ -2592,10 +2145,7 @@ mod tests {
         assert_eq!(d.snapshot().missing_fonts[0].font, face);
         assert_eq!(d.snapshot().fonts.len(), 4);
         d.add_font(MONO).unwrap();
-        assert_eq!(
-            d.snapshot().missing_fonts,
-            [] as [crate::doc::draw::MissingFont; 0]
-        );
+        assert_eq!(d.snapshot().missing_fonts, [] as [crate::doc::draw::MissingFont; 0]);
         assert_eq!(text::fonts_added(), 6);
     }
 
@@ -2615,13 +2165,7 @@ mod tests {
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].0, text::MISSING);
         assert_eq!((&r[0].1, &r[0].2), (&plain[0].1, &plain[0].2));
-        assert_eq!(
-            d.snapshot().missing_fonts,
-            [MissingFont {
-                font: gone,
-                stories: vec![t]
-            }]
-        );
+        assert_eq!(d.snapshot().missing_fonts, [MissingFont { font: gone, stories: vec![t] }]);
         assert!(pdf(&d).starts_with(b"%PDF"));
     }
 
@@ -2630,27 +2174,11 @@ mod tests {
         let (mut d, _) = empty();
         let t = text(&mut d, "Hello world");
         let mono = d.add_font(MONO).unwrap();
-        let mut style = |props| {
-            d.apply(Command::AddTextStyle {
-                name: "Mono".into(),
-                props,
-            })
-        };
-        let centred = TextProps {
-            text_align: Some(TextAlign::Center),
-            ..TextProps::default()
-        };
-        assert_eq!(
-            style(centred).err(),
-            Some(Error::NotInTextStyle {
-                key: "textAlign".into()
-            })
-        );
+        let mut style = |props| d.apply(Command::AddTextStyle { name: "Mono".into(), props });
+        let centred = TextProps { text_align: Some(TextAlign::Center), ..TextProps::default() };
+        assert_eq!(style(centred).err(), Some(Error::NotInTextStyle { key: "textAlign".into() }));
         let id = style(in_font(mono.clone())).unwrap().remove(0);
-        let styled = TextProps {
-            text_style: Some(id),
-            ..TextProps::default()
-        };
+        let styled = TextProps { text_style: Some(id), ..TextProps::default() };
         format(&mut d, &t, None, styled).unwrap();
         assert_eq!(spans(&d)[0].attrs.font, Some(mono));
     }
@@ -2669,10 +2197,7 @@ mod tests {
         assert_eq!(runs(&d)[0].0, text::MISSING);
         assert_eq!(d.add_font(MONO).unwrap(), mono);
         assert_eq!(runs(&d)[0].0 & text::MISSING, 0);
-        assert_eq!(
-            d.snapshot().missing_fonts,
-            [] as [crate::doc::draw::MissingFont; 0]
-        );
+        assert_eq!(d.snapshot().missing_fonts, [] as [crate::doc::draw::MissingFont; 0]);
     }
 
     #[test]

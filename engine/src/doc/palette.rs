@@ -34,11 +34,7 @@ fn json(v: &impl Serialize) -> String {
 impl Doc {
     pub(super) fn active_modes(&self, id: TreeID) -> Modes {
         let mut chain = vec![id];
-        while let Some(p) = self
-            .tree
-            .parent(*chain.last().unwrap())
-            .and_then(parent_node)
-        {
+        while let Some(p) = self.tree.parent(*chain.last().unwrap()).and_then(parent_node) {
             chain.push(p);
         }
         let mut modes = Modes::new();
@@ -51,17 +47,10 @@ impl Doc {
     pub(super) fn settle(&self, id: TreeID, inherited: &Modes, palette: &Palette) -> Res<()> {
         let mut modes = inherited.clone();
         modes.extend(self.modes(id));
-        let scope = Scope {
-            palette,
-            modes: &modes,
-        };
+        let scope = Scope { palette, modes: &modes };
         let bindings = self.bindings(id);
         let m = self.meta(id);
-        let old = if bindings.is_empty() {
-            [0.0; 4]
-        } else {
-            self.bounds(id)
-        };
+        let old = if bindings.is_empty() { [0.0; 4] } else { self.bounds(id) };
         let mut frame = old;
         for (prop, var) in bindings {
             let v = match scope.value(&var) {
@@ -100,12 +89,7 @@ impl Doc {
     }
 
     pub(super) fn each(&self, mut f: impl FnMut(TreeID, &Modes) -> Res<()>) -> Res<()> {
-        let mut stack: Vec<_> = self
-            .tree
-            .roots()
-            .into_iter()
-            .map(|r| (r, Modes::new()))
-            .collect();
+        let mut stack: Vec<_> = self.tree.roots().into_iter().map(|r| (r, Modes::new())).collect();
         while let Some((id, mut modes)) = stack.pop() {
             modes.extend(self.modes(id));
             f(id, &modes)?;
@@ -117,19 +101,9 @@ impl Doc {
     pub(super) fn recolor(&self, f: impl Fn(&Color, &Scope) -> Option<Color>) -> Res<()> {
         let palette = self.palette();
         self.each(|id, modes| {
-            let s = Scope {
-                palette: &palette,
-                modes,
-            };
+            let s = Scope { palette: &palette, modes };
             let m = self.meta(id);
-            for key in [
-                "fills",
-                "strokes",
-                "effects",
-                "fill",
-                "shading",
-                "columnRule",
-            ] {
+            for key in ["fills", "strokes", "effects", "fill", "shading", "columnRule"] {
                 let Some(v) = value(&m, key) else { continue };
                 let mut v = serde_json::to_value(v)?;
                 if map_colors(&mut v, &|c| f(c, &s)) {
@@ -183,10 +157,7 @@ impl Doc {
             self.unbind(n, |p| bindings[p] == id)
         })?;
         let palette = self.palette();
-        let first = Scope {
-            palette: &palette,
-            modes: &Modes::new(),
-        };
+        let first = Scope { palette: &palette, modes: &Modes::new() };
         for (j, s) in palette.text_styles.iter().enumerate() {
             if !s.bindings.values().any(|v| v == id) {
                 continue;
@@ -291,9 +262,7 @@ impl Doc {
     pub(super) fn variables(&self, collection: &str) -> impl Iterator<Item = (usize, Variable)> {
         let all: Vec<Variable> = self.list("variables");
         let collection = collection.to_string();
-        all.into_iter()
-            .enumerate()
-            .filter(move |(_, v)| v.collection == collection)
+        all.into_iter().enumerate().filter(move |(_, v)| v.collection == collection)
     }
 
     pub(super) fn modes(&self, id: TreeID) -> Modes {
@@ -306,14 +275,8 @@ impl Doc {
 
     pub(super) fn check_swatch(&self, swatch: &Swatch) -> Res<()> {
         swatch.check()?;
-        if self
-            .swatches()
-            .iter()
-            .any(|s| s.id != swatch.id && s.name == swatch.name)
-        {
-            return Err(Error::SwatchExists {
-                name: swatch.name.clone(),
-            });
+        if self.swatches().iter().any(|s| s.id != swatch.id && s.name == swatch.name) {
+            return Err(Error::SwatchExists { name: swatch.name.clone() });
         }
         Ok(())
     }
@@ -324,12 +287,7 @@ impl Doc {
 
     pub(super) fn add_swatch(&self, name: String, color: Color, spot: bool) -> Res<Vec<String>> {
         let id = self.new_id();
-        let swatch = Swatch {
-            id: id.clone(),
-            name,
-            color,
-            spot,
-        };
+        let swatch = Swatch { id: id.clone(), name, color, spot };
         self.check_swatch(&swatch)?;
         self.put("swatches", None, swatch)?;
         Ok(vec![id])
@@ -356,10 +314,7 @@ impl Doc {
         let used = |c: &Color| matches!(c, Color::Swatch { swatch, .. } if *swatch == id);
         self.recolor(|c, s| used(c).then(|| c.resolve(s)))?;
         let palette = self.palette();
-        let scope = Scope {
-            palette: &palette,
-            modes: &Modes::new(),
-        };
+        let scope = Scope { palette: &palette, modes: &Modes::new() };
         for (j, mut v) in palette.variables.iter().cloned().enumerate() {
             let mut changed = false;
             for value in v.values.values_mut() {
@@ -401,10 +356,7 @@ impl Doc {
             .modes
             .iter_mut()
             .find(|m| m.id == id)
-            .ok_or_else(|| Error::NotFound {
-                what: "mode",
-                id: id.to_string(),
-            })?;
+            .ok_or_else(|| Error::NotFound { what: "mode", id: id.to_string() })?;
         m.name = name;
         self.put("collections", Some(i), c)?;
         Ok(vec![])
@@ -437,10 +389,7 @@ impl Doc {
             Collection {
                 id: id.clone(),
                 name,
-                modes: vec![Mode {
-                    id: mode.clone(),
-                    name: "Mode 1".into(),
-                }],
+                modes: vec![Mode { id: mode.clone(), name: "Mode 1".into() }],
             },
         )?;
         Ok(vec![id, mode])
@@ -450,10 +399,7 @@ impl Doc {
         let (i, mut c) = self.find::<Collection>("collections", collection)?;
         let id = self.new_id();
         let first = c.modes[0].id.clone();
-        c.modes.push(Mode {
-            id: id.clone(),
-            name,
-        });
+        c.modes.push(Mode { id: id.clone(), name });
         self.put("collections", Some(i), c)?;
         for (i, mut v) in self.variables(collection) {
             v.values.insert(id.clone(), v.values[&first].clone());
@@ -478,12 +424,7 @@ impl Doc {
         self.put(
             "variables",
             None,
-            Variable {
-                id: id.clone(),
-                collection,
-                name,
-                values: values.collect(),
-            },
+            Variable { id: id.clone(), collection, name, values: values.collect() },
         )?;
         Ok(vec![id])
     }
@@ -497,10 +438,7 @@ impl Doc {
     ) -> Res<Vec<String>> {
         let (i, mut v) = self.find::<Variable>("variables", id)?;
         if let Some(name) = name {
-            if self
-                .variables(&v.collection)
-                .any(|(_, o)| o.id != id && o.name == name)
-            {
+            if self.variables(&v.collection).any(|(_, o)| o.id != id && o.name == name) {
                 return Err(Error::VariableExists { name });
             }
             v.name = name;
@@ -508,10 +446,10 @@ impl Doc {
         if let Some(value) = value {
             let (_, c) = self.find::<Collection>("collections", &v.collection)?;
             let mode = mode.unwrap_or_else(|| c.modes[0].id.clone());
-            let old = v.values.get(&mode).ok_or_else(|| Error::NotFound {
-                what: "mode",
-                id: mode.clone(),
-            })?;
+            let old = v
+                .values
+                .get(&mode)
+                .ok_or_else(|| Error::NotFound { what: "mode", id: mode.clone() })?;
             check_value(&value)?;
             if !old.same_kind(&value) {
                 return Err(Error::VariableType);
@@ -586,10 +524,7 @@ impl Doc {
         match mode {
             Some(m) if c.modes.iter().any(|x| x.id == m) => modes.insert(collection, m),
             Some(m) => {
-                return Err(Error::NotFound {
-                    what: "mode",
-                    id: m,
-                });
+                return Err(Error::NotFound { what: "mode", id: m });
             }
             None => modes.remove(&collection),
         };
@@ -618,14 +553,10 @@ mod tests {
         })
         .unwrap();
         set_value(&mut b, &v, &light, Value::Number(8.0)).unwrap();
-        a.sync(&b.doc.export(ExportMode::all_updates()).unwrap())
-            .unwrap();
+        a.sync(&b.doc.export(ExportMode::all_updates()).unwrap()).unwrap();
         let m = Doc::load(&a.save()).unwrap().snapshot();
         let var = &m.palette.variables[0];
-        assert_eq!(
-            (var.name.as_str(), &var.values[&light]),
-            ("Space", &Value::Number(8.0))
-        );
+        assert_eq!((var.name.as_str(), &var.values[&light]), ("Space", &Value::Number(8.0)));
     }
 
     #[test]
@@ -634,10 +565,7 @@ mod tests {
         assert_eq!(d.snapshot().color_mode, ColorMode::Rgb);
         let t = text(&mut d, "Hi there");
         let red = Color::Rgb(0xff0000ff);
-        let range = TextProps {
-            fill: Some(red.clone()),
-            ..TextProps::default()
-        };
+        let range = TextProps { fill: Some(red.clone()), ..TextProps::default() };
         format(&mut d, &t, Some([0, 2]), range).unwrap();
         let spot = swatch(&mut d, "Spot", process(0.0, 1.0, 0.0, 0.0), true).unwrap();
         let rgb = swatch(&mut d, "Red", red.clone(), false).unwrap();
@@ -647,19 +575,10 @@ mod tests {
         assert_eq!((s.color_mode, s.raster_ppi), (ColorMode::Cmyk, 300.0));
         assert_eq!(
             s.pages[0].children[0].style.fills,
-            [Fill::solid(
-                Color::Rgb(0xe8452cff).convert(ColorMode::Cmyk).unwrap()
-            )]
+            [Fill::solid(Color::Rgb(0xe8452cff).convert(ColorMode::Cmyk).unwrap())]
         );
-        let color = |id: &str| {
-            s.palette
-                .swatches
-                .iter()
-                .find(|w| w.id == id)
-                .unwrap()
-                .color
-                .clone()
-        };
+        let color =
+            |id: &str| s.palette.swatches.iter().find(|w| w.id == id).unwrap().color.clone();
         assert_eq!(color(&spot), process(0.0, 1.0, 0.0, 0.0));
         assert_eq!(Some(color(&rgb)), red.convert(ColorMode::Cmyk));
         assert!(!problems(&d).iter().any(|i| i.1 == Problem::Rgb));
@@ -677,20 +596,10 @@ mod tests {
         let l = create(&mut d, &p, NewKind::Line, [0.0; 4]);
         let f = create(&mut d, &p, NewKind::Frame, [0.0; 4]);
         let pg = page(&d);
-        let style = |id: &str| {
-            pg.children
-                .iter()
-                .find(|n| n.id == id)
-                .unwrap()
-                .style
-                .clone()
-        };
+        let style = |id: &str| pg.children.iter().find(|n| n.id == id).unwrap().style.clone();
         assert_eq!(style(&r).fills, [Fill::solid(process(0.0, 0.0, 0.0, 0.15))]);
         assert_eq!(style(&t).fills, [Fill::solid(process(0.0, 0.0, 0.0, 1.0))]);
-        assert_eq!(
-            style(&l).strokes,
-            [Fill::solid(process(0.0, 0.0, 0.0, 1.0))]
-        );
+        assert_eq!(style(&l).strokes, [Fill::solid(process(0.0, 0.0, 0.0, 1.0))]);
         assert_eq!(style(&f).fills, [Fill::solid(process(0.0, 0.0, 0.0, 0.0))]);
     }
 
@@ -698,28 +607,19 @@ mod tests {
     fn cmyk_colors_render_through_the_fogra51_preview() {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [0.0; 4]);
-        let cyan = Color::Cmyk {
-            cmyk: [1.0, 0.0, 0.0, 0.0],
-            alpha: 0.5,
-        };
+        let cyan = Color::Cmyk { cmyk: [1.0, 0.0, 0.0, 0.0], alpha: 0.5 };
         set(
             &mut d,
             &r,
             Props {
-                fills: Some(vec![
-                    Fill::solid(process(0.0, 0.0, 0.0, 0.0)),
-                    Fill::solid(cyan),
-                ]),
+                fills: Some(vec![Fill::solid(process(0.0, 0.0, 0.0, 0.0)), Fill::solid(cyan)]),
                 ..Props::default()
             },
         );
         let colors: Vec<[f32; 4]> = page_ops(&d)
             .into_iter()
             .filter_map(|op| match op {
-                Op::FillPath {
-                    paint: Paint::Solid { color, .. },
-                    ..
-                } => Some(color),
+                Op::FillPath { paint: Paint::Solid { color, .. }, .. } => Some(color),
                 _ => None,
             })
             .collect();
@@ -745,18 +645,11 @@ mod tests {
         };
         assert_eq!(
             d.apply(rename("Blue")).err(),
-            Some(Error::SwatchExists {
-                name: "Blue".into()
-            })
+            Some(Error::SwatchExists { name: "Blue".into() })
         );
         d.apply(rename("Red")).unwrap();
-        let names: Vec<_> = d
-            .build_snapshot()
-            .palette
-            .swatches
-            .into_iter()
-            .map(|s| s.name)
-            .collect();
+        let names: Vec<_> =
+            d.build_snapshot().palette.swatches.into_iter().map(|s| s.name).collect();
         assert_eq!(names, ["Red", "Blue"]);
     }
 
@@ -795,10 +688,7 @@ mod tests {
         set(
             &mut d,
             &r,
-            Props {
-                fills: Some(vec![Fill::solid(bound(&id, 1.0))]),
-                ..Props::default()
-            },
+            Props { fills: Some(vec![Fill::solid(bound(&id, 1.0))]), ..Props::default() },
         );
         assert_eq!(solid_colors(&d), [[1.0, 0.0, 0.0, 1.0]]);
         d.apply(Command::AddPage { after: Some(p) }).unwrap();
@@ -829,10 +719,7 @@ mod tests {
             &mut d,
             &r,
             Props {
-                fills: Some(vec![
-                    Fill::solid(bound(&id, 1.0)),
-                    Fill::solid(bound(&id, 0.0)),
-                ]),
+                fills: Some(vec![Fill::solid(bound(&id, 1.0)), Fill::solid(bound(&id, 0.0))]),
                 ..Props::default()
             },
         );
@@ -866,10 +753,7 @@ mod tests {
         assert_eq!(style.fills, [Fill::solid(0xff000080)]);
         assert_eq!(
             style.strokes,
-            [Fill::solid(Color::Cmyk {
-                cmyk: [0.0, 0.5, 0.0, 0.1],
-                alpha: 1.0
-            })]
+            [Fill::solid(Color::Cmyk { cmyk: [0.0, 0.5, 0.0, 0.1], alpha: 1.0 })]
         );
     }
 
@@ -877,24 +761,10 @@ mod tests {
     fn colors_out_of_range_are_rejected() {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [0.0; 4]);
-        let fill = |c| Props {
-            fills: Some(vec![Fill::solid(c)]),
-            ..Props::default()
-        };
-        let set = |d: &mut Doc, props| {
-            d.apply(Command::Set {
-                id: r.clone(),
-                props,
-            })
-        };
-        assert_eq!(
-            set(&mut d, fill(process(0.0, 1.5, 0.0, 0.0))).err(),
-            Some(Error::ColorRange)
-        );
-        assert_eq!(
-            set(&mut d, fill(bound("x", -0.5))).err(),
-            Some(Error::ColorRange)
-        );
+        let fill = |c| Props { fills: Some(vec![Fill::solid(c)]), ..Props::default() };
+        let set = |d: &mut Doc, props| d.apply(Command::Set { id: r.clone(), props });
+        assert_eq!(set(&mut d, fill(process(0.0, 1.5, 0.0, 0.0))).err(), Some(Error::ColorRange));
+        assert_eq!(set(&mut d, fill(bound("x", -0.5))).err(), Some(Error::ColorRange));
         assert_eq!(
             swatch(&mut d, "X", process(0.0, 0.0, 0.0, 2.0), false).err(),
             Some(Error::ColorRange)
@@ -907,24 +777,14 @@ mod tests {
         let (mut d, p) = empty();
         let (c, light) = collection(&mut d, "Theme");
         let dark = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Dark".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Dark".into() })
             .unwrap()
             .remove(0);
         let bg = variable(&mut d, &c, "Bg", Value::Color(Color::Rgb(0xff0000ff))).unwrap();
         set_value(&mut d, &bg, &dark, Value::Color(Color::Rgb(0x0000ffff))).unwrap();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 10.0, 10.0]);
         let r = create(&mut d, &f, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
-        set(
-            &mut d,
-            &r,
-            Props {
-                fills: Some(vec![Fill::solid(var(&bg))]),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { fills: Some(vec![Fill::solid(var(&bg))]), ..Props::default() });
         let red = [1.0, 0.0, 0.0, 1.0];
         let blue = [0.0, 0.0, 1.0, 1.0];
         assert_eq!(solid_colors(&d)[1], red);
@@ -947,10 +807,7 @@ mod tests {
         let p2 = add_page(&mut d, None);
         let (c, _) = collection(&mut d, "Theme");
         let dark = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Dark".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Dark".into() })
             .unwrap()
             .remove(0);
         let ink = variable(&mut d, &c, "Ink", Value::Color(Color::Rgb(0xff0000ff))).unwrap();
@@ -959,18 +816,12 @@ mod tests {
         let b = fixed_text(&mut d, &p2, [0.0, 0.0, 100.0, 100.0]);
         set_text(&mut d, &a, "Hi\nHo");
         thread(&mut d, &a, &b).unwrap();
-        let red = TextProps {
-            fill: Some(var(&ink)),
-            ..TextProps::default()
-        };
+        let red = TextProps { fill: Some(var(&ink)), ..TextProps::default() };
         format(&mut d, &a, Some([0, 5]), red).unwrap();
         let m = add_master(&mut d);
         let t = create(&mut d, &m, NewKind::Text, [0.0, 200.0, 0.0, 0.0]);
         set_text(&mut d, &t, "Yo");
-        let red = TextProps {
-            fill: Some(var(&ink)),
-            ..TextProps::default()
-        };
+        let red = TextProps { fill: Some(var(&ink)), ..TextProps::default() };
         format(&mut d, &t, Some([0, 2]), red).unwrap();
         use_master(&mut d, &p2, Some(&m)).unwrap();
         use_mode(&mut d, &p2, &c, Some(&dark));
@@ -978,10 +829,7 @@ mod tests {
             d.render(p)
                 .into_iter()
                 .filter_map(|o| match o {
-                    Op::GlyphRun {
-                        paint: Paint::Solid { color, .. },
-                        ..
-                    } => Some(color),
+                    Op::GlyphRun { paint: Paint::Solid { color, .. }, .. } => Some(color),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
@@ -995,10 +843,7 @@ mod tests {
         let (mut d, p) = empty();
         let (c, _) = collection(&mut d, "Sizes");
         let big = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Big".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Big".into() })
             .unwrap()
             .remove(0);
         let size = variable(&mut d, &c, "Size", Value::Number(10.0)).unwrap();
@@ -1027,44 +872,22 @@ mod tests {
         assert_eq!(rect(&d).0, mm(20.0));
         d.apply(Command::Undo).unwrap();
         assert_eq!(rect(&d).0, mm(10.0));
-        set(
-            &mut d,
-            &r,
-            Props {
-                radius: Some(1.0),
-                ..Props::default()
-            },
-        );
-        d.apply(Command::SetFrame {
-            id: r.clone(),
-            x: 5.0,
-            y: 5.0,
-            w: 3.0,
-            h: 1.0,
-            crop: false,
-        })
-        .unwrap();
+        set(&mut d, &r, Props { radius: Some(1.0), ..Props::default() });
+        d.apply(Command::SetFrame { id: r.clone(), x: 5.0, y: 5.0, w: 3.0, h: 1.0, crop: false })
+            .unwrap();
         set_value(&mut d, &size, &big, Value::Number(30.0)).unwrap();
         use_mode(&mut d, &f, &c, Some(&big));
         assert_eq!(rect(&d), (3.0, 1.0, 30.0, 0.5));
         let pg = page(&d);
         let bindings = &children(&pg.children[0])[0].bindings;
-        assert_eq!(
-            bindings.keys().collect::<Vec<_>>(),
-            ["opacity", "strokeWeight"]
-        );
+        assert_eq!(bindings.keys().collect::<Vec<_>>(), ["opacity", "strokeWeight"]);
         bind(&mut d, &r, "strokeWeight", None).unwrap();
         assert_eq!(
             bind(&mut d, &r, "name", Some(&size)).err(),
-            Some(Error::NotBindable {
-                prop: "name".into()
-            })
+            Some(Error::NotBindable { prop: "name".into() })
         );
         let color = variable(&mut d, &c, "Ink", Value::Color(Color::Rgb(0))).unwrap();
-        assert_eq!(
-            bind(&mut d, &r, "w", Some(&color)).err(),
-            Some(Error::BindType)
-        );
+        assert_eq!(bind(&mut d, &r, "w", Some(&color)).err(), Some(Error::BindType));
     }
 
     #[test]
@@ -1072,11 +895,7 @@ mod tests {
         let (mut d, p) = empty();
         let (c, _) = collection(&mut d, "Values");
         for (i, &(prop, scale)) in BINDABLE.iter().enumerate().skip(1) {
-            let kind = if prop == "size" {
-                NewKind::Text
-            } else {
-                NewKind::Frame
-            };
+            let kind = if prop == "size" { NewKind::Text } else { NewKind::Frame };
             let n = create(&mut d, &p, kind, [0.0, 0.0, 50.0, 50.0]);
             let value = 0.1 + i as f64 * 0.05;
             let v = variable(&mut d, &c, prop, Value::Number(value / scale)).unwrap();
@@ -1096,10 +915,7 @@ mod tests {
         let (mut d, p) = empty();
         let (c, first) = collection(&mut d, "Theme");
         let dark = d
-            .apply(Command::AddMode {
-                collection: c.clone(),
-                name: "Dark".into(),
-            })
+            .apply(Command::AddMode { collection: c.clone(), name: "Dark".into() })
             .unwrap()
             .remove(0);
         let spot = swatch(&mut d, "HKS 57", process(0.0, 1.0, 0.0, 0.0), true).unwrap();
@@ -1118,17 +934,9 @@ mod tests {
             Some(Error::VariableInVariable)
         );
         set_value(&mut d, &ink, &dark, Value::Color(bound(&spot, 0.5))).unwrap();
-        d.apply(Command::SetCollection {
-            id: c.clone(),
-            name: "Brand".into(),
-        })
-        .unwrap();
-        d.apply(Command::SetMode {
-            collection: c.clone(),
-            id: dark.clone(),
-            name: "Night".into(),
-        })
-        .unwrap();
+        d.apply(Command::SetCollection { id: c.clone(), name: "Brand".into() }).unwrap();
+        d.apply(Command::SetMode { collection: c.clone(), id: dark.clone(), name: "Night".into() })
+            .unwrap();
         let s = d.snapshot();
         assert_eq!(s.palette.collections[0].name, "Brand");
         assert_eq!(s.palette.collections[0].modes[1].name, "Night");
@@ -1147,27 +955,15 @@ mod tests {
         );
         bind(&mut d, &r, "radius", Some(&size)).unwrap();
         use_mode(&mut d, &r, &c, Some(&dark));
-        d.apply(Command::DeleteVariable { id: ink.clone() })
-            .unwrap();
-        d.apply(Command::DeleteVariable { id: size.clone() })
-            .unwrap();
+        d.apply(Command::DeleteVariable { id: ink.clone() }).unwrap();
+        d.apply(Command::DeleteVariable { id: size.clone() }).unwrap();
         let n = &page(&d).children[0];
         assert_eq!(
             n.style.fills,
-            [Fill::solid(Color::Swatch {
-                swatch: spot.clone(),
-                tint: 0.5,
-                alpha: 0.5
-            })]
+            [Fill::solid(Color::Swatch { swatch: spot.clone(), tint: 0.5, alpha: 0.5 })]
         );
         assert!(n.bindings.is_empty());
-        assert_eq!(
-            n.kind,
-            Kind::Shape(Shape::Rect {
-                radius: 2.0 * MM as f32,
-                corners: vec![]
-            })
-        );
+        assert_eq!(n.kind, Kind::Shape(Shape::Rect { radius: 2.0 * MM as f32, corners: vec![] }));
 
         let ink = variable(&mut d, &c, "Ink", Value::Color(bound(&spot, 1.0))).unwrap();
         d.apply(Command::DeleteSwatch { id: spot }).unwrap();
@@ -1176,44 +972,18 @@ mod tests {
             Value::Color(process(0.0, 1.0, 0.0, 0.0))
         );
         use_mode(&mut d, &p, &c, Some(&first));
-        assert!(
-            d.apply(Command::DeleteMode {
-                collection: c.clone(),
-                id: first.clone(),
-            })
-            .is_ok()
-        );
+        assert!(d.apply(Command::DeleteMode { collection: c.clone(), id: first.clone() }).is_ok());
         assert_eq!(page(&d).modes, Modes::new());
+        assert_eq!(d.snapshot().palette.variables[0].values.keys().collect::<Vec<_>>(), [&dark]);
         assert_eq!(
-            d.snapshot().palette.variables[0]
-                .values
-                .keys()
-                .collect::<Vec<_>>(),
-            [&dark]
-        );
-        assert_eq!(
-            d.apply(Command::DeleteMode {
-                collection: c.clone(),
-                id: dark,
-            })
-            .err(),
+            d.apply(Command::DeleteMode { collection: c.clone(), id: dark }).err(),
             Some(Error::LastMode)
         );
-        set(
-            &mut d,
-            &r,
-            Props {
-                fills: Some(vec![Fill::solid(var(&ink))]),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { fills: Some(vec![Fill::solid(var(&ink))]), ..Props::default() });
         d.apply(Command::DeleteCollection { id: c }).unwrap();
         let s = d.snapshot();
         assert_eq!(s.pages[0].children[0].modes, Modes::new());
         assert!(s.palette.collections.is_empty() && s.palette.variables.is_empty());
-        assert_eq!(
-            s.pages[0].children[0].style.fills,
-            [Fill::solid(process(0.0, 1.0, 0.0, 0.0))]
-        );
+        assert_eq!(s.pages[0].children[0].style.fills, [Fill::solid(process(0.0, 1.0, 0.0, 0.0))]);
     }
 }

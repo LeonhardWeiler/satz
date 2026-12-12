@@ -43,12 +43,7 @@ impl Replay {
                 touched(d, &mut n);
             }
         }));
-        Replay {
-            doc,
-            nodes,
-            _sub: sub,
-            roots: HashMap::new(),
-        }
+        Replay { doc, nodes, _sub: sub, roots: HashMap::new() }
     }
 
     #[expect(
@@ -116,11 +111,7 @@ impl Doc {
     fn at(&self, peer: &str, counter: i32) -> Res<Frontiers> {
         let id = ID::new(peer.parse().map_err(err)?, counter);
         if !self.doc.oplog_vv().includes_id(id)
-            || self
-                .doc
-                .shallow_since_vv()
-                .get(&id.peer)
-                .is_some_and(|&s| id.counter < s)
+            || self.doc.shallow_since_vv().get(&id.peer).is_some_and(|&s| id.counter < s)
         {
             return Err(Error::NoVersion);
         }
@@ -184,14 +175,8 @@ mod tests {
         let saved = Doc::load(&d.save()).unwrap();
         assert!(!saved.versions().contains(&one));
         assert_eq!(page(&saved).children.len(), 2);
-        let restore = |peer: &str, counter| Command::Restore {
-            peer: peer.into(),
-            counter,
-        };
-        assert_eq!(
-            d.apply(restore(&one.peer, one.counter + 1000)).err(),
-            Some(Error::NoVersion)
-        );
+        let restore = |peer: &str, counter| Command::Restore { peer: peer.into(), counter };
+        assert_eq!(d.apply(restore(&one.peer, one.counter + 1000)).err(), Some(Error::NoVersion));
         assert_eq!(d.apply(restore("1", 0)).err(), Some(Error::NoVersion));
         let n = d.versions().len();
         d.apply(restore(&one.peer, one.counter)).unwrap();
@@ -211,10 +196,7 @@ mod tests {
         d.doc.set_next_commit_message("apart");
         create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
         let (version, n) = (d.version(), d.versions().len());
-        assert_eq!(
-            d.preview(Some((&one.peer, one.counter + 1000))).err(),
-            Some(Error::NoVersion)
-        );
+        assert_eq!(d.preview(Some((&one.peer, one.counter + 1000))).err(), Some(Error::NoVersion));
         d.preview(Some((&one.peer, one.counter))).unwrap();
         assert_eq!(page(&d).children.len(), 1);
         assert_eq!(d.apply(Command::Undo).err(), Some(Error::Previewing));

@@ -76,17 +76,11 @@ impl Engine {
     }
 
     pub fn sample() -> Engine {
-        Engine {
-            doc: Doc::sample(),
-            ..Engine::default()
-        }
+        Engine { doc: Doc::sample(), ..Engine::default() }
     }
 
     pub fn blank(w: f64, h: f64, pages: usize, facing: bool) -> Engine {
-        Engine {
-            doc: Doc::blank(w, h, pages, facing, ColorMode::Cmyk),
-            ..Engine::default()
-        }
+        Engine { doc: Doc::blank(w, h, pages, facing, ColorMode::Cmyk), ..Engine::default() }
     }
 
     pub fn apply(
@@ -145,10 +139,7 @@ impl Engine {
     #[wasm_bindgen(js_name = imageSource)]
     pub fn image_source(&self, id: u32) -> Vec<f64> {
         image::source(id).map_or(Vec::new(), |(source, f)| {
-            [f64::from(source)]
-                .into_iter()
-                .chain(f.map(f64::from))
-                .collect()
+            [f64::from(source)].into_iter().chain(f.map(f64::from)).collect()
         })
     }
 
@@ -176,10 +167,7 @@ impl Engine {
                 [v(x % N), v(x / N), v(y % N), v(y / N)]
             })
             .collect();
-        color::preview_pixels(&cmyk)
-            .chunks(3)
-            .flat_map(|p| [p[0], p[1], p[2], 255])
-            .collect()
+        color::preview_pixels(&cmyk).chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
     }
 
     pub fn caret(&self, id: &str, index: u32) -> Result<Vec<f64>, JsValue> {
@@ -226,9 +214,7 @@ impl Engine {
         caret_width: f32,
         page: &str,
     ) -> Result<Uint32Array, JsValue> {
-        let ops = self
-            .doc
-            .text_overlay(id, anchor as usize, focus as usize, caret_width, page)?;
+        let ops = self.doc.text_overlay(id, anchor as usize, focus as usize, caret_width, page)?;
         Ok(Uint32Array::from(&encode(&ops)[..]))
     }
 
@@ -299,10 +285,7 @@ impl Engine {
         js(&self.doc.versions())
     }
 
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "wasm-bindgen exports take owned arguments"
-    )]
+    #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
     pub fn preview(&mut self, peer: Option<String>, counter: i32) -> Result<(), JsValue> {
         let v = peer.as_deref().map(|p| (p, counter));
         Ok(self.doc.preview(v)?)
@@ -335,10 +318,7 @@ impl Engine {
     }
 
     #[wasm_bindgen(unchecked_return_type = "[number, number[]]")]
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "wasm-bindgen exports take owned arguments"
-    )]
+    #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
     pub fn characters(&self, hash: Option<String>) -> Result<JsValue, JsValue> {
         js(&text::characters(hash.as_deref()))
     }
@@ -384,9 +364,9 @@ impl Engine {
 }
 
 pub(crate) fn content_hash(bytes: &[u8]) -> String {
-    let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, &b| {
-        (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
-    });
+    let hash = bytes
+        .iter()
+        .fold(0xcbf29ce484222325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     format!("{hash:016x}")
 }
 
@@ -397,15 +377,9 @@ pub fn typeface(bytes: &[u8]) -> Result<JsValue, JsValue> {
 
 #[cfg(feature = "io")]
 #[wasm_bindgen]
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "wasm-bindgen exports take owned arguments"
-)]
+#[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
 pub fn zip(names: Vec<String>, data: Vec<Uint8Array>, date: &str) -> Vec<u8> {
-    let files: Vec<_> = names
-        .into_iter()
-        .zip(data.iter().map(Uint8Array::to_vec))
-        .collect();
+    let files: Vec<_> = names.into_iter().zip(data.iter().map(Uint8Array::to_vec)).collect();
     zip::zip(&files, date)
 }
 
@@ -461,10 +435,7 @@ pub fn resolve(
         variables: s.variables,
         text_styles: Vec::new(),
     };
-    let scope = variable::Scope {
-        palette: &palette,
-        modes: &s.modes,
-    };
+    let scope = variable::Scope { palette: &palette, modes: &s.modes };
     js(&color.resolve(&scope))
 }
 

@@ -104,10 +104,7 @@ pub struct Page {
 
 impl Page {
     pub fn head(&self) -> Page {
-        Page {
-            children: Vec::new(),
-            ..self.clone()
-        }
+        Page { children: Vec::new(), ..self.clone() }
     }
 }
 
@@ -238,11 +235,8 @@ fn text_or_cell_name(lead: &str, tf: &TextFrame, cell: Option<[usize; 4]>) -> St
 
 fn text_name(lead: &str, tf: &TextFrame) -> String {
     let mut t = String::new();
-    for c in lead
-        .trim_start_matches([text::ANCHOR, ' '])
-        .chars()
-        .filter(|&c| c != text::ANCHOR)
-        .take(41)
+    for c in
+        lead.trim_start_matches([text::ANCHOR, ' ']).chars().filter(|&c| c != text::ANCHOR).take(41)
     {
         match c {
             text::PAGE_NUMBER | text::DATE => t.push_str(tf.marker(c)),
@@ -282,10 +276,7 @@ pub(super) fn master_dx(m: &Page, p: &Page) -> f64 {
 
 pub(super) fn reach(n: &Node) -> [f64; 4] {
     let s = &n.style;
-    let weight = s
-        .stroke_sides
-        .iter()
-        .fold(s.stroke_weight, |a, &b| a.max(b));
+    let weight = s.stroke_sides.iter().fold(s.stroke_weight, |a, &b| a.max(b));
     let mut m = 3.0 * f64::from(weight);
     for e in &s.effects {
         m = m.max(f64::from(e.x.abs().max(e.y.abs()) + 3.0 * e.radius));
@@ -295,44 +286,19 @@ pub(super) fn reach(n: &Node) -> [f64; 4] {
 
 pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
     let old = old.filter(|o| {
-        (
-            &o.palette,
-            &o.missing_fonts,
-            &o.images,
-            o.color_mode,
-            o.ink_limit,
-        ) == (
-            &snap.palette,
-            &snap.missing_fonts,
-            &snap.images,
-            snap.color_mode,
-            snap.ink_limit,
-        )
+        (&o.palette, &o.missing_fonts, &o.images, o.color_mode, o.ink_limit)
+            == (&snap.palette, &snap.missing_fonts, &snap.images, snap.color_mode, snap.ink_limit)
     });
-    let was: HashMap<&str, (&Rc<Page>, [f64; 2])> = old.map_or_default(|o| {
-        trims(o)
-            .into_iter()
-            .map(|(p, t)| (p.id.as_str(), (p, t)))
-            .collect()
-    });
+    let was: HashMap<&str, (&Rc<Page>, [f64; 2])> = old
+        .map_or_default(|o| trims(o).into_iter().map(|(p, t)| (p.id.as_str(), (p, t))).collect());
     let mut issues: HashMap<&str, Vec<&Issue>> = HashMap::new();
     for i in old.iter().flat_map(|o| &o.preflight) {
         issues.entry(i.page.as_str()).or_default().push(i);
     }
     let mut out = Vec::new();
     for (p, trim) in trims(snap) {
-        if was
-            .get(p.id.as_str())
-            .is_some_and(|&(q, t)| Rc::ptr_eq(p, q) && t == trim)
-        {
-            out.extend(
-                issues
-                    .get(p.id.as_str())
-                    .into_iter()
-                    .flatten()
-                    .copied()
-                    .cloned(),
-            );
+        if was.get(p.id.as_str()).is_some_and(|&(q, t)| Rc::ptr_eq(p, q) && t == trim) {
+            out.extend(issues.get(p.id.as_str()).into_iter().flatten().copied().cloned());
         } else {
             let was = (was.get(p.id.as_str()))
                 .filter(|&&(q, t)| t == trim && (q.height, q.bleed) == (p.height, p.bleed));
@@ -343,9 +309,7 @@ pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
                         layers(o, &mut ids);
                         let old = issues.get(p.id.as_str()).into_iter().flatten();
                         out.extend(
-                            old.filter(|i| ids.contains(i.layer.as_str()))
-                                .copied()
-                                .cloned(),
+                            old.filter(|i| ids.contains(i.layer.as_str())).copied().cloned(),
                         );
                     }
                     _ => visit(n, p, Some(trim), snap, &mut out),
@@ -370,11 +334,8 @@ fn layers<'a>(n: &'a Node, out: &mut HashSet<&'a str>) {
 }
 
 fn trims(snap: &Snapshot) -> Vec<(&Rc<Page>, [f64; 2])> {
-    let spread: HashMap<&str, &Vec<String>> = snap
-        .spreads
-        .iter()
-        .flat_map(|s| s.iter().map(move |id| (id.as_str(), s)))
-        .collect();
+    let spread: HashMap<&str, &Vec<String>> =
+        snap.spreads.iter().flat_map(|s| s.iter().map(move |id| (id.as_str(), s))).collect();
     let page: HashMap<&str, &Rc<Page>> = snap.pages.iter().map(|p| (p.id.as_str(), p)).collect();
     let pages = snap.pages.iter().map(|p| {
         let s = spread[p.id.as_str()];
@@ -424,38 +385,24 @@ pub(super) fn visit(
         .collect();
     let mut children: &[Rc<Node>] = &[];
     match &n.kind {
-        Kind::Text {
-            story,
-            overset,
-            frame,
-            ..
-        } => {
+        Kind::Text { story, overset, frame, .. } => {
             colors.extend(frame.column_rule.as_ref().map(|r| &r.color));
             if let Some(words) = *overset {
                 problems.push(Problem::Overset { words });
             }
-            let head = TreeID::try_from(story.as_str())
-                .ok()
-                .filter(|_| *story == n.id);
+            let head = TreeID::try_from(story.as_str()).ok().filter(|_| *story == n.id);
             if let Some(content) = head.and_then(|h| snap.stories.get(&h)) {
                 colors.extend(
-                    content
-                        .spans
-                        .iter()
-                        .flat_map(|s| s.attrs.fill.iter().chain(&s.attrs.shading)),
+                    content.spans.iter().flat_map(|s| s.attrs.fill.iter().chain(&s.attrs.shading)),
                 );
                 if let Some(c) = text::missing_glyph(&content.text, &content.spans) {
-                    problems.push(Problem::MissingGlyph {
-                        character: c.to_string(),
-                    });
+                    problems.push(Problem::MissingGlyph { character: c.to_string() });
                 }
                 problems.extend(
                     snap.missing_fonts
                         .iter()
                         .filter(|m| m.stories.contains(story))
-                        .map(|m| Problem::MissingFont {
-                            font: m.font.name.clone(),
-                        }),
+                        .map(|m| Problem::MissingFont { font: m.font.name.clone() }),
                 );
             }
         }
@@ -471,20 +418,14 @@ pub(super) fn visit(
         && y + h > 0.0
     {
         let insets = [x - x0, x1 - x - w, y, p.height - y - h];
-        let near = insets
-            .iter()
-            .copied()
-            .filter(|d| (0.01..SAFE - 0.01).contains(d));
+        let near = insets.iter().copied().filter(|d| (0.01..SAFE - 0.01).contains(d));
         if insets.iter().any(|&d| d < 0.01 && d > 0.01 - p.bleed) {
             problems.push(Problem::ShortOfBleed);
         } else if let Some(distance) = near.reduce(f64::min) {
             problems.push(Problem::NearTrim { distance });
         }
     }
-    let scope = Scope {
-        palette: &snap.palette,
-        modes: &n.active_modes,
-    };
+    let scope = Scope { palette: &snap.palette, modes: &n.active_modes };
     if snap.color_mode == ColorMode::Cmyk {
         let inks: Vec<Ink> = colors.iter().map(|c| c.ink(&scope)).collect();
         let mut rgb = colors.iter().zip(&inks).filter(|(_, i)| **i == Ink::Rgb);
@@ -511,9 +452,7 @@ pub(super) fn visit(
     }
     let missing = paints().filter_map(|f| f.image.as_ref());
     for image in missing.filter(|h| !snap.images.contains_key(*h)) {
-        problems.push(Problem::MissingImage {
-            image: image.clone(),
-        });
+        problems.push(Problem::MissingImage { image: image.clone() });
     }
     if let Some(ppi) = n.ppi.filter(|&ppi| ppi < PRINT_PPI - 0.5) {
         problems.push(Problem::LowPpi { ppi });
@@ -532,25 +471,14 @@ pub(super) fn visit(
 pub(super) fn renumber(nodes: &mut [Rc<Node>], number: &str, flows: &HashMap<TreeID, Flow>) {
     for n in nodes {
         let n = Rc::make_mut(n);
-        let Sizing {
-            horizontal,
-            vertical,
-        } = n.layout.sizing;
+        let Sizing { horizontal, vertical } = n.layout.sizing;
         match &mut n.kind {
-            Kind::Text {
-                content,
-                frame,
-                next,
-                placed,
-                ..
-            } => {
-                let (story, from) = match TreeID::try_from(n.id.as_str())
-                    .ok()
-                    .and_then(|id| flows.get(&id))
-                {
-                    Some(f) => (&*f.story, f.start),
-                    None => (&**content, 0),
-                };
+            Kind::Text { content, frame, next, placed, .. } => {
+                let (story, from) =
+                    match TreeID::try_from(n.id.as_str()).ok().and_then(|id| flows.get(&id)) {
+                        Some(f) => (&*f.story, f.start),
+                        None => (&**content, 0),
+                    };
                 frame.number = number.into();
                 if vertical == Size::Hug && next.is_none() {
                     let auto_width = horizontal == Size::Hug;
@@ -573,25 +501,14 @@ pub(super) fn renumber(nodes: &mut [Rc<Node>], number: &str, flows: &HashMap<Tre
 }
 
 pub fn prefix(name: &str) -> String {
-    let head: String = name
-        .chars()
-        .take_while(|c| c.is_alphanumeric() || *c == '_')
-        .collect();
+    let head: String = name.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
     let short = (1..=3).contains(&head.chars().count()) && name[head.len()..].starts_with('-');
-    let p = if short {
-        head
-    } else {
-        name.chars().take(1).collect()
-    };
+    let p = if short { head } else { name.chars().take(1).collect() };
     p.to_uppercase()
 }
 
 pub(super) fn page_op(p: &Page) -> Op {
-    Op::Page {
-        width: p.width as f32,
-        height: p.height as f32,
-        bleed: p.bleed as f32,
-    }
+    Op::Page { width: p.width as f32, height: p.height as f32, bleed: p.bleed as f32 }
 }
 
 pub(super) fn draw_all(nodes: &[Rc<Node>], ops: &mut Vec<Op>, pal: &Palette) {
@@ -620,17 +537,13 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
         if body.is_empty() {
             return;
         }
-        let key = n.id.bytes().fold(0x811c9dc5u32, |h, b| {
-            (h ^ u32::from(b)).wrapping_mul(0x01000193)
-        });
+        let key =
+            n.id.bytes().fold(0x811c9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x01000193));
         ops.push(Op::BeginItem { item: key });
         ops.extend(body);
         ops.push(Op::EndItem);
     };
-    let s = &Scope {
-        palette: pal,
-        modes: &n.active_modes,
-    };
+    let s = &Scope { palette: pal, modes: &n.active_modes };
     let layer = n.style.layer(s);
     let wrapped = layer.is_some();
     ops.extend(layer);
@@ -645,16 +558,8 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
             let fill = n.area.as_ref().unwrap_or(&n.outline);
             item(ops, n.style.shape(fill, &n.outline, frame, s));
         }
-        Kind::Text {
-            content,
-            frame: tf,
-            placed,
-            ..
-        } => {
-            let cell = n.cell.map(|_| Style {
-                strokes: Vec::new(),
-                ..n.style.clone()
-            });
+        Kind::Text { content, frame: tf, placed, .. } => {
+            let cell = n.cell.map(|_| Style { strokes: Vec::new(), ..n.style.clone() });
             let style = cell.as_ref().unwrap_or(&n.style);
             let mut body = text::draw(&content.text, &content.spans, style, frame, tf, s, placed);
             if cell.is_some() {
@@ -670,10 +575,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
             if !*clip {
                 draw_all(children, ops, pal);
             } else if n.w > 0.0 && n.h > 0.0 {
-                ops.push(Op::PushClip {
-                    path: r.clone(),
-                    invert: false,
-                });
+                ops.push(Op::PushClip { path: r.clone(), invert: false });
                 draw_all(children, ops, pal);
                 ops.push(Op::PopClip);
             }
@@ -869,10 +771,8 @@ impl Doc {
                 match missing_fonts.iter_mut().find(|m| m.font.hash == font.hash) {
                     Some(m) if m.stories.last() == Some(&id.to_string()) => {}
                     Some(m) => m.stories.push(id.to_string()),
-                    None => missing_fonts.push(MissingFont {
-                        font: font.clone(),
-                        stories: vec![id.to_string()],
-                    }),
+                    None => missing_fonts
+                        .push(MissingFont { font: font.clone(), stories: vec![id.to_string()] }),
                 }
             }
         }
@@ -898,9 +798,7 @@ impl Doc {
             masters: self.masters().into_iter().map(|m| sheet(m, None)).collect(),
             facing_pages,
             raster_ppi: num(&document, "rasterPpi"),
-            ink_limit: Some(num(&document, "inkLimit"))
-                .filter(|&l| l > 0.0)
-                .unwrap_or(300.0),
+            ink_limit: Some(num(&document, "inkLimit")).filter(|&l| l > 0.0).unwrap_or(300.0),
             color_mode: self.color_mode(),
             profile: crate::color::profile_name(),
             preset: match self.setting("preset", Preset::X4) {
@@ -1015,20 +913,12 @@ impl Doc {
         let images = self.doc.get_map("images").get_value().into_map();
         let mut files = vec![
             (format!("{title}/{title}.satz"), saved),
-            (
-                format!("{title}/{title}.pdf"),
-                self.pdf(title, date, indices)?,
-            ),
+            (format!("{title}/{title}.pdf"), self.pdf(title, date, indices)?),
         ];
         let fonts: std::collections::BTreeSet<u32> = self
             .flows()
             .values()
-            .flat_map(|f| {
-                f.story
-                    .spans
-                    .iter()
-                    .map(|s| text::font_id(s.attrs.font.as_ref()))
-            })
+            .flat_map(|f| f.story.spans.iter().map(|s| text::font_id(s.attrs.font.as_ref())))
             .filter(|id| id & text::MISSING == 0)
             .collect();
         for id in fonts {
@@ -1036,21 +926,13 @@ impl Doc {
             let Ok(face) = text::typeface(&bytes) else {
                 continue;
             };
-            let ext = if bytes.starts_with(b"OTTO") {
-                "otf"
-            } else {
-                "ttf"
-            };
+            let ext = if bytes.starts_with(b"OTTO") { "otf" } else { "ttf" };
             let name = face.name.replace(['/', '\\'], "-");
             files.push((format!("{title}/Fonts/{name}.{ext}"), bytes.to_vec()));
         }
         for (hash, v) in images.unwrap_or_default().iter() {
             if let (true, LoroValue::Binary(bytes)) = (used.contains(hash), v) {
-                let ext = if bytes.starts_with(b"\x89PNG") {
-                    "png"
-                } else {
-                    "jpg"
-                };
+                let ext = if bytes.starts_with(b"\x89PNG") { "png" } else { "jpg" };
                 files.push((format!("{title}/Images/{hash}.{ext}"), bytes.to_vec()));
             }
         }
@@ -1062,9 +944,7 @@ impl Doc {
         }
         let mut seen = std::collections::BTreeSet::new();
         for (path, _) in &mut files {
-            let dot = path
-                .rfind('.')
-                .filter(|&i| i > path.rfind('/').unwrap_or(0));
+            let dot = path.rfind('.').filter(|&i| i > path.rfind('/').unwrap_or(0));
             let (stem, ext) = path.split_at(dot.unwrap_or(path.len()));
             #[expect(clippy::maybe_infinite_iter, reason = "a free name is always found")]
             let unique = (1..)
@@ -1106,11 +986,7 @@ impl Doc {
             let [x, y, w, h] = reach(n);
             x + dx < r[0] + r[2] && x + dx + w > r[0] && y < r[1] + r[3] && y + h > r[1]
         };
-        if let Some(m) = p
-            .master
-            .as_ref()
-            .and_then(|m| snap.masters.iter().find(|s| s.id == *m))
-        {
+        if let Some(m) = p.master.as_ref().and_then(|m| snap.masters.iter().find(|s| s.id == *m)) {
             let (w, h, b) = (p.width, p.height, p.bleed);
             let half = match p.side {
                 Some(Side::Left) => [-b, -b, w + b, h + 2.0 * b],
@@ -1127,10 +1003,7 @@ impl Doc {
             let clip = p.side.is_some() && !shown.is_empty();
             if clip {
                 let [x, y, w, h] = half.map(|v| v as f32);
-                ops.push(Op::PushClip {
-                    path: rect(x, y, w, h),
-                    invert: false,
-                });
+                ops.push(Op::PushClip { path: rect(x, y, w, h), invert: false });
             }
             ops.extend(shift(shown, dx as f32, 0.0));
             if clip {
@@ -1170,12 +1043,7 @@ impl Doc {
     pub(super) fn text_frame_of(&self, n: TreeID) -> TextFrame {
         let root = self.root(n);
         let kept = self.doc.get_pending_txn_len() == 0;
-        let kept_one = self
-            .frames
-            .borrow()
-            .get(&n)
-            .filter(|_| kept)
-            .map(|f| f.1.clone());
+        let kept_one = self.frames.borrow().get(&n).filter(|_| kept).map(|f| f.1.clone());
         let frame = match kept_one {
             Some(f) if !cfg!(debug_assertions) => f,
             kept_one => {
@@ -1194,9 +1062,7 @@ impl Doc {
         };
         TextFrame {
             number: self.number(root),
-            date: self
-                .setting("dateFormat", DateFormat::default())
-                .show(self.today.get()),
+            date: self.setting("dateFormat", DateFormat::default()).show(self.today.get()),
             ..frame
         }
     }
@@ -1209,9 +1075,7 @@ impl Doc {
         };
         let roots: HashSet<TreeID> = nodes.iter().map(|&n| self.root(n)).collect();
         self.shown.borrow_mut().retain(|r, _| !roots.contains(r));
-        self.frames
-            .borrow_mut()
-            .retain(|_, (r, _)| !roots.contains(r));
+        self.frames.borrow_mut().retain(|_, (r, _)| !roots.contains(r));
     }
 
     fn wrap_of(&self, n: TreeID) -> Vec<([f32; 4], bool)> {
@@ -1240,12 +1104,7 @@ impl Doc {
                 let corners = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
                     .map(|p| geom::apply(back, geom::apply(turn, p)));
                 let [x0, y0, x1, y1] = corners.iter().fold(
-                    [
-                        f64::INFINITY,
-                        f64::INFINITY,
-                        f64::NEG_INFINITY,
-                        f64::NEG_INFINITY,
-                    ],
+                    [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
                     |[a, b, c, e], &[px, py]| [a.min(px), b.min(py), c.max(px), e.max(py)],
                 );
                 Some((
@@ -1287,10 +1146,7 @@ impl Doc {
     pub(super) fn number(&self, root: TreeID) -> String {
         if self.numbers.borrow().is_none() {
             let mut out = HashMap::new();
-            let mut s = Section {
-                start: 1,
-                ..Section::default()
-            };
+            let mut s = Section { start: 1, ..Section::default() };
             let mut n = 1;
             for p in self.pages() {
                 if let Some(x) = self.section(p) {
@@ -1311,10 +1167,7 @@ impl Doc {
     pub fn master_hit(&self, page: &str, x: f64, y: f64, tolerance: f64) -> Option<String> {
         let snap = self.snapshot();
         let p = snap.pages.iter().find(|p| p.id == page)?;
-        let m = snap
-            .masters
-            .iter()
-            .find(|m| Some(&m.id) == p.master.as_ref())?;
+        let m = snap.masters.iter().find(|m| Some(&m.id) == p.master.as_ref())?;
         let within = match p.side {
             Some(Side::Left) => x <= p.width,
             Some(Side::Right) => x >= 0.0,
@@ -1331,12 +1184,7 @@ impl Doc {
     pub fn hit(&self, page: &str, x: f64, y: f64, tolerance: f64) -> Vec<String> {
         let mut path = Vec::new();
         let snap = self.snapshot();
-        if let Some(p) = snap
-            .pages
-            .iter()
-            .chain(&snap.masters)
-            .find(|p| p.id == page)
-        {
+        if let Some(p) = snap.pages.iter().chain(&snap.masters).find(|p| p.id == page) {
             hit(&p.children, x, y, tolerance, true, &mut path);
         }
         path
@@ -1389,14 +1237,7 @@ impl Doc {
                     let v = serde_json::to_value(&v).unwrap_or_default();
                     let content = Story {
                         text: v["text"].as_str().unwrap_or_default().into(),
-                        spans: self.spans(
-                            id,
-                            &v,
-                            &Scope {
-                                palette,
-                                modes: &active_modes,
-                            },
-                        ),
+                        spans: self.spans(id, &v, &Scope { palette, modes: &active_modes }),
                     };
                     let frame = self.text_frame_of(id);
                     let bounds = self.bounds(id).map(|v| v as f32);
@@ -1412,19 +1253,16 @@ impl Doc {
                     }
                 }
             }
-            Some(NodeKind::Group) => Kind::Group {
-                children: children(),
-            },
+            Some(NodeKind::Group) => Kind::Group { children: children() },
             Some(NodeKind::Frame) => Kind::Frame {
                 clip: field(&v, "clip") == Some(true),
                 radius: field(&v, "radius").unwrap_or_default(),
                 corners: field(&v, "corners").unwrap_or_default(),
                 children: children(),
             },
-            _ => Kind::Shape(from_loro(v.clone()).unwrap_or(Shape::Rect {
-                radius: 0.0,
-                corners: vec![],
-            })),
+            _ => Kind::Shape(
+                from_loro(v.clone()).unwrap_or(Shape::Rect { radius: 0.0, corners: vec![] }),
+            ),
         };
         let style: Style = from_loro(v.clone()).unwrap_or_default();
         let cell: Option<[usize; 4]> = field(&v, CELL);
@@ -1442,11 +1280,9 @@ impl Doc {
         );
         let bounds = match &kind {
             Kind::Group { children } => union(children.iter().map(|c| c.bounds)),
-            Kind::Frame {
-                clip: false,
-                children,
-                ..
-            } => union([own].into_iter().chain(children.iter().map(|c| c.bounds))),
+            Kind::Frame { clip: false, children, .. } => {
+                union([own].into_iter().chain(children.iter().map(|c| c.bounds)))
+            }
             _ => own,
         };
         let frame = [x, y, w, h].map(|v| v as f32);
@@ -1464,13 +1300,8 @@ impl Doc {
                 };
                 (path, area)
             }
-            Kind::Frame {
-                radius, corners, ..
-            } => {
-                let r = Shape::Rect {
-                    radius: *radius,
-                    corners: corners.clone(),
-                };
+            Kind::Frame { radius, corners, .. } => {
+                let r = Shape::Rect { radius: *radius, corners: corners.clone() };
                 (outline(&r, frame), None)
             }
             _ => (Vec::new(), None),
@@ -1531,10 +1362,7 @@ impl Doc {
         let mut known: HashMap<String, Attrs> = HashMap::new();
         let mut attrs = |marks: &Marks| -> Attrs {
             let key = serde_json::Value::Object(marks.clone()).to_string();
-            known
-                .entry(key)
-                .or_insert_with(|| resolve(marks.clone()))
-                .clone()
+            known.entry(key).or_insert_with(|| resolve(marks.clone())).clone()
         };
         let mut pieces: Vec<(String, Marks)> = Vec::new();
         for d in self.text(id).map_or_default(|t| t.to_delta()) {
@@ -1545,20 +1373,13 @@ impl Doc {
                 .ok()
                 .and_then(|v| v.as_object().cloned())
                 .unwrap_or_default();
-            pieces.extend(
-                insert
-                    .split_inclusive('\n')
-                    .map(|p| (p.into(), marks.clone())),
-            );
+            pieces.extend(insert.split_inclusive('\n').map(|p| (p.into(), marks.clone())));
         }
         let mut patterns = HashMap::new();
         let mut out: Vec<Span> = Vec::new();
         let mut rest = &pieces[..];
         while !rest.is_empty() {
-            let n = rest
-                .iter()
-                .position(|(t, _)| t.ends_with('\n'))
-                .map_or(rest.len(), |i| i + 1);
+            let n = rest.iter().position(|(t, _)| t.ends_with('\n')).map_or(rest.len(), |i| i + 1);
             let (para, tail) = rest.split_at(n);
             rest = tail;
             let p = attrs(&para[0].1);
@@ -1594,10 +1415,7 @@ impl Doc {
             }
         }
         if out.is_empty() {
-            out.push(Span {
-                len: 0,
-                attrs: resolve(serde_json::Map::new()),
-            });
+            out.push(Span { len: 0, attrs: resolve(serde_json::Map::new()) });
         }
         out
     }
@@ -1619,25 +1437,19 @@ fn matched(
     for g in grep {
         let re = (patterns.entry(g.pattern.clone()))
             .or_insert_with(|| regex::Regex::new(&g.pattern).ok());
-        for m in re
-            .iter()
-            .flat_map(|r| r.find_iter(text.trim_end_matches('\n')))
-        {
+        for m in re.iter().flat_map(|r| r.find_iter(text.trim_end_matches('\n'))) {
             by[m.range()].fill(Some(g.style.as_str()));
         }
     }
     let mut out = Vec::new();
     let mut at = 0;
     for (t, marks) in para {
-        let mine = marks
-            .get("textStyle")
-            .is_none_or(|v| v.as_str() == Some(style));
+        let mine = marks.get("textStyle").is_none_or(|v| v.as_str() == Some(style));
         let mut from = 0;
         while from < t.len() {
             let st = by[at + from].filter(|_| mine);
-            let to = (from..t.len())
-                .find(|&i| by[at + i].filter(|_| mine) != st)
-                .unwrap_or(t.len());
+            let to =
+                (from..t.len()).find(|&i| by[at + i].filter(|_| mine) != st).unwrap_or(t.len());
             let mut m = marks.clone();
             if let Some(st) = st {
                 m.insert("grep".into(), st.into());
@@ -1660,17 +1472,12 @@ mod tests {
         let (mut d, p) = empty();
         let red = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 36.0, 72.0]);
         let solid = Props {
-            fills: Some(vec![Fill {
-                color: Color::Rgb(0xff0000ff),
-                ..Fill::default()
-            }]),
+            fills: Some(vec![Fill { color: Color::Rgb(0xff0000ff), ..Fill::default() }]),
             ..Props::default()
         };
         set(&mut d, &red, solid);
         let png = d.png(&p, 72.0).unwrap();
-        let mut r = png::Decoder::new(std::io::Cursor::new(png))
-            .read_info()
-            .unwrap();
+        let mut r = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
         let mut px = vec![0; r.output_buffer_size().unwrap()];
         r.next_frame(&mut px).unwrap();
         let page = &d.snapshot().pages[0];
@@ -1699,13 +1506,8 @@ mod tests {
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 100.0, 100.0]);
         let a = create(&mut d, &f, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         let b = create(&mut d, &f, NewKind::Rect, [50.0, 50.0, 10.0, 10.0]);
-        let g = d
-            .apply(Command::Group {
-                ids: vec![a.clone(), b],
-                frame: false,
-            })
-            .unwrap()
-            .remove(0);
+        let g =
+            d.apply(Command::Group { ids: vec![a.clone(), b], frame: false }).unwrap().remove(0);
         assert_eq!(hits(&d, 5.0, 5.0, 0.0), [f.clone(), g.clone(), a]);
         assert_eq!(hits(&d, 30.0, 30.0, 0.0), [f]);
     }
@@ -1719,10 +1521,7 @@ mod tests {
         assert_eq!(hits(&d, 8.0, 8.0, 0.0), [f.clone(), a.clone()]);
         d.apply(Command::Set {
             id: f.clone(),
-            props: Props {
-                clip: Some(false),
-                ..Props::default()
-            },
+            props: Props { clip: Some(false), ..Props::default() },
         })
         .unwrap();
         assert_eq!(hits(&d, 15.0, 15.0, 0.0), [f, a]);
@@ -1733,25 +1532,12 @@ mod tests {
         let (mut d, p) = empty();
         let f = create(&mut d, &p, NewKind::Frame, [0.0, 0.0, 40.0, 30.0]);
         create(&mut d, &f, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
-        set(
-            &mut d,
-            &f,
-            Props {
-                radius: Some(5.0),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &f, Props { radius: Some(5.0), ..Props::default() });
         let clip = page_ops(&d).into_iter().find_map(|o| match o {
             Op::PushClip { path, .. } => Some(path),
             _ => None,
         });
-        let round = outline(
-            &Shape::Rect {
-                radius: 5.0,
-                corners: vec![],
-            },
-            [0.0, 0.0, 40.0, 30.0],
-        );
+        let round = outline(&Shape::Rect { radius: 5.0, corners: vec![] }, [0.0, 0.0, 40.0, 30.0]);
         assert_eq!(clip, Some(round));
     }
 
@@ -1766,28 +1552,15 @@ mod tests {
             at(|o| matches!(o, Op::PushClip { invert: false, .. })) < at(|o| *o == Op::PopClip)
         );
         assert!(at(|o| *o == Op::BeginMask) < at(|o| *o == Op::PopMask));
-        assert!(
-            ops.iter()
-                .any(|o| matches!(o, Op::PushLayer { blur, .. } if *blur > 0.0))
-        );
-        assert_eq!(
-            Doc::sample().render("9@9"),
-            [] as [crate::display_list::Op; 0]
-        );
+        assert!(ops.iter().any(|o| matches!(o, Op::PushLayer { blur, .. } if *blur > 0.0)));
+        assert_eq!(Doc::sample().render("9@9"), [] as [crate::display_list::Op; 0]);
     }
 
     #[test]
     fn a_flattened_shape_is_a_path_along_its_outline() {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [10.0, 20.0, 40.0, 30.0]);
-        set(
-            &mut d,
-            &r,
-            Props {
-                radius: Some(5.0),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { radius: Some(5.0), ..Props::default() });
         let fills = |d: &Doc| {
             page_ops(d)
                 .into_iter()
@@ -1801,10 +1574,7 @@ mod tests {
         let path = d.path_of(&r).unwrap();
         d.apply(Command::Flatten { id: r.clone() }).unwrap();
         assert_eq!(d.path_of(&r).unwrap(), path);
-        assert!(matches!(
-            page(&d).children[0].kind,
-            Kind::Shape(Shape::Path { .. })
-        ));
+        assert!(matches!(page(&d).children[0].kind, Kind::Shape(Shape::Path { .. })));
         let after = fills(&d);
         assert_eq!(before.len(), after.len());
         for (a, b) in before.concat().iter().zip(after.concat()) {
@@ -1831,17 +1601,10 @@ mod tests {
             },
         );
         let g = d
-            .apply(Command::Group {
-                ids: vec![r.clone(), s.clone()],
-                frame: false,
-            })
+            .apply(Command::Group { ids: vec![r.clone(), s.clone()], frame: false })
             .unwrap()
             .remove(0);
-        d.apply(Command::Flip {
-            id: g.clone(),
-            vertical: false,
-        })
-        .unwrap();
+        d.apply(Command::Flip { id: g.clone(), vertical: false }).unwrap();
         let pg = page(&d);
         let [a, b] = children(&pg.children[0]) else {
             panic!("not a group of 2");
@@ -1853,11 +1616,7 @@ mod tests {
         );
         assert_eq!(frame(b), [0.0, 0.0, 10.0, 20.0]);
         assert!(matches!(b.kind, Kind::Shape(Shape::Star { .. })));
-        d.apply(Command::Flip {
-            id: s,
-            vertical: true,
-        })
-        .unwrap();
+        d.apply(Command::Flip { id: s, vertical: true }).unwrap();
         let pg = page(&d);
         let Kind::Shape(Shape::Path { path, .. }) = &children(&pg.children[0])[1].kind else {
             panic!("an odd star flipped upside down is a path");
@@ -1869,14 +1628,7 @@ mod tests {
     fn a_rotated_layer_is_drawn_and_hit_turned_around_its_centre() {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 20.0, 4.0]);
-        set(
-            &mut d,
-            &r,
-            Props {
-                rotation: Some(90.0),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &r, Props { rotation: Some(90.0), ..Props::default() });
         assert_eq!(hits(&d, 10.0, 10.0, 0.0), std::slice::from_ref(&r));
         assert_eq!(hits(&d, 18.0, 2.0, 0.0), [] as [std::string::String; 0]);
         let ops = page_ops(&d);
@@ -1900,12 +1652,7 @@ mod tests {
         d.apply(Command::Flatten { id: r.clone() }).unwrap();
         let n = &page(&d).children[0];
         assert_eq!(n.rotation, 0.0);
-        assert!(
-            frame(n)
-                .iter()
-                .zip([8.0, -8.0, 4.0, 20.0])
-                .all(|(a, b)| (a - b).abs() < 1e-3)
-        );
+        assert!(frame(n).iter().zip([8.0, -8.0, 4.0, 20.0]).all(|(a, b)| (a - b).abs() < 1e-3));
         assert_eq!(hits(&d, 10.0, 10.0, 0.0), [r]);
     }
 
@@ -1917,16 +1664,10 @@ mod tests {
         assert_eq!(hits(&d, 0.5, 0.5, 0.0), [] as [std::string::String; 0]);
 
         let l = create(&mut d, &p, NewKind::Line, [0.0; 4]);
-        d.apply(Command::SetPath {
-            id: l.clone(),
-            path: vec![MOVE, 20.0, 10.0, LINE, 10.0, 0.0],
-        })
-        .unwrap();
+        d.apply(Command::SetPath { id: l.clone(), path: vec![MOVE, 20.0, 10.0, LINE, 10.0, 0.0] })
+            .unwrap();
         let n = &page(&d).children[1];
-        assert_eq!(
-            (frame(n), n.name.as_str()),
-            ([10.0, 0.0, 10.0, 10.0], "Line")
-        );
+        assert_eq!((frame(n), n.name.as_str()), ([10.0, 0.0, 10.0, 10.0], "Line"));
         assert_eq!(hits(&d, 15.0, 6.0, 0.5), [l]);
         assert_eq!(hits(&d, 12.0, 8.0, 0.5), [] as [std::string::String; 0]);
         assert_eq!(hits(&d, 15.0, 6.0, 0.0), [] as [std::string::String; 0]);
@@ -1936,33 +1677,19 @@ mod tests {
     fn arrows_add_a_head_to_the_stroke() {
         let (mut d, p) = empty();
         let id = create(&mut d, &p, NewKind::Line, [0.0, 0.0, 10.0, 0.0]);
-        set(
-            &mut d,
-            &id,
-            Props {
-                arrow_end: Some(true),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &id, Props { arrow_end: Some(true), ..Props::default() });
         let Op::StrokePath { path, .. } = &page_ops(&d)[2] else {
             panic!("no stroke");
         };
         assert_eq!(path[..6], [MOVE, 0.0, 0.0, LINE, 10.0, 0.0]);
-        assert_eq!(
-            path[6..],
-            [MOVE, 5.0, -5.0, LINE, 10.0, 0.0, LINE, 5.0, 5.0]
-        );
+        assert_eq!(path[6..], [MOVE, 5.0, -5.0, LINE, 10.0, 0.0, LINE, 5.0, 5.0]);
     }
 
     #[test]
     fn opacity_blend_and_effects_wrap_the_node_in_a_layer() {
         let (mut d, p) = empty();
         let r = create(&mut d, &p, NewKind::Rect, [0.0; 4]);
-        assert!(
-            !page_ops(&d)
-                .iter()
-                .any(|o| matches!(o, Op::PushLayer { .. }))
-        );
+        assert!(!page_ops(&d).iter().any(|o| matches!(o, Op::PushLayer { .. })));
         set(
             &mut d,
             &r,
@@ -1970,27 +1697,14 @@ mod tests {
                 opacity: Some(0.5),
                 effects: Some(vec![
                     Effect::default(),
-                    Effect {
-                        kind: EffectKind::Blur,
-                        radius: 4.0,
-                        ..Effect::default()
-                    },
-                    Effect {
-                        visible: false,
-                        ..Effect::default()
-                    },
+                    Effect { kind: EffectKind::Blur, radius: 4.0, ..Effect::default() },
+                    Effect { visible: false, ..Effect::default() },
                 ]),
                 ..Props::default()
             },
         );
         let ops = page_ops(&d);
-        let Op::PushLayer {
-            opacity,
-            blur,
-            shadows,
-            ..
-        } = &ops[1]
-        else {
+        let Op::PushLayer { opacity, blur, shadows, .. } = &ops[1] else {
             panic!("no layer");
         };
         assert_eq!((*opacity, *blur, shadows.len()), (0.5, 2.0, 1));
@@ -2003,23 +1717,12 @@ mod tests {
     fn a_mask_masks_the_siblings_below_it() {
         let (mut d, p) = empty();
         let [b, c, m, a] = [0; 4].map(|_| create(&mut d, &p, NewKind::Ellipse, [0.0; 4]));
-        set(
-            &mut d,
-            &m,
-            Props {
-                mask: Some(true),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &m, Props { mask: Some(true), ..Props::default() });
         let ops = page_ops(&d);
-        let kinds: Vec<_> = ops[1..]
-            .iter()
-            .filter(|o| !matches!(o, Op::FillPath { .. } | Op::EndItem))
-            .collect();
+        let kinds: Vec<_> =
+            ops[1..].iter().filter(|o| !matches!(o, Op::FillPath { .. } | Op::EndItem)).collect();
         let key = |id: &String| {
-            id.bytes().fold(0x811c9dc5u32, |h, b| {
-                (h ^ u32::from(b)).wrapping_mul(0x01000193)
-            })
+            id.bytes().fold(0x811c9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x01000193))
         };
         let item = |id| Op::BeginItem { item: key(id) };
         assert_eq!(
@@ -2040,12 +1743,7 @@ mod tests {
     fn masking_several_layers_wraps_them_in_a_mask_group_under_the_highest() {
         let (mut d, p) = empty();
         let [a, b, c] = [0; 3].map(|_| create(&mut d, &p, NewKind::Rect, [0.0; 4]));
-        let g = d
-            .apply(Command::Mask {
-                ids: vec![c.clone(), b.clone()],
-            })
-            .unwrap()
-            .remove(0);
+        let g = d.apply(Command::Mask { ids: vec![c.clone(), b.clone()] }).unwrap().remove(0);
         let pg = page(&d);
         assert_eq!(ids(&pg.children), [a.clone(), g.clone()]);
         assert_eq!(pg.children[1].name, "Mask group");
@@ -2054,10 +1752,7 @@ mod tests {
         assert_eq!((kids[0].style.mask, kids[1].style.mask), (false, true));
 
         assert_eq!(
-            d.apply(Command::Mask {
-                ids: vec![a.clone()]
-            })
-            .unwrap(),
+            d.apply(Command::Mask { ids: vec![a.clone()] }).unwrap(),
             std::slice::from_ref(&a)
         );
         assert!(page(&d).children[0].style.mask);
@@ -2093,26 +1788,15 @@ mod tests {
                     kind: FillKind::Linear,
                     transform: [0.0, 1.0, -1.0, 0.0, 0.5, 0.0],
                     stops: vec![
-                        FillStop {
-                            at: 0.8,
-                            color: WHITE.into(),
-                        },
-                        FillStop {
-                            at: 0.2,
-                            color: BLACK.into(),
-                        },
+                        FillStop { at: 0.8, color: WHITE.into() },
+                        FillStop { at: 0.2, color: BLACK.into() },
                     ],
                     ..Fill::default()
                 }]),
                 ..Props::default()
             },
         );
-        let Op::FillPath {
-            paint: Paint::Linear {
-                transform, stops, ..
-            },
-            ..
-        } = &page_ops(&d)[2]
+        let Op::FillPath { paint: Paint::Linear { transform, stops, .. }, .. } = &page_ops(&d)[2]
         else {
             panic!("no gradient");
         };
@@ -2125,12 +1809,7 @@ mod tests {
     fn preflight_reports_overset_missing_fonts_short_bleeds_and_rgb_in_cmyk() {
         let (mut d, p) = empty();
         facing(&mut d, false);
-        let Page {
-            width: w,
-            height: h,
-            bleed: b,
-            ..
-        } = *page(&d);
+        let Page { width: w, height: h, bleed: b, .. } = *page(&d);
         let bleeds = create(&mut d, &p, NewKind::Rect, [-b, -b, w + 2.0 * b, 20.0]);
         let short = create(&mut d, &p, NewKind::Rect, [0.0, 50.0, 20.0, 20.0]);
         let inside = create(&mut d, &p, NewKind::Rect, [20.0, 100.0, 20.0, 20.0]);
@@ -2144,12 +1823,8 @@ mod tests {
             hash: "0123456789abcdef".into(),
         };
         format(&mut d, &t, None, in_font(gone)).unwrap();
-        let font = Problem::MissingFont {
-            font: "Gone Sans".into(),
-        };
-        let words = SAMPLE[d.frame_range(&t).unwrap()[1]..]
-            .split_whitespace()
-            .count();
+        let font = Problem::MissingFont { font: "Gone Sans".into() };
+        let words = SAMPLE[d.frame_range(&t).unwrap()[1]..].split_whitespace().count();
         assert!(words > 0);
         assert_eq!(
             problems(&d),
@@ -2162,19 +1837,10 @@ mod tests {
         let inks = |kind| Props {
             fills: Some(vec![Fill {
                 kind,
-                stops: vec![
-                    FillStop {
-                        at: 0.0,
-                        color: process(0.0, 0.0, 0.0, 1.0),
-                    };
-                    2
-                ],
+                stops: vec![FillStop { at: 0.0, color: process(0.0, 0.0, 0.0, 1.0) }; 2],
                 ..Fill::default()
             }]),
-            effects: Some(vec![Effect {
-                kind: EffectKind::Blur,
-                ..Effect::default()
-            }]),
+            effects: Some(vec![Effect { kind: EffectKind::Blur, ..Effect::default() }]),
             ..Props::default()
         };
         let gradient = create(&mut d, &p, NewKind::Rect, [20.0, 150.0, 20.0, 20.0]);
@@ -2184,11 +1850,8 @@ mod tests {
             set(&mut d, id, rgb_fill());
         }
         assert!(!problems(&d).contains(&(gradient, Problem::Rgb)));
-        let rgb: Vec<_> = problems(&d)
-            .into_iter()
-            .filter(|i| i.1 == Problem::Rgb)
-            .map(|i| i.0)
-            .collect();
+        let rgb: Vec<_> =
+            problems(&d).into_iter().filter(|i| i.1 == Problem::Rgb).map(|i| i.0).collect();
         assert!([bleeds, short, inside, t].iter().all(|id| rgb.contains(id)));
     }
 
@@ -2204,15 +1867,7 @@ mod tests {
         assert_eq!(content(&d), "a\nb\nc\nd\te\u{18}");
         assert_eq!(problems(&d), []);
         set_text(&mut d, &t, "a 漢");
-        assert_eq!(
-            problems(&d),
-            [(
-                t,
-                Problem::MissingGlyph {
-                    character: "漢".into()
-                }
-            )]
-        );
+        assert_eq!(problems(&d), [(t, Problem::MissingGlyph { character: "漢".into() })]);
     }
 
     #[test]
@@ -2221,10 +1876,7 @@ mod tests {
         let (mut d, p) = empty();
         facing(&mut d, false);
         let solid = |color| Props {
-            fills: Some(vec![Fill {
-                color,
-                ..Fill::default()
-            }]),
+            fills: Some(vec![Fill { color, ..Fill::default() }]),
             ..Props::default()
         };
         let near = create(&mut d, &p, NewKind::Rect, [5.0, 100.0, 20.0, 20.0]);
@@ -2233,19 +1885,9 @@ mod tests {
         set(&mut d, &near, solid(process(0.0, 0.0, 0.0, 1.0)));
         set(&mut d, &red, solid(Color::Rgb(0xff0000ff)));
         set(&mut d, &dark, solid(process(1.0, 1.0, 1.0, 1.0)));
-        assert_eq!(
-            problems(&d),
-            [(near.clone(), Problem::NearTrim { distance: 5.0 })]
-        );
+        assert_eq!(problems(&d), [(near.clone(), Problem::NearTrim { distance: 5.0 })]);
         let turned = create(&mut d, &p, NewKind::Rect, [3.0, 150.0, 20.0, 20.0]);
-        set(
-            &mut d,
-            &turned,
-            Props {
-                rotation: Some(45.0),
-                ..Props::default()
-            },
-        );
+        set(&mut d, &turned, Props { rotation: Some(45.0), ..Props::default() });
         assert!(problems(&d).contains(&(turned, Problem::ShortOfBleed)));
         cmyk(&mut d);
         set(&mut d, &red, solid(Color::Rgb(0xff0000ff)));
@@ -2254,10 +1896,7 @@ mod tests {
         assert!(found.contains(&(dark.clone(), Problem::Ink { ink: 400.0 })));
         assert_eq!(found.iter().filter(|i| i.0 == near).count(), 1);
         let limit = |ink_limit| {
-            Command::SetDocument(Settings {
-                ink_limit: Some(ink_limit),
-                ..Settings::default()
-            })
+            Command::SetDocument(Settings { ink_limit: Some(ink_limit), ..Settings::default() })
         };
         d.apply(limit(400.0)).unwrap();
         assert!(!problems(&d).iter().any(|i| i.0 == dark));
@@ -2268,17 +1907,9 @@ mod tests {
     #[test]
     fn pages_rasterize_the_coverage_of_each_ink_and_the_colors_out_of_gamut() {
         let (mut d, p) = empty();
-        let Page {
-            width,
-            height,
-            bleed,
-            ..
-        } = *page(&d);
+        let Page { width, height, bleed, .. } = *page(&d);
         let solid = |color| Props {
-            fills: Some(vec![Fill {
-                color,
-                ..Fill::default()
-            }]),
+            fills: Some(vec![Fill { color, ..Fill::default() }]),
             ..Props::default()
         };
         let dark = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 72.0, 72.0]);
@@ -2310,9 +1941,7 @@ mod tests {
         assert_ne!(image[at(144.0, 0.0) * 4 + 3], 0);
         assert_eq!(image[at(0.0, 144.0) * 4 + 3], 0);
         let black = inks.image(0b01000, 400.0, false, false);
-        let [r, g, b, _] = black[at(0.0, 0.0) * 4..][..4] else {
-            unreachable!()
-        };
+        let [r, g, b, _] = black[at(0.0, 0.0) * 4..][..4] else { unreachable!() };
         assert!(r < 80 && g < 80 && b < 80);
         assert!(black[at(0.0, 144.0) * 4] > 240);
     }
@@ -2321,10 +1950,7 @@ mod tests {
     fn an_overprinting_fill_leaves_the_inks_under_it() {
         let (mut d, p) = empty();
         let fill = |color, overprint| Props {
-            fills: Some(vec![Fill {
-                color,
-                ..Fill::default()
-            }]),
+            fills: Some(vec![Fill { color, ..Fill::default() }]),
             overprint_fill: Some(overprint),
             ..Props::default()
         };
@@ -2356,19 +1982,13 @@ mod tests {
             &mut d,
             &red,
             Props {
-                fills: Some(vec![Fill {
-                    color: Color::Rgb(0xff0000ff),
-                    ..Fill::default()
-                }]),
+                fills: Some(vec![Fill { color: Color::Rgb(0xff0000ff), ..Fill::default() }]),
                 ..Props::default()
             },
         );
         let solid = |ops: Vec<Op>| {
             ops.into_iter().find_map(|op| match op {
-                Op::FillPath {
-                    paint: Paint::Solid { color, .. },
-                    ..
-                } => Some(color),
+                Op::FillPath { paint: Paint::Solid { color, .. }, .. } => Some(color),
                 _ => None,
             })
         };
@@ -2386,23 +2006,14 @@ mod tests {
         let (mut d, p) = empty();
         let a = create(&mut d, &p, NewKind::Rect, [0.0, 50.0, 20.0, 20.0]);
         let b = create(&mut d, &p, NewKind::Rect, [0.0, 50.0, 10.0, 10.0]);
-        let g = d
-            .apply(Command::Group {
-                ids: vec![b.clone()],
-                frame: false,
-            })
-            .unwrap()
-            .remove(0);
+        let g = d.apply(Command::Group { ids: vec![b.clone()], frame: false }).unwrap().remove(0);
         cmyk(&mut d);
         set(&mut d, &b, rgb_fill());
         assert!(!page(&d).children.iter().any(|n| n.hidden || n.locked));
         let before = page_ops(&d);
         let shown = problems(&d);
         assert!(shown.iter().any(|i| i.0 == b));
-        let hide = |hidden| Props {
-            hidden: Some(hidden),
-            ..Props::default()
-        };
+        let hide = |hidden| Props { hidden: Some(hidden), ..Props::default() };
         set(&mut d, &g, hide(true));
         assert!(page(&d).children[1].hidden);
         assert_eq!(items(&page_ops(&d)).len(), 1);
@@ -2425,10 +2036,7 @@ mod tests {
         let b = create(&mut d, &f, NewKind::Rect, [0.0, 0.0, 5.0, 5.0]);
         assert_eq!(hits(&d, 2.0, 2.0, 0.0), [f.clone(), b.clone()]);
         let before = page_ops(&d);
-        let lock = |locked| Props {
-            locked: Some(locked),
-            ..Props::default()
-        };
+        let lock = |locked| Props { locked: Some(locked), ..Props::default() };
         set(&mut d, &b, lock(true));
         assert_eq!(hits(&d, 2.0, 2.0, 0.0), std::slice::from_ref(&f));
         set(&mut d, &f, lock(true));
@@ -2443,10 +2051,7 @@ mod tests {
         let (mut d, p) = empty();
         let a = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 20.0, 20.0]);
         let m = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
-        d.apply(Command::Mask {
-            ids: vec![m.clone()],
-        })
-        .unwrap();
+        d.apply(Command::Mask { ids: vec![m.clone()] }).unwrap();
         let props = |hidden, locked| Props {
             hidden: Some(hidden),
             locked: Some(locked),
@@ -2464,12 +2069,7 @@ mod tests {
     fn a_layer_on_a_spread_needs_no_bleed_at_the_spine() {
         let (mut d, first) = empty();
         let left = add_page(&mut d, Some(&first));
-        let Page {
-            width: w,
-            height: h,
-            bleed: b,
-            ..
-        } = *page(&d);
+        let Page { width: w, height: h, bleed: b, .. } = *page(&d);
         create(&mut d, &left, NewKind::Rect, [-b, -b, w + b, h + 2.0 * b]);
         let top = create(&mut d, &left, NewKind::Rect, [w - 10.0, 0.0, 20.0, 10.0]);
         assert_eq!(problems(&d), [(top, Problem::ShortOfBleed)]);

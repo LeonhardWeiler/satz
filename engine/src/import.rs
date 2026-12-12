@@ -61,19 +61,8 @@ fn build(name: &str, sheets: Vec<Sheet>) -> Res<Vec<u8>> {
     let Some(first) = sheets.first() else {
         return Err(Error::NoPages);
     };
-    let mut d = Doc::blank(
-        first.width,
-        first.height,
-        sheets.len(),
-        false,
-        ColorMode::Rgb,
-    );
-    let pages: Vec<String> = d
-        .build_snapshot()
-        .pages
-        .iter()
-        .map(|p| p.id.clone())
-        .collect();
+    let mut d = Doc::blank(first.width, first.height, sheets.len(), false, ColorMode::Rgb);
+    let pages: Vec<String> = d.build_snapshot().pages.iter().map(|p| p.id.clone()).collect();
     for (i, (sheet, page)) in sheets.into_iter().zip(pages).enumerate() {
         d.apply(Command::SetPage {
             id: page.clone(),
@@ -82,11 +71,7 @@ fn build(name: &str, sheets: Vec<Sheet>) -> Res<Vec<u8>> {
             bleed: Some(0.0),
             scale: false,
         })?;
-        let title = if i == 0 {
-            name.to_string()
-        } else {
-            format!("{name} {}", i + 1)
-        };
+        let title = if i == 0 { name.to_string() } else { format!("{name} {}", i + 1) };
         let frame = create(
             &mut d,
             &page,
@@ -123,14 +108,7 @@ fn build(name: &str, sheets: Vec<Sheet>) -> Res<Vec<u8>> {
                         .remove(0);
                     if crop != [x, y, w, h] {
                         let [x, y, w, h] = crop.map(f64::from);
-                        d.apply(Command::SetFrame {
-                            id,
-                            x,
-                            y,
-                            w,
-                            h,
-                            crop: true,
-                        })?;
+                        d.apply(Command::SetFrame { id, x, y, w, h, crop: true })?;
                     }
                 }
             }
@@ -152,11 +130,7 @@ fn create(d: &mut Doc, parent: &str, kind: NewKind, [x, y, w, h]: [f32; 4]) -> R
 }
 
 fn set(d: &mut Doc, id: &str, props: Props) -> Res<()> {
-    d.apply(Command::Set {
-        id: id.into(),
-        props,
-    })
-    .map(|_| ())
+    d.apply(Command::Set { id: id.into(), props }).map(|_| ())
 }
 
 fn shape(d: &mut Doc, parent: &str, s: Shape) -> Res<()> {
@@ -202,12 +176,7 @@ pub(crate) fn rgba([r, g, b, a]: [u8; 4]) -> Color {
 }
 
 pub(crate) fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<FillStop>) -> Fill {
-    Fill {
-        kind,
-        stops,
-        transform,
-        ..Fill::default()
-    }
+    Fill { kind, stops, transform, ..Fill::default() }
 }
 
 pub(crate) fn then([a, b, c, d, e, f]: [f32; 6], [p, q, r, s, t, u]: [f32; 6]) -> [f32; 6] {
@@ -226,22 +195,13 @@ fn scale([a, b, c, d, ..]: [f32; 6]) -> f32 {
 }
 
 fn svg(bytes: &[u8]) -> Res<Sheet> {
-    let options = usvg::Options {
-        dpi: 72.0,
-        ..Default::default()
-    };
-    let tree = usvg::Tree::from_data(bytes, &options).map_err(|e| Error::NotAnSvg {
-        message: e.to_string(),
-    })?;
+    let options = usvg::Options { dpi: 72.0, ..Default::default() };
+    let tree = usvg::Tree::from_data(bytes, &options)
+        .map_err(|e| Error::NotAnSvg { message: e.to_string() })?;
     let mut items = Vec::new();
     svg_group(tree.root(), 1.0, &mut items);
     let size = tree.size();
-    Ok(Sheet {
-        name: None,
-        width: size.width().into(),
-        height: size.height().into(),
-        items,
-    })
+    Ok(Sheet { name: None, width: size.width().into(), height: size.height().into(), items })
 }
 
 fn affine(t: usvg::Transform) -> [f32; 6] {
@@ -344,10 +304,7 @@ fn svg_paint(p: &usvg::Paint, alpha: f32, t: [f32; 6]) -> Option<Fill> {
             .map(|s| {
                 let c = s.color();
                 let a = byte(s.opacity().get() * alpha);
-                FillStop {
-                    at: s.offset().get(),
-                    color: rgba([c.red, c.green, c.blue, a]),
-                }
+                FillStop { at: s.offset().get(), color: rgba([c.red, c.green, c.blue, a]) }
             })
             .collect()
     };
@@ -356,29 +313,19 @@ fn svg_paint(p: &usvg::Paint, alpha: f32, t: [f32; 6]) -> Option<Fill> {
         usvg::Paint::LinearGradient(g) => {
             let (dx, dy) = (g.x2() - g.x1(), g.y2() - g.y1());
             let base = [dx, dy, -dy, dx, g.x1(), g.y1()];
-            gradient(
-                FillKind::Linear,
-                then(t, then(affine(g.transform()), base)),
-                stops(g.stops()),
-            )
+            gradient(FillKind::Linear, then(t, then(affine(g.transform()), base)), stops(g.stops()))
         }
         usvg::Paint::RadialGradient(g) => {
             let r = g.r().get();
             let base = [r, 0.0, 0.0, r, g.cx(), g.cy()];
-            gradient(
-                FillKind::Radial,
-                then(t, then(affine(g.transform()), base)),
-                stops(g.stops()),
-            )
+            gradient(FillKind::Radial, then(t, then(affine(g.transform()), base)), stops(g.stops()))
         }
         usvg::Paint::Pattern(_) => return None,
     })
 }
 
 fn pdf(bytes: &[u8]) -> Res<Vec<Sheet>> {
-    let pdf = Pdf::new(bytes.to_vec()).map_err(|e| Error::NotAPdf {
-        message: format!("{e:?}"),
-    })?;
+    let pdf = Pdf::new(bytes.to_vec()).map_err(|e| Error::NotAPdf { message: format!("{e:?}") })?;
     let cache = InterpreterCache::new();
     let mut sheets = Vec::new();
     for page in pdf.pages().iter() {
@@ -391,18 +338,9 @@ fn pdf(bytes: &[u8]) -> Res<Vec<Sheet>> {
             page.xref(),
             InterpreterSettings::default(),
         );
-        let mut dev = Sink {
-            items: Vec::new(),
-            groups: vec![],
-            clips: vec![],
-        };
+        let mut dev = Sink { items: Vec::new(), groups: vec![], clips: vec![] };
         interpret_page(page, &mut ctx, &mut dev);
-        sheets.push(Sheet {
-            name: None,
-            width: w.into(),
-            height: h.into(),
-            items: dev.items,
-        });
+        sheets.push(Sheet { name: None, width: w.into(), height: h.into(), items: dev.items });
     }
     Ok(sheets)
 }
@@ -444,28 +382,15 @@ fn shading(p: &hayro_interpret::pattern::ShadingPattern, alpha: f32) -> Option<F
             let at = i as f32 / 8.0;
             function.eval(&[t0 + at * (t1 - t0)], &mut out)?;
             Some(FillStop {
-                at: if *axial {
-                    at
-                } else {
-                    (a + at * (d - a)) / d.max(f32::EPSILON)
-                },
-                color: rgba(
-                    p.shading
-                        .color_space
-                        .to_rgba(&out, alpha * p.opacity)
-                        .to_rgba8(),
-                ),
+                at: if *axial { at } else { (a + at * (d - a)) / d.max(f32::EPSILON) },
+                color: rgba(p.shading.color_space.to_rgba(&out, alpha * p.opacity).to_rgba8()),
             })
         })
         .collect::<Option<Vec<_>>>()?;
     let m = coeffs(p.matrix);
     Some(if *axial {
         let (dx, dy) = (a - x0, b - y0);
-        gradient(
-            FillKind::Linear,
-            then(m, [dx, dy, -dy, dx, *x0, *y0]),
-            stops,
-        )
+        gradient(FillKind::Linear, then(m, [dx, dy, -dy, dx, *x0, *y0]), stops)
     } else {
         gradient(FillKind::Radial, then(m, [*d, 0.0, 0.0, *d, *b, *c]), stops)
     })
@@ -477,23 +402,12 @@ impl Sink {
     }
 
     fn blend(&self, mode: BlendMode) -> Blend {
-        let mode = self
-            .groups
-            .iter()
-            .map(|g| g.1)
-            .chain([mode])
-            .rfind(|&m| m != BlendMode::Normal);
-        BLENDS
-            .get(mode.unwrap_or_default() as usize)
-            .copied()
-            .unwrap_or(Blend::Normal)
+        let mode = self.groups.iter().map(|g| g.1).chain([mode]).rfind(|&m| m != BlendMode::Normal);
+        BLENDS.get(mode.unwrap_or_default() as usize).copied().unwrap_or(Blend::Normal)
     }
 
     fn clip_box(&self) -> Option<Rect> {
-        self.clips
-            .iter()
-            .map(|c| c.0.bounding_box())
-            .reduce(|a, b| a.intersect(b))
+        self.clips.iter().map(|c| c.0.bounding_box()).reduce(|a, b| a.intersect(b))
     }
 
     fn shape(&mut self, mut path: BezPath, props: &DrawProps, mode: &DrawMode) {
@@ -522,10 +436,7 @@ impl Sink {
                 let Ok(cut) = binary_op(&path, c, FillRule::NonZero, BinaryOp::Intersection) else {
                     return;
                 };
-                path = cut
-                    .contours()
-                    .flat_map(|c| c.path.elements().to_vec())
-                    .collect();
+                path = cut.contours().flat_map(|c| c.path.elements().to_vec()).collect();
             }
         }
         let paint = || vec![paint.clone()];
@@ -577,10 +488,7 @@ impl<'a> Device<'a> for Sink {
         for g in run.glyphs() {
             match &**g {
                 Glyph::Outline(o) => out.extend(
-                    (props.transform * g.transform() * o.outline())
-                        .elements()
-                        .iter()
-                        .copied(),
+                    (props.transform * g.transform() * o.outline()).elements().iter().copied(),
                 ),
                 Glyph::Type3(t) => t.interpret(self, props.transform, g.transform(), &props.paint),
             }
@@ -609,17 +517,13 @@ impl<'a> Device<'a> for Sink {
                     ImageData::Rgb(d) => d.data.as_chunks::<3>().0.to_vec(),
                     ImageData::Luma(d) => d.data.iter().map(|&v| [v; 3]).collect(),
                 };
-                let alpha = alpha
-                    .filter(|a| a.width == iw && a.height == ih)
-                    .map(|a| a.data);
+                let alpha = alpha.filter(|a| a.width == iw && a.height == ih).map(|a| a.data);
                 let rgba: Vec<u8> = rgb
                     .iter()
                     .enumerate()
                     .flat_map(|(i, [r, g, b])| {
-                        let a = alpha
-                            .as_ref()
-                            .and_then(|a| a.get(i))
-                            .map_or(255.0, |&a| f32::from(a));
+                        let a =
+                            alpha.as_ref().and_then(|a| a.get(i)).map_or(255.0, |&a| f32::from(a));
                         [*r, *g, *b, (a * opacity).round() as u8]
                     })
                     .collect();
@@ -682,17 +586,12 @@ mod tests {
         assert_eq!(pages[0].2.len(), 4);
         let d = Doc::load(&bytes).unwrap();
         let s = d.build_snapshot();
-        let Kind::Frame { children, .. } = &s.pages[0].children[0].kind else {
-            panic!()
-        };
+        let Kind::Frame { children, .. } = &s.pages[0].children[0].kind else { panic!() };
         assert_eq!(s.pages[0].children[0].name, "logo");
         let [rect, circle, path, image] = [0, 1, 2, 3].map(|i| &children[i]);
         assert_eq!([rect.x, rect.y, rect.w, rect.h], [10.0, 10.0, 80.0, 80.0]);
         assert_eq!(rect.style.fills[0].kind, FillKind::Linear);
-        assert_eq!(
-            rect.style.fills[0].transform,
-            [1.0, 0.0, -0.0, 1.0, 0.0, 0.0]
-        );
+        assert_eq!(rect.style.fills[0].transform, [1.0, 0.0, -0.0, 1.0, 0.0, 0.0]);
         assert!(
             (circle.x - 110.0).abs() < 0.01 && (circle.w - 80.0).abs() < 0.01,
             "{} {} {}",
@@ -704,10 +603,7 @@ mod tests {
         assert_eq!(circle.style.stroke_weight, 2.0);
         assert_eq!(path.style.fills[0].kind, FillKind::Radial);
         assert_eq!((path.style.join, path.style.cap), (Join::Round, Cap::Round));
-        assert_eq!(
-            [image.x, image.y, image.w, image.h],
-            [150.0, 10.0, 20.0, 20.0]
-        );
+        assert_eq!([image.x, image.y, image.w, image.h], [150.0, 10.0, 20.0, 20.0]);
         assert_eq!(image.style.fills[0].kind, FillKind::Image);
     }
 
@@ -722,10 +618,7 @@ mod tests {
                 format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"/>"#);
             let pages = layers(&import(svg.as_bytes(), "a.svg").unwrap());
             let (pw, ph) = (pages[0].0, pages[0].1);
-            assert!(
-                (pw - pt.0).abs() < 0.01 && (ph - pt.1).abs() < 0.01,
-                "{w} {h}: {pw} {ph}"
-            );
+            assert!((pw - pt.0).abs() < 0.01 && (ph - pt.1).abs() < 0.01, "{w} {h}: {pw} {ph}");
         }
     }
 
@@ -760,9 +653,7 @@ mod tests {
         );
         assert_eq!(
             import(b"%PDF-", "a.pdf").err(),
-            Some(Error::NotAPdf {
-                message: "Invalid".into()
-            })
+            Some(Error::NotAPdf { message: "Invalid".into() })
         );
         assert_eq!(import(b"", "a.txt").err(), Some(Error::NotImportable));
     }
