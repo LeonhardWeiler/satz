@@ -49,6 +49,7 @@ mod palette;
 mod story;
 mod table;
 mod toc;
+mod turn;
 
 pub use align::Alignment;
 pub use anchor::Anchoring;
@@ -224,6 +225,15 @@ pub enum Command {
         ids: Vec<String>,
         vertical: bool,
         gap: f64,
+    },
+    Turn {
+        ids: Vec<String>,
+        by: f64,
+        about: [f64; 2],
+    },
+    Rotate {
+        ids: Vec<String>,
+        to: f64,
     },
     FillArea {
         id: String,
@@ -1848,6 +1858,8 @@ impl Doc {
             Command::Boolean { ids, op } => self.boolean(&ids, op),
             Command::Align { ids, how } => self.align(&ids, how),
             Command::Space { ids, vertical, gap } => self.space(&ids, vertical, gap),
+            Command::Turn { ids, by, about } => self.turn_by(&ids, by, about),
+            Command::Rotate { ids, to } => self.rotate(&ids, to),
             Command::FillArea { id, x, y } => self.fill_area(&id, x, y),
             Command::Delete { ids } => self.delete(&ids),
             Command::Group { ids, frame } => {

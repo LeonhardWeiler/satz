@@ -4,7 +4,6 @@ import { textSizing, type Command, type Props, type Container, type Modes, type 
 import type { Previewed } from './exportProtocol'
 import type { Handle } from './file'
 import { penPath, type Anchor } from './pen'
-import { spin } from './handles'
 import type { Box } from './renderer'
 import { index, type Entry } from './select'
 import { contours, toPath, type At, type Contour } from './vector'
@@ -63,6 +62,8 @@ const verbs: Record<Command['type'], string> = {
   boolean: 'combine the shapes',
   align: 'align the layers',
   space: 'space the layers',
+  turn: 'rotate',
+  rotate: 'rotate',
   fillArea: 'fill the area',
   delete: 'delete the layers',
   group: 'group the layers',
@@ -281,24 +282,9 @@ export class Editor {
     return { x: a * x + b * y, y: c * x + d * y }
   }
 
-  turn(nodes: Node[], degrees: number, c: Point) {
-    for (const n of nodes) {
-      if (n.kind === 'group') {
-        this.turn(n.children, degrees, c)
-        continue
-      }
-      const at = { x: c.x - this.dx(n.id), y: c.y }
-      const line = ends(n)
-      if (line) {
-        const [a, b] = [spin(line[0], degrees, at), spin(line[1], degrees, at)]
-        this.apply({ type: 'setPath', id: n.id, path: [0, a.x, a.y, 1, b.x, b.y] })
-        continue
-      }
-      const m = spin({ x: n.x + n.w / 2, y: n.y + n.h / 2 }, degrees, at)
-      const rotation = (((n.rotation + degrees) % 360) + 360) % 360
-      this.apply({ type: 'set', id: n.id, rotation })
-      this.apply({ type: 'setFrame', id: n.id, x: m.x - n.w / 2, y: m.y - n.h / 2, w: n.w, h: n.h })
-    }
+  turn(ids: string[], degrees: number, c: Point) {
+    const [first] = ids
+    if (first) this.apply({ type: 'turn', ids, by: degrees, about: [c.x - this.dx(first), c.y] })
   }
 
   private index() {

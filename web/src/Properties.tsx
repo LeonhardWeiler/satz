@@ -298,25 +298,7 @@ export function Properties({ editor }: { editor: Editor }) {
                   <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
                   {bindable('h', 'H', 'H', <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />)}
                 </div>
-                <Field
-                  label={<Icon name="angle" />}
-                  title="Rotation"
-                  unit="°"
-                  min={-Infinity}
-                  reset={0}
-                  value={same(turnOf)}
-                  onCommit={(v) =>
-                    editor.batch(() => {
-                      for (const n of nodes) {
-                        if (n.kind !== 'group') editor.apply({ type: 'set', id: n.id, rotation: ((v % 360) + 360) % 360 })
-                        else {
-                          const b = editor.shown(n)
-                          editor.turn([n], v - (turnOf(n) ?? 0), { x: b.x + b.w / 2, y: b.y + b.h / 2 })
-                        }
-                      }
-                    })
-                  }
-                />
+                <Field label={<Icon name="angle" />} title="Rotation" unit="°" min={-Infinity} reset={0} value={same(turnOf)} onCommit={(v) => editor.apply({ type: 'rotate', ids: nodes.map((n) => n.id), to: v % 360 })} />
               </>
             )}
             {sided &&

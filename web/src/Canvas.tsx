@@ -1233,7 +1233,11 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       } else if (drag.kind === 'rotate') {
         let by = angle(drag.c, p) - drag.from
         if (e.shiftKey) by = Math.round(by / 15) * 15
-        editor.turn(drag.nodes, by, drag.c)
+        editor.turn(
+          drag.nodes.map((n) => n.id),
+          ((((by - drag.by) % 360) + 540) % 360) - 180,
+          drag.c,
+        )
         drag.by = by
         canvas.style.cursor = cursorOf(drag.handle, drag.turn + by)
       } else if (drag.kind === 'gap') {
