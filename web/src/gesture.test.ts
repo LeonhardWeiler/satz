@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { drawTo, gapAt, moveEnd, panImage, rotate, round } from './gesture'
+import { drawTo, gapAt, moveBy, moveEnd, panImage, rotate, round } from './gesture'
 import type { Node } from './model'
 
 test('a rotate drag turns by the change since the last move about the centre on its page', () => {
@@ -56,4 +56,14 @@ test('an image drag moves the image inside its frame by the share of the frame, 
   expect(c).toEqual({ type: 'set', id: 'i', fills: [{ type: 'image', transform: [1, 0, 0, 1, 0.1, 0.1] }, { type: 'solid' }] })
   const turned = panImage({ start: { x: 0, y: 0 }, node, turn: 90 }, { x: 10, y: 0 })
   expect(turned.type === 'set' && turned.fills?.[0]?.type === 'image' && turned.fills[0].transform[5]).toBeCloseTo(0.2)
+})
+
+test('a move drag locks an axis with shift and snaps to a line within the tolerance', () => {
+  const box = { x: 0, y: 0, w: 10, h: 10 }
+  const lines = { x: [{ at: 50, from: 0, to: 100 }], y: [] }
+  const m = { box, lines, others: [], free: true, tolerance: 2 }
+  expect(moveBy(m, { x: 39, y: 3 }, false)).toMatchObject({ dx: 40, dy: 3 })
+  expect(moveBy(m, { x: 39, y: 3 }, true)).toMatchObject({ dx: 40, dy: 0 })
+  expect(moveBy({ ...m, free: false }, { x: 39, y: 3 }, false)).toMatchObject({ dx: 39, dy: 3, guides: [] })
+  expect(moveBy(m, { x: 30, y: 3 }, false).dx).toBe(30)
 })
