@@ -137,6 +137,10 @@ pub enum Command {
         range: [usize; 2],
         text: String,
     },
+    ReplaceAll {
+        ranges: Vec<Caret>,
+        text: String,
+    },
     Format {
         id: String,
         range: Option<[usize; 2]>,
@@ -1760,6 +1764,7 @@ impl Doc {
             Command::EditText { id, range, text } => {
                 self.edit_text(&id, range, &story::clean(&text))
             }
+            Command::ReplaceAll { ranges, text } => self.replace_all(&ranges, &story::clean(&text)),
             Command::Format { id, range, props } => self.format(&id, range, &props),
             Command::ScaleText { id, by } => {
                 self.scale_text(self.node(&id)?, by)?;
