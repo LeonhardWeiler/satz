@@ -765,6 +765,7 @@ pub struct Doc {
     changed: Arc<Mutex<Option<HashSet<TreeID>>>>,
     kinds: Arc<Mutex<HashMap<TreeID, NodeKind>>>,
     painted: RefCell<Option<Rc<Palette>>>,
+    keys: RefCell<HashMap<String, PrintKey>>,
     _changes: Subscription,
     sheets: RefCell<Sheets>,
     reflowed: RefCell<Option<HashSet<TreeID>>>,
@@ -784,6 +785,8 @@ fn today() -> [u32; 3] {
         [1970, 1, 1]
     }
 }
+
+type PrintKey = (Vec<Option<Rc<Page>>>, String, u64);
 
 type Sheets = (Rc<HashMap<TreeID, Flow>>, HashMap<TreeID, Rc<Page>>);
 
@@ -1087,6 +1090,7 @@ impl Doc {
             changed,
             kinds,
             painted: RefCell::new(None),
+            keys: RefCell::default(),
             _changes: changes,
             sheets: RefCell::default(),
             reflowed: RefCell::default(),
@@ -1594,8 +1598,6 @@ impl Doc {
         self.version = format!("{:?}", self.doc.oplog_frontiers());
         Ok(out)
     }
-
-    #[cfg(feature = "io")]
     pub(crate) fn batch<R>(&mut self, f: impl FnOnce(&mut Doc) -> Res<R>) -> Res<R> {
         self.batched = true;
         let out = f(self);

@@ -3,8 +3,9 @@ export type Out = { pages: number[]; title: string } & ({ type: 'application/pdf
 type Source = { bytes: Uint8Array; name: string }
 export type Sheet = { page: string; width: number; height: number; image: Uint8Array; coverage: Float32Array }
 export type Previewed = { ppi: number; sheets: Sheet[]; spots: string[]; max: number[]; highest: number }
+export type Printed = { id: string; key: bigint; job: Uint8Array | null }
 
-export type Task = { kind: 'preview'; preview: Preview } | { kind: 'out'; out: Out } | { kind: 'source'; source: Source }
-export type Replies = { preview: Previewed; out: { file: Uint8Array }; source: { file: Uint8Array } }
-export type Request = Task & { doc: Uint8Array | null; fonts: Uint8Array[]; images: Uint8Array[] }
+export type Task = { kind: 'preview'; preview: Preview; printed: Printed[] } | { kind: 'out'; out: Out; jobs: Uint8Array[]; names: string[]; files: Uint8Array[] } | { kind: 'source'; source: Source }
+export type Replies = { preview: Previewed; out: { file: Uint8Array }; source: { parts: Uint8Array[] } }
+export type Request = Task & { fonts: [number, Uint8Array][]; images: Uint8Array[]; keep: string[]; profile?: Uint8Array | null }
 export type Reply = Replies[Task['kind']] | { error: string }

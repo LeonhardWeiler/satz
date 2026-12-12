@@ -235,6 +235,8 @@ pub enum Blend {
 macro_rules! blend_modes {
     ($($mode:ident)*) => {
         impl Blend {
+            pub const ALL: [Blend; 16] = [Blend::Normal, $(Blend::$mode,)*];
+
             pub fn krilla(self) -> krilla::blend::BlendMode {
                 match self {
                     Blend::Normal => krilla::blend::BlendMode::Normal,

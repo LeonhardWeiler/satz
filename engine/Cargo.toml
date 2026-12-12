@@ -10,6 +10,7 @@ doctest = false
 
 [features]
 default = ["io"]
+worker = ["io"]
 io = ["dep:crc32fast", "dep:hayro-interpret", "dep:ruzstd", "dep:usvg"]
 
 [dependencies]

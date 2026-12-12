@@ -223,6 +223,7 @@ struct Cms {
     lut: OnceCell<[[u8; 256]; 3]>,
     black: OnceCell<[f32; 3]>,
     rgb: RefCell<HashMap<[u32; 4], [f32; 3]>>,
+    key: OnceCell<String>,
 }
 
 fn made<T, E>(cell: &OnceCell<T>, make: impl FnOnce() -> Result<T, E>) -> Res<&T> {
@@ -256,6 +257,7 @@ impl Cms {
             lut: OnceCell::new(),
             black: OnceCell::new(),
             rgb: RefCell::default(),
+            key: OnceCell::new(),
         };
         if icc != FOGRA51 {
             c.to_srgb()?;
@@ -372,6 +374,16 @@ pub fn use_profile(icc: Option<&[u8]>) -> bool {
 
 pub fn hash_profile(h: &mut impl std::hash::Hasher) {
     std::hash::Hash::hash(&cms().icc, h);
+}
+
+pub fn profile_key() -> String {
+    let c = cms();
+    c.key.get_or_init(|| crate::content_hash(&c.icc)).clone()
+}
+
+pub fn custom_profile() -> Option<Vec<u8>> {
+    let c = cms();
+    (c.icc != FOGRA51).then(|| c.icc.clone())
 }
 
 #[cfg(feature = "io")]

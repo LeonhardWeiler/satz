@@ -11,32 +11,32 @@ it('once caches a result and retries after a rejection', async () => {
   expect(calls).toBe(2)
 })
 
-it('export sends added fonts once and a linked image again once it left the document and came back', async () => {
-  const sent: [number[], string[]][] = []
+it('export sends added fonts once and an image again once it left the document and came back', async () => {
+  const sent: [number[], string[], string[]][] = []
   vi.stubGlobal(
     'Worker',
     class {
       onmessage?: (e: { data: object }) => void
-      postMessage(m: { fonts: Uint8Array[]; images: Uint8Array[] }) {
-        sent.push([m.fonts.map((f) => f[0]!), m.images.map((i) => new TextDecoder().decode(i))])
+      postMessage(m: { fonts: [number, Uint8Array][]; images: Uint8Array[]; keep: string[] }) {
+        sent.push([m.fonts.map(([id, f]) => id + f[0]!), m.images.map((i) => new TextDecoder().decode(i)), m.keep])
         queueMicrotask(() => this.onmessage!({ data: { file: new Uint8Array() } }))
       }
     },
   )
-  let links = {}
+  let images = {}
   const editor = {
     get snapshot() {
-      return { links, images: { a: {} } }
+      return { images, pages: [{ id: 'p' }] }
     },
-    engine: { fontsAdded: () => 5, fontsBundled: () => 4, font: (i: number) => Uint8Array.of(i), version: () => '', versionVector: () => new Uint8Array(), updates: () => new Uint8Array(), imageFile: (h: string) => new TextEncoder().encode(h) },
+    engine: { fontsAdded: () => 5, fontsBundled: () => 4, font: (i: number) => Uint8Array.of(i), imageFile: (h: string) => new TextEncoder().encode(h), profileKey: () => 'k', profile: () => undefined, print: () => new Uint8Array() },
   } as unknown as Editor
-  for (const l of [{ a: 'a.png' }, {}, { a: 'a.png' }]) {
-    links = l
+  for (const i of [{ a: 'RGB' }, {}, { a: 'RGB' }]) {
+    images = i
     await exportFile(editor, { type: 'application/pdf', pages: [0], title: '' })
   }
   expect(sent).toEqual([
-    [[4], ['a']],
-    [[], []],
-    [[], ['a']],
+    [[8], ['a'], ['a']],
+    [[], [], []],
+    [[], ['a'], ['a']],
   ])
 })
