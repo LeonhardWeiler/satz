@@ -1,0 +1,41 @@
+import { expect, test } from 'vite-plus/test'
+import { gapAt, moveEnd, rotate, round } from './gesture'
+
+test('a rotate drag turns by the change since the last move about the centre on its page', () => {
+  const drag = { c: { x: 110, y: 50 }, from: 0, by: 0, ids: ['a'], dx: 100 }
+  expect(rotate(drag, { x: 110, y: 0 }, false)).toEqual({ by: 90, command: { type: 'turn', ids: ['a'], by: 90, about: [10, 50] } })
+  expect(rotate({ ...drag, by: 90 }, { x: 110, y: 0 }, false).command).toBeNull()
+  const across = rotate({ ...drag, by: 170 }, { x: 60, y: 51 }, false).command
+  expect(across?.type === 'turn' && across.by).toBeCloseTo(11.15, 1)
+  expect(rotate(drag, { x: 160, y: 40 }, true).by).toBe(15)
+})
+
+test('a radius drag rounds one corner with ctrl and all of them without, within half the box', () => {
+  const drag = { start: { x: 0, y: 0 }, id: 'r', box: { w: 40, h: 20 }, radii: [2, 2, 2, 2], index: 0, turn: 0 }
+  expect(round(drag, { x: 6, y: 6 }, false)).toEqual({ type: 'set', id: 'r', radius: 8, corners: [] })
+  expect(round(drag, { x: 100, y: 100 }, true)).toEqual({ type: 'set', id: 'r', corners: [10, 2, 2, 2] })
+  expect(round(drag, { x: -100, y: -100 }, false)).toMatchObject({ radius: 0 })
+})
+
+test('a line end follows the pointer, snaps to 45 degrees with shift and lands on its page', () => {
+  const drag = {
+    start: { x: 100, y: 0 },
+    id: 'l',
+    ends: [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ] as [{ x: number; y: number }, { x: number; y: number }],
+    index: 1 as const,
+    dx: 0,
+  }
+  expect(moveEnd(drag, { x: 50, y: 30 }, false)).toEqual({ type: 'setPath', id: 'l', path: [0, 0, 0, 1, 50, 30] })
+  const [, , , , x = 0, y = 0] = (moveEnd(drag, { x: 100, y: 10 }, true) as { path: number[] }).path
+  expect(y).toBeCloseTo(0)
+  expect(x).toBeCloseTo(Math.hypot(100, 10))
+  expect(moveEnd({ ...drag, dx: 20 }, { x: 100, y: 0 }, false)).toMatchObject({ path: [0, -20, 0, 1, 80, 0] })
+})
+
+test('a gap drag never goes below zero', () => {
+  expect(gapAt(4, 'x', { x: 0, y: 0 }, { x: 6, y: 9 })).toBe(10)
+  expect(gapAt(4, 'y', { x: 0, y: 0 }, { x: 6, y: -9 })).toBe(0)
+})

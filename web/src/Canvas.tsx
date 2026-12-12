@@ -18,6 +18,7 @@ import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
+import { angle, gapAt, moveEnd, rotate, round, snap45 } from './gesture'
 import './Canvas.css'
 
 const DRAG = 3
@@ -81,16 +82,6 @@ type Drag =
   | { kind: 'swap'; id: string; at: Point }
   | { kind: 'image'; start: Point; node: Node; turn: number }
   | { kind: 'guide'; axis: 'x' | 'y'; id: string; dx: number; index: number; grouped: boolean }
-
-function angle(c: Point, p: Point) {
-  return (Math.atan2(c.y - p.y, p.x - c.x) * 180) / Math.PI
-}
-
-function snap45(dx: number, dy: number) {
-  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
-  const d = Math.hypot(dx, dy)
-  return [Math.cos(a) * d, Math.sin(a) * d] as const
-}
 
 const RULER = 20
 
@@ -1231,34 +1222,18 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       } else if (drag.kind === 'knot') {
         editor.setKnots(shift(drag.cs, drag.at, drag.part, p.x - drag.start.x, p.y - drag.start.y), editor.vector?.at)
       } else if (drag.kind === 'rotate') {
-        let by = angle(drag.c, p) - drag.from
-        if (e.shiftKey) by = Math.round(by / 15) * 15
-        editor.turn(
-          drag.nodes.map((n) => n.id),
-          ((((by - drag.by) % 360) + 540) % 360) - 180,
-          drag.c,
-        )
+        const ids = drag.nodes.map((n) => n.id)
+        const { by, command } = rotate({ ...drag, ids, dx: editor.dx(ids[0] ?? '') }, p, e.shiftKey)
+        if (command) editor.apply(command)
         drag.by = by
         canvas.style.cursor = cursorOf(drag.handle, drag.turn + by)
       } else if (drag.kind === 'gap') {
         const { row, index, start } = drag
-        setGap(editor, row, Math.max(0, (row.gaps[index] ?? 0) + p[row.axis] - start[row.axis]))
+        setGap(editor, row, gapAt(row.gaps[index] ?? 0, row.axis, start, p))
       } else if (drag.kind === 'radius') {
-        const { box: b, index: i } = drag
-        const [sx, sy] = [i === 1 || i === 2 ? -1 : 1, i < 2 ? 1 : -1]
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const r = Math.max(0, Math.min((drag.radii[i] ?? 0) + (d.x * sx + d.y * sy) / 2, b.w / 2, b.h / 2))
-        const corners = drag.radii.map((v, j) => (j === i ? r : v))
-        editor.apply({ type: 'set', id: drag.id, ...(e.ctrlKey || e.metaKey ? { corners } : { radius: r, corners: [] }) })
+        editor.apply(round(drag, p, e.ctrlKey || e.metaKey))
       } else if (drag.kind === 'end') {
-        const [from, fixed] = drag.index ? [drag.ends[1], drag.ends[0]] : drag.ends
-        let dx = from.x + p.x - drag.start.x - fixed.x
-        let dy = from.y + p.y - drag.start.y - fixed.y
-        if (e.shiftKey) [dx, dy] = snap45(dx, dy)
-        const moved = { x: fixed.x + dx, y: fixed.y + dy }
-        const [a, b] = drag.index ? [fixed, moved] : [moved, fixed]
-        const off = editor.dx(drag.id)
-        editor.apply({ type: 'setPath', id: drag.id, path: [0, a.x - off, a.y, 1, b.x - off, b.y] })
+        editor.apply(moveEnd({ ...drag, dx: editor.dx(drag.id) }, p, e.shiftKey))
       } else {
         const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
         const { box: b, handle: h, snaps, own } = drag
