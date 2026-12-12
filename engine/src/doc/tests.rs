@@ -1052,6 +1052,10 @@ fn a_file_with_a_value_no_command_takes_is_not_opened() {
             Error::OutOfRange { what: "stroke weight", lo: 0.0, hi: MAX_LENGTH },
         ),
         ((&r, "w", 1e300), Error::OutOfRange { what: "width", lo: 0.0, hi: MAX_LENGTH }),
+        (
+            (&r, "strokeWeight", f64::NAN),
+            Error::OutOfRange { what: "stroke weight", lo: 0.0, hi: MAX_LENGTH },
+        ),
         ((&p, "height", 1e308), Error::OutOfRange { what: "page height", lo: 1.0, hi: MAX_PAGE }),
     ] {
         let d = Doc::load(&d.save()).unwrap();
