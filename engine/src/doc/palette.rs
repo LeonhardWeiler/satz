@@ -69,7 +69,7 @@ impl Doc {
                 Some(Value::Font(f)) if prop == "font" => {
                     let f = loro(f)?;
                     if value(&m, "font").as_ref() != Some(&f) {
-                        m.insert("font", f).map_err(err)?;
+                        m.insert("font", f)?;
                     }
                     continue;
                 }
@@ -85,7 +85,7 @@ impl Doc {
                 "w" => frame[2] = v,
                 "h" => frame[3] = v,
                 _ if num(&m, &prop) != v => {
-                    m.insert(&prop, v).map_err(err)?;
+                    m.insert(&prop, v)?;
                 }
                 _ => {}
             }
@@ -131,9 +131,9 @@ impl Doc {
                 "columnRule",
             ] {
                 let Some(v) = value(&m, key) else { continue };
-                let mut v = serde_json::to_value(v).map_err(err)?;
+                let mut v = serde_json::to_value(v)?;
                 if map_colors(&mut v, &|c| f(c, &s)) {
-                    m.insert(key, loro(v)?).map_err(err)?;
+                    m.insert(key, loro(v)?)?;
                 }
             }
             let Ok(t) = self.own_text(id) else {
@@ -152,7 +152,7 @@ impl Doc {
                     };
                     let mut v = serde_json::json!({ key: v });
                     if map_colors(&mut v, &|c| f(c, &s)) {
-                        t.mark_utf16(r.clone(), key, loro(&v[key])?).map_err(err)?;
+                        t.mark_utf16(r.clone(), key, loro(&v[key])?)?;
                     }
                 }
             }
@@ -191,9 +191,9 @@ impl Doc {
             if !s.bindings.values().any(|v| v == id) {
                 continue;
             }
-            let mut v = serde_json::to_value(s).map_err(err)?;
+            let mut v = serde_json::to_value(s)?;
             v.as_object_mut().unwrap().extend(s.values(&first));
-            let mut s: TextStyle = serde_json::from_value(v).map_err(err)?;
+            let mut s: TextStyle = serde_json::from_value(v)?;
             s.bindings.retain(|_, v| v != id);
             self.put("textStyles", Some(j), s)?;
         }
@@ -206,7 +206,7 @@ impl Doc {
             let len = modes.len();
             modes.retain(|c, m| !f(c, m));
             if modes.len() < len {
-                self.meta(n).insert(MODES, loro(modes)?).map_err(err)?;
+                self.meta(n).insert(MODES, loro(modes)?)?;
             }
             Ok(())
         })
@@ -221,9 +221,7 @@ impl Doc {
         let n = bindings.len();
         bindings.retain(|p, _| !drop(p));
         if bindings.len() < n {
-            self.meta(id)
-                .insert(BINDINGS, loro(bindings)?)
-                .map_err(err)?;
+            self.meta(id).insert(BINDINGS, loro(bindings)?)?;
         }
         Ok(())
     }
@@ -376,7 +374,7 @@ impl Doc {
                 self.put("variables", Some(j), v)?;
             }
         }
-        self.doc.get_list("swatches").delete(i, 1).map_err(err)?;
+        self.doc.get_list("swatches").delete(i, 1)?;
         Ok(vec![])
     }
 
@@ -393,7 +391,7 @@ impl Doc {
             self.delete_variable(&v.id)?;
         }
         self.forget_modes(|c, _| c == id)?;
-        self.doc.get_list("collections").delete(i, 1).map_err(err)?;
+        self.doc.get_list("collections").delete(i, 1)?;
         Ok(vec![])
     }
 
@@ -541,7 +539,7 @@ impl Doc {
             }
         }
         if let Ok((i, mut s)) = self.find::<TextStyle>("textStyles", id) {
-            let own = serde_json::to_value(&s.attrs).map_err(err)?;
+            let own = serde_json::to_value(&s.attrs)?;
             if !STYLED.contains(&prop.as_str()) || prop != "font" && !own[&prop].is_f64() {
                 return Err(Error::NotBindable { prop });
             }
@@ -564,7 +562,7 @@ impl Doc {
                 self.detach(n, None, |_| true)?;
             }
             if t.len_utf16() > 0 {
-                t.unmark_utf16(0..t.len_utf16(), &prop).map_err(err)?;
+                t.unmark_utf16(0..t.len_utf16(), &prop)?;
             }
         }
         let mut bindings = self.bindings(n);
@@ -572,9 +570,7 @@ impl Doc {
             Some(v) => bindings.insert(prop, v),
             None => bindings.remove(&prop),
         };
-        self.meta(n)
-            .insert(BINDINGS, loro(bindings)?)
-            .map_err(err)?;
+        self.meta(n).insert(BINDINGS, loro(bindings)?)?;
         Ok(vec![])
     }
 
@@ -597,7 +593,7 @@ impl Doc {
             }
             None => modes.remove(&collection),
         };
-        self.meta(n).insert(MODES, loro(modes)?).map_err(err)?;
+        self.meta(n).insert(MODES, loro(modes)?)?;
         Ok(vec![])
     }
 }

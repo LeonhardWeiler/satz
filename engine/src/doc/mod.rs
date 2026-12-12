@@ -989,7 +989,7 @@ fn union(boxes: impl Iterator<Item = [f64; 4]>) -> [f64; 4] {
 }
 
 fn loro(v: impl Serialize) -> Res<LoroValue> {
-    serde_json::from_value(serde_json::to_value(v).map_err(err)?).map_err(err)
+    serde_json::from_value(serde_json::to_value(v)?).map_err(err)
 }
 
 fn check_frame([x, y, w, h]: [f64; 4]) -> Res<()> {
@@ -1438,8 +1438,7 @@ impl Doc {
         match icc {
             Some(icc) => m.insert("profile", LoroValue::Binary(icc.into())),
             None => m.delete("profile"),
-        }
-        .map_err(err)?;
+        }?;
         self.finish(vec![], false)?;
         self.version = format!("{:?}", self.doc.oplog_frontiers());
         Ok(())
@@ -1526,12 +1525,12 @@ impl Doc {
         reason = "updates come from this document's own autosave or main thread, not from a file"
     )]
     pub fn sync(&mut self, bytes: &[u8]) -> Res<()> {
-        let meta = LoroDoc::decode_import_blob_meta(bytes, false).map_err(err)?;
+        let meta = LoroDoc::decode_import_blob_meta(bytes, false)?;
         if meta.mode.is_snapshot() {
             *self = Doc::load(bytes)?;
             return Ok(());
         }
-        self.doc.import(bytes).map_err(err)?;
+        self.doc.import(bytes)?;
         self.register_images()?;
         self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
         self.finish(vec![], false)?;
@@ -1541,23 +1540,18 @@ impl Doc {
 
     fn check_file(&self) -> Res<()> {
         let json = |v: LoroValue| serde_json::to_value(v).map_err(err);
-        let text =
-            |v: serde_json::Value| serde_json::from_value::<TextProps>(v).map_err(err)?.check();
+        let text = |v: serde_json::Value| serde_json::from_value::<TextProps>(v)?.check();
         let mut all = Vec::new();
         for r in self.tree.roots() {
             self.walk(r, &mut all);
         }
         for n in all {
             let v = json(self.meta(n).get_deep_value())?;
-            serde_json::from_value::<Props>(v.clone())
-                .map_err(err)?
-                .check()?;
+            serde_json::from_value::<Props>(v.clone())?.check()?;
             text(v.clone())?;
             match self.kind(n) {
                 Some(NodeKind::Page | NodeKind::Master) => {
-                    serde_json::from_value::<pages::Sheet>(v)
-                        .map_err(err)?
-                        .check()?;
+                    serde_json::from_value::<pages::Sheet>(v)?.check()?;
                 }
                 Some(NodeKind::Group | NodeKind::Trash) => {}
                 _ => check_frame(self.bounds(n))?,
@@ -1664,7 +1658,7 @@ impl Doc {
             self.refill()?;
         }
         if alone {
-            self.undo.group_start().map_err(err)?;
+            self.undo.group_start()?;
         }
         let out = self.run(self.rounded(cmd));
         debug_assert!(
@@ -1689,111 +1683,45 @@ impl Doc {
         self.notes.take()
     }
 
-    fn rounded(&self, cmd: Command) -> Command {
+    fn rounded(&self, mut cmd: Command) -> Command {
         if self.exact {
             return cmd;
         }
-        let cents = |v: f64| (v * 100.0).round() / 100.0;
-        let framed = |at: [f64; 4], was: Option<[f64; 4]>| -> [f64; 4] {
-            std::array::from_fn(|i| {
+        let cents = |v: &mut f64| *v = (*v * 100.0).round() / 100.0;
+        let framed = |at: [&mut f64; 4], was: Option<[f64; 4]>| {
+            for (i, v) in at.into_iter().enumerate() {
                 let per = [10.0, 10.0, 100.0, 100.0][i];
-                if was.is_some_and(|w| w[i] == at[i]) {
-                    at[i]
-                } else {
-                    (at[i] / MM * per).round() / per * MM
+                if was.is_none_or(|w| w[i] != *v) {
+                    *v = (*v / MM * per).round() / per * MM;
                 }
-            })
+            }
         };
-        match cmd {
-            Command::Create {
-                parent,
-                kind,
-                x,
-                y,
-                w,
-                h,
-            } => {
-                let [x, y, w, h] = framed([x, y, w, h], None);
-                Command::Create {
-                    parent,
-                    kind,
-                    x,
-                    y,
-                    w,
-                    h,
+        match &mut cmd {
+            Command::Create { x, y, w, h, .. } | Command::PlaceImage { x, y, w, h, .. } => {
+                framed([x, y, w, h], None);
+            }
+            Command::SetFrame { id, x, y, w, h, .. } => {
+                let was = self.layer(id).ok().map(|n| self.bounds(n));
+                framed([x, y, w, h], was);
+            }
+            Command::SizeTable { columns, rows, .. } => {
+                columns.iter_mut().chain(rows).for_each(cents);
+            }
+            Command::SetPath { path, .. } => {
+                for v in path {
+                    *v = (*v * 100.0).round() / 100.0;
                 }
             }
-            Command::PlaceImage {
-                parent,
-                image,
-                name,
-                x,
-                y,
-                w,
-                h,
-            } => {
-                let [x, y, w, h] = framed([x, y, w, h], None);
-                Command::PlaceImage {
-                    parent,
-                    image,
-                    name,
-                    x,
-                    y,
-                    w,
-                    h,
-                }
-            }
-            Command::SetFrame {
-                id,
-                x,
-                y,
-                w,
-                h,
-                crop,
-            } => {
-                let was = self.layer(&id).ok().map(|n| self.bounds(n));
-                let [x, y, w, h] = framed([x, y, w, h], was);
-                Command::SetFrame {
-                    id,
-                    x,
-                    y,
-                    w,
-                    h,
-                    crop,
-                }
-            }
-            Command::SizeTable { id, columns, rows } => Command::SizeTable {
-                id,
-                columns: columns.into_iter().map(cents).collect(),
-                rows: rows.into_iter().map(cents).collect(),
-            },
-            Command::SetPath { id, path } => Command::SetPath {
-                id,
-                path: path
-                    .into_iter()
-                    .map(|v| (v * 100.0).round() / 100.0)
-                    .collect(),
-            },
-            Command::FillArea { id, x, y } => Command::FillArea {
-                id,
-                x: cents(x),
-                y: cents(y),
-            },
+            Command::FillArea { x, y, .. } => [x, y].into_iter().for_each(cents),
             Command::SetPage {
-                id,
                 width,
                 height,
                 bleed,
-                scale,
-            } => Command::SetPage {
-                id,
-                width: width.map(cents),
-                height: height.map(cents),
-                bleed: bleed.map(cents),
-                scale,
-            },
-            cmd => cmd,
+                ..
+            } => [width, height, bleed].into_iter().flatten().for_each(cents),
+            _ => {}
         }
+        cmd
     }
 
     fn run(&mut self, cmd: Command) -> Res<Vec<String>> {
@@ -1871,27 +1799,16 @@ impl Doc {
             Command::Move { ids, parent, index } => self.move_layers(&ids, &parent, index),
             Command::Order { ids, to } => self.order(&ids, to),
             Command::Restore { peer, counter } => self.restore(&peer, counter),
-            Command::Undo => {
+            Command::Undo | Command::Redo | Command::BeginUndoGroup | Command::EndUndoGroup => {
                 self.undo.group_end();
                 self.grouped = false;
-                self.undo.undo().map_err(err)?;
-                Ok(vec![])
-            }
-            Command::Redo => {
-                self.undo.group_end();
-                self.grouped = false;
-                self.undo.redo().map_err(err)?;
-                Ok(vec![])
-            }
-            Command::BeginUndoGroup => {
-                self.undo.group_end();
-                self.undo.group_start().map_err(err)?;
-                self.grouped = true;
-                Ok(vec![])
-            }
-            Command::EndUndoGroup => {
-                self.undo.group_end();
-                self.grouped = false;
+                match cmd {
+                    Command::Undo => self.undo.undo().map(drop),
+                    Command::Redo => self.undo.redo().map(drop),
+                    Command::BeginUndoGroup => self.undo.group_start(),
+                    _ => Ok(()),
+                }?;
+                self.grouped = matches!(cmd, Command::BeginUndoGroup);
                 Ok(vec![])
             }
             Command::Duplicate { ids, by } => self.duplicate(&ids, by),
@@ -2017,8 +1934,8 @@ impl Doc {
             NewKind::Line => (NodeKind::Shape, "path", open(line)),
             NewKind::Path => (NodeKind::Shape, "path", open(Vec::new())),
             NewKind::Text => {
-                m.insert_container("text", LoroText::new()).map_err(err)?;
-                m.insert("size", 12.0).map_err(err)?;
+                m.insert_container("text", LoroText::new())?;
+                m.insert("size", 12.0)?;
                 (
                     NodeKind::Text,
                     "",
@@ -2052,9 +1969,9 @@ impl Doc {
                 },
             ),
         };
-        m.insert(KIND, name.as_str()).map_err(err)?;
+        m.insert(KIND, name.as_str())?;
         if !shape.is_empty() {
-            m.insert("shape", shape).map_err(err)?;
+            m.insert("shape", shape)?;
         }
         self.set(id, props)?;
         self.set_frame(id, frame)?;
@@ -2195,7 +2112,7 @@ impl Doc {
             }
         }
         if !fixed.is_empty() {
-            self.meta(id).insert(SIZING, loro(l.sizing)?).map_err(err)?;
+            self.meta(id).insert(SIZING, loro(l.sizing)?)?;
             if !flow.is_empty() {
                 let note = format!(
                     "{} of {} set to fixed: its layers fill it",
@@ -2289,7 +2206,7 @@ impl Doc {
                 what: name.trim_end_matches('s'),
                 id: id.into(),
             })?;
-        Ok((i, serde_json::from_value(all[i].clone()).map_err(err)?))
+        Ok((i, serde_json::from_value(all[i].clone())?))
     }
 
     fn put(&self, name: &str, i: Option<usize>, v: impl Serialize) -> Res<()> {
@@ -2300,32 +2217,30 @@ impl Doc {
                 .and_then(|v| v.into_container().ok())
                 .and_then(|c| c.into_map().ok())
                 .ok_or(Error::NoEntry)?,
-            None => list
-                .insert_container(list.len(), LoroMap::new())
-                .map_err(err)?,
+            None => list.insert_container(list.len(), LoroMap::new())?,
         };
         for (k, v) in loro(v)?.into_map().unwrap().iter() {
             match v {
                 LoroValue::Map(v) if k == "values" || k == "bindings" => {
                     if value(&m, k).is_some() {
-                        m.delete(k).map_err(err)?;
+                        m.delete(k)?;
                     }
-                    let n = m.ensure_mergeable_map(k).map_err(err)?;
+                    let n = m.ensure_mergeable_map(k)?;
                     for k in n
                         .keys()
                         .filter(|k| !v.contains_key(k.as_str()))
                         .collect::<Vec<_>>()
                     {
-                        n.delete(&k).map_err(err)?;
+                        n.delete(&k)?;
                     }
                     for (k, v) in v.iter() {
                         if value(&n, k).as_ref() != Some(v) {
-                            n.insert(k, v.clone()).map_err(err)?;
+                            n.insert(k, v.clone())?;
                         }
                     }
                 }
                 _ if value(&m, k).as_ref() != Some(v) => {
-                    m.insert(k, v.clone()).map_err(err)?;
+                    m.insert(k, v.clone())?;
                 }
                 _ => {}
             }
@@ -2367,11 +2282,11 @@ impl Doc {
             self.image(f.image.as_deref().unwrap_or_default())?;
         }
         let m = self.meta(id);
-        let serde_json::Value::Object(props) = serde_json::to_value(props).map_err(err)? else {
+        let serde_json::Value::Object(props) = serde_json::to_value(props)? else {
             return Err(Error::PropsNotAMap);
         };
         for (k, v) in props.into_iter().filter(|(_, v)| !v.is_null()) {
-            m.insert(&k, loro(v)?).map_err(err)?;
+            m.insert(&k, loro(v)?)?;
         }
         Ok(())
     }
@@ -2411,7 +2326,7 @@ impl Doc {
         }
         let m = self.meta(id);
         for (k, v) in [("x", x), ("y", y), ("w", w), ("h", h)] {
-            m.insert(k, v).map_err(err)?;
+            m.insert(k, v)?;
         }
         Ok(())
     }
@@ -2472,10 +2387,10 @@ impl Doc {
         }
         groups.sort_by_key(|&(g, _)| std::cmp::Reverse(self.depth(g)));
         for (i, (id, frame, r)) in moves.into_iter().enumerate() {
-            self.tree.mov_to(id, to, index + i).map_err(err)?;
+            self.tree.mov_to(id, to, index + i)?;
             self.set_frame(id, frame)?;
             if r != num(&self.meta(id), "rotation") {
-                self.meta(id).insert("rotation", r).map_err(err)?;
+                self.meta(id).insert("rotation", r)?;
             }
         }
         for (g, [x, y, w, h]) in groups {
@@ -2520,11 +2435,11 @@ impl Doc {
         } else {
             NodeKind::Group
         };
-        m.insert(KIND, kind.as_str()).map_err(err)?;
+        m.insert(KIND, kind.as_str())?;
         let olds: Vec<_> = ids.iter().map(|&id| self.tree.parent(id)).collect();
         self.reparent(ids, g, 0)?;
         if frame {
-            m.insert("clip", true).map_err(err)?;
+            m.insert("clip", true)?;
             self.resize(g, union(ids.iter().map(|&id| self.bounds(id))), false)?;
         }
         for p in olds {
@@ -2564,10 +2479,8 @@ impl Doc {
         if let Some(t) = self.trash_root() {
             return Ok(t);
         }
-        let t = self.tree.create(None).map_err(err)?;
-        self.meta(t)
-            .insert(KIND, NodeKind::Trash.as_str())
-            .map_err(err)?;
+        let t = self.tree.create(None)?;
+        self.meta(t).insert(KIND, NodeKind::Trash.as_str())?;
         Ok(t)
     }
 
@@ -2591,7 +2504,7 @@ impl Doc {
         self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
         let trash = self.trash()?;
         while spares.len() < SPARES {
-            spares.push(self.tree.create(trash).map_err(err)?);
+            spares.push(self.tree.create(trash)?);
         }
         self.doc.commit();
         Ok(())
@@ -2640,7 +2553,7 @@ impl Doc {
     }
 
     fn node(&self, id: &str) -> Res<TreeID> {
-        let t = TreeID::try_from(id).map_err(err)?;
+        let t = TreeID::try_from(id)?;
         let mut root = t;
         while self.tree.contains(root) && self.tree.is_node_deleted(&root) == Ok(false) {
             match self.tree.parent(root) {
@@ -2773,7 +2686,7 @@ impl Doc {
             };
         }
         if sizing != old {
-            self.meta(id).insert(SIZING, loro(sizing)?).map_err(err)?;
+            self.meta(id).insert(SIZING, loro(sizing)?)?;
         }
         if self.table(id).is_some() {
             self.scale_table(id, w, h)?;
@@ -2801,7 +2714,7 @@ impl Doc {
                     _ => f,
                 })
                 .collect();
-            self.meta(id).insert("fills", loro(fills)?).map_err(err)?;
+            self.meta(id).insert("fills", loro(fills)?)?;
         }
         Ok(vec![])
     }
@@ -2820,7 +2733,7 @@ impl Doc {
                 return Err(Error::ThreadedAutoHeight);
             }
         }
-        let set = serde_json::to_value(&props).map_err(err)?;
+        let set = serde_json::to_value(&props)?;
         if let Some(s) = props.sizing.as_mut().filter(|s| {
             self.kind(id) == Some(NodeKind::Text)
                 && s.horizontal == Size::Hug
@@ -2861,7 +2774,7 @@ impl Doc {
             },
         )?;
         if !areas.is_empty() {
-            self.meta(id).insert("areas", loro(areas)?).map_err(err)?;
+            self.meta(id).insert("areas", loro(areas)?)?;
         }
         self.set_frame(id, bounds(path).map(f64::from))?;
         Ok(vec![])
@@ -2987,13 +2900,13 @@ impl Doc {
                 s @ (Shape::Polygon { count } | Shape::Star { count, .. })
                     if vertical && count % 2 == 1 =>
                 {
-                    m.insert("shape", "path").map_err(err)?;
+                    m.insert("shape", "path")?;
                     props.path = Some(flipped(&outline(&s, [0.0, 0.0, 1.0, 1.0])));
                 }
                 Shape::Path { path, areas } => {
                     props.path = Some(flipped(&path));
                     if !areas.is_empty() {
-                        m.insert("areas", loro(flipped(&areas))?).map_err(err)?;
+                        m.insert("areas", loro(flipped(&areas))?)?;
                     }
                 }
                 _ => {}
@@ -3002,7 +2915,7 @@ impl Doc {
         self.set(id, props)?;
         let r = num(&m, "rotation");
         if r != 0.0 {
-            m.insert("rotation", -r).map_err(err)?;
+            m.insert("rotation", -r)?;
         }
         for c in self.children(id) {
             self.mirror(c, at, vertical)?;
@@ -3019,7 +2932,7 @@ impl Doc {
         self.unbind(id, |p| p == if vertical { "y" } else { "x" })?;
         let m = self.meta(id);
         for (k, v) in ["x", "y"].into_iter().zip(frame) {
-            m.insert(k, v).map_err(err)?;
+            m.insert(k, v)?;
         }
         Ok(())
     }
@@ -3046,8 +2959,8 @@ impl Doc {
     fn make_path(&self, id: TreeID, path: &[f32]) -> Res<()> {
         let m = self.meta(id);
         if self.kind(id) == Some(NodeKind::Text) {
-            m.delete("text").map_err(err)?;
-            m.insert(KIND, NodeKind::Shape.as_str()).map_err(err)?;
+            m.delete("text")?;
+            m.insert(KIND, NodeKind::Shape.as_str())?;
             self.set(
                 id,
                 Props {
@@ -3056,9 +2969,9 @@ impl Doc {
                 },
             )?;
         }
-        m.insert("shape", "path").map_err(err)?;
-        m.insert("rotation", 0.0).map_err(err)?;
-        m.delete("areas").map_err(err)?;
+        m.insert("shape", "path")?;
+        m.insert("rotation", 0.0)?;
+        m.delete("areas")?;
         self.set(
             id,
             Props {
@@ -3154,14 +3067,12 @@ impl Doc {
         let highest = *ids.last().ok_or(Error::NothingToMask)?;
         Ok(if ids.len() == 1 {
             let on = value(&self.meta(highest), "mask").and_then(|v| v.into_bool().ok());
-            self.meta(highest)
-                .insert("mask", on != Some(true))
-                .map_err(err)?;
+            self.meta(highest).insert("mask", on != Some(true))?;
             vec![highest.to_string()]
         } else {
             let g = self.group(&ids, false)?;
-            self.meta(g).insert("name", "Mask group").map_err(err)?;
-            self.meta(highest).insert("mask", true).map_err(err)?;
+            self.meta(g).insert("name", "Mask group")?;
+            self.meta(highest).insert("mask", true)?;
             vec![g.to_string()]
         })
     }
@@ -3192,7 +3103,7 @@ impl Doc {
         let a = usize::from(!horizontal);
         kids.sort_by(|p, q| p.1[a].total_cmp(&q.1[a]));
         for (i, &(c, _)) in kids.iter().enumerate() {
-            self.tree.mov_to(c, f, i).map_err(err)?;
+            self.tree.mov_to(c, f, i)?;
         }
         let gaps: Vec<f64> = kids
             .windows(2)
@@ -3267,7 +3178,7 @@ impl Doc {
                 Order::Front => n - 1,
                 Order::Back => 0,
             };
-            self.tree.mov_to(id, parent, to).map_err(err)?;
+            self.tree.mov_to(id, parent, to)?;
         }
         Ok(vec![])
     }

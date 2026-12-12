@@ -339,7 +339,7 @@ impl Doc {
                 ..Props::default()
             },
         )?;
-        m.insert("areas", loro(areas)?).map_err(err)?;
+        m.insert("areas", loro(areas)?)?;
         Ok(vec![])
     }
 

@@ -262,3 +262,21 @@ pub fn err(e: impl std::fmt::Display) -> Error {
         message: e.to_string(),
     }
 }
+
+impl From<loro::LoroError> for Error {
+    fn from(e: loro::LoroError) -> Error {
+        err(e)
+    }
+}
+
+impl From<loro::LoroTreeError> for Error {
+    fn from(e: loro::LoroTreeError) -> Error {
+        err(e)
+    }
+}
+
+impl From<serde_json::Error> for Error {
+    fn from(e: serde_json::Error) -> Error {
+        err(e)
+    }
+}

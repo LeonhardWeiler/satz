@@ -48,11 +48,9 @@ impl Doc {
             match (k.as_str(), v) {
                 (NEXT, _) => {}
                 ("text", LoroValue::String(_)) => to
-                    .insert_container(k, LoroText::new())
-                    .map_err(err)?
-                    .apply_delta(&clip.text)
-                    .map_err(err)?,
-                _ => to.insert(k, v.clone()).map_err(err)?,
+                    .insert_container(k, LoroText::new())?
+                    .apply_delta(&clip.text)?,
+                _ => to.insert(k, v.clone())?,
             }
         }
         for (i, c) in clip.children.iter().enumerate() {
@@ -74,7 +72,7 @@ impl Doc {
             if let Some(&to) = next.as_ref().and_then(|n| copies.get(n)) {
                 self.set_next(*new, Some(to))?;
                 let own = self.own_text(to)?;
-                own.delete_utf16(0, own.len_utf16()).map_err(err)?;
+                own.delete_utf16(0, own.len_utf16())?;
             }
         }
         self.reanchor(pairs.iter().map(|p| p.1), &copies)
@@ -157,7 +155,7 @@ impl Doc {
             let parent = self.tree.parent(id).ok_or(Error::NoParent)?;
             let clip = self.clip(id);
             let copy = self.paste(&clip, parent, self.index(id) + 1)?;
-            self.meta(copy).delete(OVERRIDE_OF).map_err(err)?;
+            self.meta(copy).delete(OVERRIDE_OF)?;
             out.push(copy.to_string());
             clips.push((clip, copy));
         }
@@ -218,7 +216,7 @@ impl Doc {
                 (p.into(), self.children(p).len())
             };
             let copy = self.paste(clip, parent, index)?;
-            self.meta(copy).delete(OVERRIDE_OF).map_err(err)?;
+            self.meta(copy).delete(OVERRIDE_OF)?;
             out.push(copy.to_string());
             pasted.push((clip, copy));
         }
@@ -227,7 +225,7 @@ impl Doc {
         if let Some(Caret { id, range }) = into {
             self.edit_text(&id, range, "")?;
             for &copy in copies.iter().rev() {
-                self.meta(copy).delete(ANCHORED).map_err(err)?;
+                self.meta(copy).delete(ANCHORED)?;
                 self.anchor(copy.to_string(), &id, range[0])?;
             }
         } else if let Some([x, y]) = at
