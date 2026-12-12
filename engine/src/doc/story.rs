@@ -492,6 +492,7 @@ impl Doc {
 
     pub(super) fn set_next(&self, id: TreeID, to: Option<TreeID>) -> Res<()> {
         self.prevs.take();
+        self.tocs.take();
         match to {
             Some(t) => self.meta(id).insert(NEXT, t.to_string()),
             None => self.meta(id).delete(NEXT),

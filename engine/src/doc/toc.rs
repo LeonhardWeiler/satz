@@ -24,7 +24,7 @@ impl Doc {
     }
 
     pub(super) fn refresh_tocs(&self) -> Res<bool> {
-        let tocs: Vec<_> = (self.heads().into_iter())
+        let tocs: Vec<_> = (self.tocs().into_iter())
             .map(|n| (n, self.text_frame_of(n).toc))
             .filter(|(_, s)| !s.is_empty())
             .collect();
@@ -38,6 +38,34 @@ impl Doc {
         }
         self.flows.take();
         Ok(changed)
+    }
+
+    fn tocs(&self) -> HashSet<TreeID> {
+        let nodes = self.changed.lock().unwrap().clone();
+        let tocs: HashSet<_> = match (self.tocs.take(), nodes) {
+            (Some(kept), Some(nodes)) => {
+                let mut all: Vec<_> = kept.into_iter().collect();
+                for n in nodes {
+                    self.walk(n, &mut all);
+                    all.extend(self.next_of(n));
+                }
+                all.into_iter().filter(|&n| self.is_toc(n)).collect()
+            }
+            _ => self.heads().into_iter().filter(|&n| self.is_toc(n)).collect(),
+        };
+        debug_assert!(
+            tocs == self.heads().into_iter().filter(|&n| self.is_toc(n)).collect(),
+            "a kept table of contents differs from the document's"
+        );
+        self.tocs.replace(Some(tocs.clone()));
+        tocs
+    }
+
+    fn is_toc(&self, n: TreeID) -> bool {
+        self.kind(n) == Some(NodeKind::Text)
+            && self.is_sheet(self.root(n))
+            && self.prev_of(n).is_none()
+            && value(&self.meta(n), TOC).is_some()
     }
 
     fn fill(&self, n: TreeID, styles: &[String], force: bool) -> Res<bool> {
