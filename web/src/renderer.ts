@@ -5,6 +5,8 @@ import type { Grid, Guides } from './model'
 import { gridSpans } from './snap'
 import { toPath, type At, type Contour } from './vector'
 
+export const SOFTWARE = 'satzSoftware' in globalThis
+
 const MISSING = 2 ** 31
 const VARIED = 2 ** 30
 const [PLATE_CMY, PLATE_K] = [2 ** 30, 2 ** 29]
@@ -353,14 +355,24 @@ export class Renderer {
     return s
   }
 
+  private image(b: ImageBitmap) {
+    const { ck } = this
+    const info = { width: b.width, height: b.height, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Unpremul, colorSpace: ck.ColorSpace.SRGB }
+    if (!SOFTWARE) return ck.MakeLazyImageFromTextureSource(b, info)
+    const c = new OffscreenCanvas(b.width, b.height).getContext('2d')!
+    c.drawImage(b, 0, 0)
+    b.close()
+    return ck.MakeImage(info, c.getImageData(0, 0, info.width, info.height).data, 4 * info.width)
+  }
+
   private decode(id: number) {
-    const { ck, images } = this
+    const { images } = this
     images.set(id, null)
     this.decoding++
     const done = (bitmap: ImageBitmap | null) => {
       this.decoding--
       if (images.get(id) !== null) return bitmap?.close()
-      images.set(id, bitmap && ck.MakeLazyImageFromTextureSource(bitmap, { width: bitmap.width, height: bitmap.height, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Unpremul, colorSpace: ck.ColorSpace.SRGB }))
+      images.set(id, bitmap && this.image(bitmap))
       if (this.scene) this.scene.key = []
       for (const cache of this.caches.flatMap((c) => [c.pictures, c.layers])) {
         for (const [key, { picture, images }] of cache) {

@@ -1,5 +1,7 @@
 import { expect, test, open } from './util'
 
+test.use({ gpu: true })
+
 test('without webgl 2 a notice replaces the canvas', async ({ page }) => {
   await page.addInitScript(() => {
     const proto = HTMLCanvasElement.prototype as unknown as { getContext: (...args: unknown[]) => unknown }

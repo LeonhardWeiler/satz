@@ -7,7 +7,7 @@ import { radii, rounded } from './model'
 import { penPath } from './pen'
 import { rowOf, setGap, type Row } from './align'
 import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, upright } from './handles'
-import { Renderer, fitView, HANDLE, type Box, type View } from './renderer'
+import { Renderer, SOFTWARE, fitView, HANDLE, type Box, type View } from './renderer'
 import { marqueed, pick, type Entry } from './select'
 import { edgeScroll } from './scroll'
 import { length, settings, subscribeSettings, UNITS } from './settings'
@@ -183,7 +183,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     const view: View = { x: 0, y: 0, zoom: 1 }
     const spreadKey = () => `${editor.spread.map((p) => p.id).join()}/${editor.sheets.map((s) => `${s.width}x${s.height}`).join()}`
     let shown = spreadKey()
-    const gl = ck.MakeWebGLContext(ck.GetWebGLContext(canvas))!
+    const gl = SOFTWARE ? null : ck.MakeWebGLContext(ck.GetWebGLContext(canvas))
     let surface: Surface | null = null
     let frame = 0
     let fitted = true
@@ -723,7 +723,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       canvas.width = box ? box.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio)
       canvas.height = box ? box.blockSize : Math.round(entry.contentRect.height * devicePixelRatio)
       surface?.delete()
-      surface = ck.MakeOnScreenGLSurface(gl, canvas.width, canvas.height, ck.ColorSpace.SRGB)
+      surface = gl ? ck.MakeOnScreenGLSurface(gl, canvas.width, canvas.height, ck.ColorSpace.SRGB) : ck.MakeSWCanvasSurface(canvas)
       if (fitted) fit()
       rulers.delete(rulerX.current!)
       rulers.delete(rulerY.current!)
@@ -1472,7 +1472,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       window.removeEventListener('blur', onBlur)
       renderer.delete()
       surface?.delete()
-      gl.delete()
+      gl?.delete()
     }
   }, [ck, editor])
 

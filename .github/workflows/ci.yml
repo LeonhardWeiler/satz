@@ -48,7 +48,8 @@ jobs:
             ~/.cargo/git
             target
             ~/.cache/satz
-          key: cargo-web-io-${{ hashFiles('Cargo.lock', 'flake.lock', '**/Cargo.toml') }}
+          key: cargo-web-${{ hashFiles('Cargo.lock', 'flake.lock', '**/Cargo.toml') }}-${{ hashFiles('check', '.cargo/**', 'flake.nix', 'engine/**', 'examples/**') }}
+          restore-keys: cargo-web-${{ hashFiles('Cargo.lock', 'flake.lock', '**/Cargo.toml') }}-
       - run: nix develop -c ./check web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

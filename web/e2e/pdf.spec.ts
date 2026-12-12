@@ -474,12 +474,12 @@ test('the pages of a spread show their sides of a master spread and match the ca
   await expectCanvasMatchesPdf(page, 2, [2, 3])
 })
 
-test('the example poster exports as the canvas shows it', async ({ page }) => {
+test('the example poster exports as the canvas shows it', { tag: '@gpu' }, async ({ page }) => {
   await openExample(page, 'poster.satz')
   await expectCanvasMatchesPdf(page, 1, [1], undefined, MAX_SHARE_DARK)
 })
 
-test('every page of the example booklet exports as the canvas shows it', async ({ page }) => {
+test('every page of the example booklet exports as the canvas shows it', { tag: '@gpu' }, async ({ page }) => {
   await openExample(page, 'booklet.satz')
   const pdf = await exportPdf(page)
   expect(
