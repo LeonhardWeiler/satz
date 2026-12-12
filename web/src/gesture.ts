@@ -1,6 +1,8 @@
 import type { Point } from './editor'
 import { rect, resized, spin } from './handles'
 import type { Command, Node } from './model'
+import type { At, Contour } from './vector'
+import { penPath, type Anchor } from './pen'
 import type { Box } from './renderer'
 import { equals, guides, measure, nearest, snap, spacings, type Guide, type Lines, type Measure } from './snap'
 
@@ -144,4 +146,15 @@ export function resizeTo(drag: Resizing, p: Point, keys: { alt: boolean; ratio: 
     guides: drag.turn ? [] : guides(r, lines, [...edge('w', r.x), ...edge('e', r.x + r.w)], [...edge('n', r.y), ...edge('s', r.y + r.h)]),
     by: h === 'e' || h === 'w' ? r.w / b.w : r.h / b.h,
   }
+}
+
+export function knotsIn(contours: Contour[], dx: number, m: Box, base: At[]): At[] {
+  const inside = contours.flatMap(({ knots }, c) => knots.flatMap((k, i): At[] => (k.x + dx >= m.x && k.x + dx <= m.x + m.w && k.y >= m.y && k.y <= m.y + m.h ? [[c, i]] : [])))
+  return [...base.filter((a) => !inside.some((b) => a[0] === b[0] && a[1] === b[1])), ...inside]
+}
+
+export function penHandle(id: string, anchors: Anchor[], start: Point, p: Point): { anchors: Anchor[]; command: Command } {
+  const last = anchors.at(-1)
+  const next = last ? [...anchors.slice(0, -1), { ...last, hx: p.x - start.x, hy: p.y - start.y }] : anchors
+  return { anchors: next, command: { type: 'setPath', id, path: penPath(next, false) } }
 }

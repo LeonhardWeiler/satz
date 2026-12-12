@@ -18,7 +18,7 @@ import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
-import { angle, drawTo, gapAt, moveBy, moveEnd, panImage, resizeTo, rotate, round, spun } from './gesture'
+import { angle, drawTo, gapAt, knotsIn, moveBy, moveEnd, panImage, penHandle, resizeTo, rotate, round, spun } from './gesture'
 import './Canvas.css'
 
 const DRAG = 3
@@ -1107,9 +1107,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         drag.end = p
         const m = rect(drag.start, p)
         const dx = editor.dx(editor.vector.id)
-        const inside = editor.knots().flatMap(({ knots }, c) => knots.flatMap((k, i): At[] => (k.x + dx >= m.x && k.x + dx <= m.x + m.w && k.y >= m.y && k.y <= m.y + m.h ? [[c, i]] : [])))
-        const base = drag.knots.filter((a) => !inside.some((b) => a[0] === b[0] && a[1] === b[1]))
-        editor.set({ vector: { ...editor.vector, at: [...base, ...inside] } })
+        editor.set({ vector: { ...editor.vector, at: knotsIn(editor.knots(), dx, m, drag.knots) } })
       } else if (drag.kind === 'marquee') {
         drag.end = p
         const m = rect(drag.start, p)
@@ -1123,10 +1121,9 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       } else if (drag.kind === 'pen') {
         const pen = editor.pen
         if (!pen || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.zoom <= DRAG) return
-        const anchors = [...pen.anchors]
-        anchors[anchors.length - 1] = { ...anchors.at(-1)!, hx: p.x - drag.start.x, hy: p.y - drag.start.y }
+        const { anchors, command } = penHandle(pen.id, pen.anchors, drag.start, p)
         editor.set({ pen: { ...pen, anchors } })
-        editor.apply({ type: 'setPath', id: pen.id, path: penPath(anchors, false) })
+        editor.apply(command)
       } else if (drag.kind === 'draw') {
         drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.zoom > DRAG
         if (!drag.moved) return

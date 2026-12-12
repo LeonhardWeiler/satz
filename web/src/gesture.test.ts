@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { drawTo, gapAt, moveBy, moveEnd, panImage, resizeTo, rotate, round } from './gesture'
+import { drawTo, gapAt, knotsIn, moveBy, moveEnd, panImage, penHandle, resizeTo, rotate, round } from './gesture'
 import type { Node } from './model'
 
 test('a rotate drag turns by the change since the last move about the centre on its page', () => {
@@ -76,4 +76,25 @@ test('a resize drag snaps a free edge, keeps the ratio when asked and reports th
   const kept = resizeTo({ ...drag, handle: 'e' }, { x: 200, y: 50 }, { alt: false, ratio: true }).boxes[0]
   expect((kept?.w ?? 0) / (kept?.h ?? 1)).toBeCloseTo(2)
   expect(resizeTo({ ...drag, turn: 30 }, { x: 150, y: 60 }, { alt: false, ratio: false }).guides).toEqual([])
+})
+
+test('a knot marquee adds the knots inside it to the ones picked before', () => {
+  const knot = (x: number, y: number) => ({ x, y, ix: x, iy: y, ox: x, oy: y })
+  const contours = [{ knots: [knot(0, 0), knot(10, 10), knot(50, 50)], closed: false }]
+  expect(knotsIn(contours, 0, { x: 5, y: 5, w: 10, h: 10 }, [[0, 2]])).toEqual([
+    [0, 2],
+    [0, 1],
+  ])
+  expect(knotsIn(contours, 100, { x: 105, y: 5, w: 10, h: 10 }, [[0, 1]])).toEqual([[0, 1]])
+})
+
+test('a pen drag pulls the handle of the last anchor', () => {
+  const anchors = [
+    { x: 0, y: 0, hx: 0, hy: 0 },
+    { x: 10, y: 0, hx: 0, hy: 0 },
+  ]
+  const { anchors: next, command } = penHandle('p', anchors, { x: 10, y: 0 }, { x: 15, y: 5 })
+  expect(next[1]).toEqual({ x: 10, y: 0, hx: 5, hy: 5 })
+  expect(next[0]).toBe(anchors[0])
+  expect(command).toMatchObject({ type: 'setPath', id: 'p' })
 })
