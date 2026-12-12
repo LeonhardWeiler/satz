@@ -20,6 +20,21 @@ Browser (`PERF=1 PAGES=32 ./check e2e e2e/perf.spec.ts`), ms per step on 32 page
 | keystroke | 4.1   | 0.7      | 6.9   |
 | pan       | 0     | 0        | 5.0   |
 
+Native release bench on 2026-12-12, another machine than the numbers above, after #352, #354
+and #357 (median ms):
+
+| pages | set_frame | keystroke | json  | save  |
+| ----- | --------- | --------- | ----- | ----- |
+| 1     | 1.00      | 1.42      | 0.24  | 10.85 |
+| 8     | 1.05      | 2.50      | 1.98  | 12.31 |
+| 32    | 1.20      | 4.26      | 11.30 | 59.92 |
+
+On that machine the same bench before those three gave 4.69 ms `set_frame` and 8.81 ms
+`keystroke` on 32 pages; `Doc::load` of 32 pages went from 479 to 221 ms. `save` is slower than
+in November because files hold the state only (`ExportMode::state_only`), which costs 17 ms of
+the 32-page save against 2 ms for a snapshot. An import of a PDF page with 400 shapes takes
+69 ms (2459 ms before #355).
+
 CanvasKit is an own build (`canvaskit.nix`): 3.93 MB, 1.53 MB gzip, 1.16 MB Brotli; the npm build
 was 7.32 MB, 2.94 MB gzip.
 
@@ -50,5 +65,10 @@ Measured and not done:
 - Stored snapshot: load spends its time in `finish`, which the snapshot does not replace.
 - Large rebuilds (`u32` handles, memoized queries, typed arena, threads, render worker,
   WebGPU inks): the largest step costs 4 ms in the engine.
-- Earlier: `use_profile` hash, `kind` cache, snapshot JSON formatter, `run_text` only for
+- `regex` without `\p{…}` classes (`unicode-perl` and `unicode-case` only): 227 KB less WASM
+  but 25 KB Brotli, and user patterns with `\p{…}` would fail (#342).
+- One read-fonts version: krilla pins skrifa 0.42, so lean keeps two versions; io would drop
+  one with harfrust 0.16 and hayro 0.10, which needs a port to harfrust's new API (#343).
+- `Doc::batch` for the start sample: no change (26–40 ms either way).
+- Earlier: `use_profile` hash, snapshot JSON formatter, `run_text` only for
   the PDF.

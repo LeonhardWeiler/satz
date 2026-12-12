@@ -1450,25 +1450,25 @@ impl Doc {
 
     fn check_file(&self) -> Res<()> {
         let json = |v: LoroValue| serde_json::to_value(v).map_err(err);
-        let text = |v: serde_json::Value| serde_json::from_value::<TextProps>(v)?.check();
+        let text = |v: &serde_json::Value| TextProps::deserialize(v)?.check();
         let mut all = Vec::new();
         for r in self.tree.roots() {
             self.walk(r, &mut all);
         }
         for n in all {
             let v = json(self.meta(n).get_deep_value())?;
-            serde_json::from_value::<Props>(v.clone())?.check()?;
-            text(v.clone())?;
+            Props::deserialize(&v)?.check()?;
+            text(&v)?;
             match self.kind(n) {
                 Some(NodeKind::Page | NodeKind::Master) => {
-                    serde_json::from_value::<pages::Sheet>(v)?.check()?;
+                    pages::Sheet::deserialize(&v)?.check()?;
                 }
                 Some(NodeKind::Group | NodeKind::Trash) => {}
                 _ => check_frame(self.bounds(n))?,
             }
             for d in self.own_text(n).map_or_default(|t| t.to_delta()) {
                 if let TextDelta::Insert { attributes: Some(a), .. } = d {
-                    text(json(a.into())?)?;
+                    text(&json(a.into())?)?;
                 }
             }
         }
@@ -1476,7 +1476,7 @@ impl Doc {
             .as_array()
             .into_iter()
             .flatten()
-            .try_for_each(|s| text(s.clone()))
+            .try_for_each(text)
     }
 
     #[cfg(test)]
