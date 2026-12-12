@@ -300,7 +300,7 @@ fn bench_start() {
         std::thread::spawn(f).join().unwrap();
         start.elapsed().as_secs_f64() * 1e3
     };
-    let cms = cold(|| drop(crate::color::to_cmyk([0.5; 3])));
+    let cms = cold(|| _ = crate::color::to_cmyk([0.5; 3]));
     let blank = cold(|| drop(Doc::default()));
     let sample = cold(|| drop(Doc::sample()));
     println!(
