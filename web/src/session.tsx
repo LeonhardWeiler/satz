@@ -8,7 +8,6 @@ import { isError, type Format } from './Preflight'
 export type Panel = 'left' | 'right' | 'ui' | 'rulers'
 
 const REGIONS = ['.bar', '.left', '.overview, .canvas', '.right']
-const ENTRIES = ['[role=tree] [tabindex="0"]', '[role=tab][aria-selected=true]', FOCUSABLE]
 const reachable = (e: HTMLElement) => !e.closest('[inert]') && e.checkVisibility()
 
 export function cycleFocus(back: boolean) {
@@ -18,7 +17,8 @@ export function cycleFocus(back: boolean) {
   for (const s of order) {
     const r = [...document.querySelectorAll<HTMLElement>(s)].find(reachable)
     if (!r) continue
-    const f = r.matches('canvas') ? r : ENTRIES.flatMap((s) => [...r.querySelectorAll<HTMLElement>(s)]).find(reachable)
+    const entries = ['[role=tree] [tabindex="0"]', '[role=tab][aria-selected=true]', FOCUSABLE]
+    const f = r.matches('canvas') ? r : entries.flatMap((s) => [...r.querySelectorAll<HTMLElement>(s)]).find(reachable)
     if (f) return f.focus()
   }
 }
