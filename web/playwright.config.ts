@@ -30,7 +30,7 @@ function shard(spec: string) {
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: process.env.CI ? 3 : Math.max(1, Math.min(os.availableParallelism() / 2, Math.floor(os.freemem() / 1.5e9))),
+  workers: process.env.CI ? 2 : Math.max(1, Math.min(os.availableParallelism() / 2, Math.floor(os.freemem() / 1.5e9))),
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: 0,
