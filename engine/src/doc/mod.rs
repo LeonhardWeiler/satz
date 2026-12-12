@@ -725,7 +725,8 @@ pub enum Order {
     Back,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum NodeKind {
     Page,
     Master,
@@ -737,26 +738,8 @@ enum NodeKind {
 }
 
 impl NodeKind {
-    const ALL: [NodeKind; 7] = [
-        NodeKind::Page,
-        NodeKind::Master,
-        NodeKind::Trash,
-        NodeKind::Group,
-        NodeKind::Frame,
-        NodeKind::Text,
-        NodeKind::Shape,
-    ];
-
     fn as_str(self) -> &'static str {
-        match self {
-            NodeKind::Page => "page",
-            NodeKind::Master => "master",
-            NodeKind::Trash => "trash",
-            NodeKind::Group => "group",
-            NodeKind::Frame => "frame",
-            NodeKind::Text => "text",
-            NodeKind::Shape => "shape",
-        }
+        ["page", "master", "trash", "group", "frame", "text", "shape"][self as usize]
     }
 }
 
@@ -2396,8 +2379,7 @@ impl Doc {
     }
 
     fn kind(&self, id: TreeID) -> Option<NodeKind> {
-        let v = value(&self.meta(id), KIND)?.into_string().ok()?;
-        NodeKind::ALL.into_iter().find(|k| k.as_str() == *v)
+        from_loro(value(&self.meta(id), KIND)?)
     }
 
     fn place_image(
