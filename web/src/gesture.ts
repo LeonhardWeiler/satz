@@ -1,6 +1,8 @@
 import type { Point } from './editor'
-import { rect, spin } from './handles'
+import { rect, resized, spin } from './handles'
 import type { Command, Node } from './model'
+import type { At, Contour } from './vector'
+import { penPath, type Anchor } from './pen'
 import type { Box } from './renderer'
 import { equals, guides, measure, nearest, snap, spacings, type Guide, type Lines, type Measure } from './snap'
 
@@ -108,4 +110,51 @@ export function moveBy(m: Moving, d: Point, shift: boolean): { dx: number; dy: n
     guides: m.free ? guides(moved, lines, xs(dx), ys(dy)) : [],
     measures: [...new Map(all.map((x) => [`${x.x1} ${x.y1} ${x.x2} ${x.y2}`, x])).values()],
   }
+}
+
+export const spun = <T extends Box>(b: T, by: number): T => {
+  const c = spin({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, by)
+  return { ...b, x: c.x - b.w / 2, y: c.y - b.h / 2 }
+}
+
+const around = (boxes: Box[]): Box => {
+  const x = Math.min(...boxes.map((b) => b.x))
+  const y = Math.min(...boxes.map((b) => b.y))
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y }
+}
+
+export type Resizing = { start: Point; box: Box; handle: string; frames: Box[]; turn: number; own: number; lines: Lines; tolerance: number }
+
+export function resizeTo(drag: Resizing, p: Point, keys: { alt: boolean; ratio: boolean }): { boxes: Box[]; guides: Guide[]; by: number } {
+  const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
+  const { box: b, handle: h, lines, own } = drag
+  const edge = (side: string, at: number) => (h.includes(side) ? [at] : [])
+  if (!drag.turn) {
+    d.x += snap([...edge('w', b.x + d.x), ...edge('e', b.x + b.w + d.x)], lines.x, drag.tolerance)
+    d.y += snap([...edge('n', b.y + d.y), ...edge('s', b.y + b.h + d.y)], lines.y, drag.tolerance)
+  }
+  const turned = resized(
+    b,
+    h,
+    d,
+    { altKey: keys.alt, shiftKey: keys.ratio },
+    drag.frames.map((f) => spun(f, -own)),
+  )
+  const r = around(turned)
+  return {
+    boxes: turned.map((f) => spun(f, own)),
+    guides: drag.turn ? [] : guides(r, lines, [...edge('w', r.x), ...edge('e', r.x + r.w)], [...edge('n', r.y), ...edge('s', r.y + r.h)]),
+    by: h === 'e' || h === 'w' ? r.w / b.w : r.h / b.h,
+  }
+}
+
+export function knotsIn(contours: Contour[], dx: number, m: Box, base: At[]): At[] {
+  const inside = contours.flatMap(({ knots }, c) => knots.flatMap((k, i): At[] => (k.x + dx >= m.x && k.x + dx <= m.x + m.w && k.y >= m.y && k.y <= m.y + m.h ? [[c, i]] : [])))
+  return [...base.filter((a) => !inside.some((b) => a[0] === b[0] && a[1] === b[1])), ...inside]
+}
+
+export function penHandle(id: string, anchors: Anchor[], start: Point, p: Point): { anchors: Anchor[]; command: Command } {
+  const last = anchors.at(-1)
+  const next = last ? [...anchors.slice(0, -1), { ...last, hx: p.x - start.x, hy: p.y - start.y }] : anchors
+  return { anchors: next, command: { type: 'setPath', id, path: penPath(next, false) } }
 }
