@@ -159,7 +159,7 @@ const DEFINED = {
     group: 'Pages',
     run: (editor) => {
       const { pages, masters } = targets(editor)
-      if (masters.length) editor.batch(() => masters.forEach((id) => editor.apply({ type: 'deleteMaster', id })))
+      if (masters.length) editor.apply({ type: 'deleteMasters', ids: masters })
       else editor.deletePages(pages)
     },
   },

@@ -88,7 +88,7 @@ const verbs: Record<Command['type'], string> = {
   movePages: 'move the pages',
   addMaster: 'add a master',
   setMaster: 'rename the master',
-  deleteMaster: 'delete the master',
+  deleteMasters: 'delete the masters',
   useMaster: 'apply the master',
   override: 'override the master layer',
   resetToMaster: 'reset to the master',

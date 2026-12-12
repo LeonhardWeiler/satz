@@ -337,8 +337,8 @@ pub enum Command {
         id: String,
         name: String,
     },
-    DeleteMaster {
-        id: String,
+    DeleteMasters {
+        ids: Vec<String>,
     },
     UseMaster {
         pages: Vec<String>,
@@ -1889,7 +1889,7 @@ impl Doc {
             Command::MovePages { ids, index } => self.move_pages(&ids, index),
             Command::AddMaster { like, layers } => self.add_master(like, layers),
             Command::SetMaster { id, name } => self.set_master(&id, name),
-            Command::DeleteMaster { id } => self.delete_master(&id),
+            Command::DeleteMasters { ids } => self.delete_masters(&ids),
             Command::UseMaster { pages, master } => self.use_master(&pages, master),
             Command::Override { page, id } => self.override_layer(&page, id),
             Command::ResetToMaster { ids } => self.reset_to_master(ids),
