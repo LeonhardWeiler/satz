@@ -77,7 +77,7 @@ pub enum Preset {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(test, ts(optional_fields))]
 pub struct Settings {
@@ -756,11 +756,13 @@ pub struct Doc {
     palette: RefCell<Option<Rc<Palette>>>,
     numbers: RefCell<Option<HashMap<TreeID, String>>>,
     prevs: RefCell<Option<Rc<HashMap<TreeID, TreeID>>>>,
+    tocs: RefCell<Option<HashSet<TreeID>>>,
     sets: RefCell<HashMap<TreeID, Set>>,
     fits: RefCell<HashMap<TreeID, Measured>>,
     shown: RefCell<HashMap<TreeID, Shown>>,
     frames: RefCell<HashMap<TreeID, (TreeID, TextFrame)>>,
     changed: Arc<Mutex<Option<HashSet<TreeID>>>>,
+    kinds: Arc<Mutex<HashMap<TreeID, NodeKind>>>,
     painted: RefCell<Option<Rc<Palette>>>,
     _changes: Subscription,
     sheets: RefCell<Sheets>,
@@ -938,6 +940,20 @@ fn loro(v: impl Serialize) -> Res<LoroValue> {
     serde_json::from_value(serde_json::to_value(v)?).map_err(err)
 }
 
+fn fields(v: impl Serialize) -> Res<serde_json::Map<String, serde_json::Value>> {
+    match serde_json::to_value(v)? {
+        serde_json::Value::Object(m) => Ok(m),
+        _ => Err(Error::PropsNotAMap),
+    }
+}
+
+fn write(m: &LoroMap, v: impl Serialize) -> Res<()> {
+    for (k, v) in fields(v)?.into_iter().filter(|(_, v)| !v.is_null()) {
+        m.insert(&k, loro(v)?)?;
+    }
+    Ok(())
+}
+
 fn check_frame([x, y, w, h]: [f64; 4]) -> Res<()> {
     within(Some(x), -MAX_LENGTH, MAX_LENGTH, "x")?;
     within(Some(y), -MAX_LENGTH, MAX_LENGTH, "y")?;
@@ -1048,7 +1064,16 @@ impl Doc {
         tree.enable_fractional_index(0);
         let changed = Arc::new(Mutex::new(None));
         let c = changed.clone();
+        let kinds: Arc<Mutex<HashMap<TreeID, NodeKind>>> = Arc::default();
+        let k = kinds.clone();
         let changes = doc.subscribe_root(Arc::new(move |e| {
+            if !e.triggered_by.is_local()
+                || e.events
+                    .iter()
+                    .any(|d| matches!(&d.diff, Diff::Map(m) if m.updated.contains_key(KIND)))
+            {
+                k.lock().unwrap().clear();
+            }
             let mut c = c.lock().unwrap();
             if let Some(nodes) = c.as_mut()
                 && !e.events.iter().all(|d| in_palette(d) || touched(d, nodes))
@@ -1058,6 +1083,7 @@ impl Doc {
         }));
         Doc {
             changed,
+            kinds,
             painted: RefCell::new(None),
             _changes: changes,
             sheets: RefCell::default(),
@@ -1076,6 +1102,7 @@ impl Doc {
             checked: RefCell::new(None),
             palette: RefCell::new(None),
             prevs: RefCell::new(None),
+            tocs: RefCell::new(None),
             numbers: RefCell::new(None),
             sets: RefCell::new(HashMap::new()),
             fits: RefCell::new(HashMap::new()),
@@ -1551,6 +1578,9 @@ impl Doc {
         if tests::AUDIT.get() {
             self.check_file().unwrap();
             self.check_refs();
+            for (&n, &k) in self.kinds.lock().unwrap().iter() {
+                assert_eq!(self.read_kind(n), Some(k), "a kept kind differs from the node's");
+            }
         }
         self.version = format!("{:?}", self.doc.oplog_frontiers());
         Ok(out)
@@ -1669,7 +1699,7 @@ impl Doc {
                 Ok(vec![])
             }
             Command::Duplicate { ids, by } => self.duplicate(&ids, by),
-            Command::SetDocument(s) => self.set_document(&s),
+            Command::SetDocument(s) => self.set_document(s),
             Command::Relink { image, to, name } => self.relink_image(image, &to, name),
             Command::Embed { images } => self.embed(&images),
             Command::AddSwatch { name, color, spot } => {
@@ -2047,14 +2077,7 @@ impl Doc {
         for f in props.fills.iter().flatten().filter(|f| f.kind == FillKind::Image) {
             self.image(f.image.as_deref().unwrap_or_default())?;
         }
-        let m = self.meta(id);
-        let serde_json::Value::Object(props) = serde_json::to_value(props)? else {
-            return Err(Error::PropsNotAMap);
-        };
-        for (k, v) in props.into_iter().filter(|(_, v)| !v.is_null()) {
-            m.insert(&k, loro(v)?)?;
-        }
-        Ok(())
+        write(&self.meta(id), props)
     }
 
     fn set_frame(&self, id: TreeID, frame: [f64; 4]) -> Res<()> {
@@ -2379,6 +2402,15 @@ impl Doc {
     }
 
     fn kind(&self, id: TreeID) -> Option<NodeKind> {
+        if let Some(&k) = self.kinds.lock().unwrap().get(&id) {
+            return Some(k);
+        }
+        let k = self.read_kind(id)?;
+        self.kinds.lock().unwrap().insert(id, k);
+        Some(k)
+    }
+
+    fn read_kind(&self, id: TreeID) -> Option<NodeKind> {
         from_loro(value(&self.meta(id), KIND)?)
     }
 
@@ -2674,6 +2706,7 @@ impl Doc {
         if self.kind(id) == Some(NodeKind::Text) {
             m.delete("text")?;
             m.insert(KIND, NodeKind::Shape.as_str())?;
+            self.kinds.lock().unwrap().remove(&id);
             self.set(id, Props { sizing: Some(Sizing::default()), ..Props::default() })?;
         }
         m.insert("shape", "path")?;

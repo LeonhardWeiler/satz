@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const dir = join(import.meta.dirname, '../web/src/engine')
+const steps = (process.argv[2] ?? 'new,sample,sample').split(',')
+const m = await import(join(dir, 'engine.js'))
+let t = performance.now()
+m.initSync({ module: new WebAssembly.Module(readFileSync(join(dir, 'engine_bg.wasm'))) })
+const out = [`compile and instantiate ${(performance.now() - t).toFixed(1)} ms`]
+const run = { new: () => new m.Engine(), sample: () => m.Engine.sample(), separation: () => new m.Engine().separation() }
+for (const step of steps) {
+  t = performance.now()
+  run[step]()
+  out.push(`${step} ${(performance.now() - t).toFixed(1)} ms`)
+}
+console.log(out.join(', '))

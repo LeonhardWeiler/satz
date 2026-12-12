@@ -2026,7 +2026,7 @@ fn fixture_types() {
 #[cfg(feature = "io")]
 #[test]
 fn damaged_files_fail_without_a_panic() {
-    type Entry<'a> = (&'a str, &'a [u8], Box<dyn Fn(&[u8]) -> bool + 'a>);
+    type Entry<'a> = (&'a str, &'a [u8], Box<dyn Fn(&[u8]) -> bool + Sync + 'a>);
     let damaged = |bytes: &[u8]| {
         let n = bytes.len();
         let mut seed = 0x2545_f491_4f6c_dd1du64;
@@ -2073,15 +2073,25 @@ fn damaged_files_fail_without_a_panic() {
         ("register_image ycck", ycck, Box::new(|b| Doc::default().register_image(b).is_ok())),
         ("set_profile", icc, Box::new(|b| Doc::default().set_profile(Some(b.to_vec())).is_ok())),
     ];
-    let mut panics = vec![];
-    for (name, bytes, f) in &entries {
-        assert!(f(bytes), "{name} fails on the intact file");
-        for (i, b) in damaged(bytes).iter().enumerate() {
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(b))).is_err() {
-                panics.push(format!("{name} {i}"));
+    let mut panics: Vec<String> = std::thread::scope(|s| {
+        let mut runs = vec![];
+        for (name, bytes, f) in &entries {
+            assert!(f(bytes), "{name} fails on the intact file");
+            let all: Vec<_> = damaged(bytes).into_iter().enumerate().collect();
+            for part in all.chunks(32).map(<[_]>::to_vec) {
+                runs.push(s.spawn(move || -> Vec<String> {
+                    let fails = |b: &[u8]| {
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(b))).is_err()
+                    };
+                    part.iter()
+                        .filter(|(_, b)| fails(b))
+                        .map(|(i, _)| format!("{name} {i}"))
+                        .collect()
+                }));
             }
         }
-    }
+        runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
+    });
     for (from, to) in [("PASS_THROUGH", "PASS__THROUG"), ("PASS_THROUGH", "P_\u{e4}SS_THROU")] {
         let b = crate::fig::tests::renamed(fig, from, to);
         if std::panic::catch_unwind(|| crate::import::import(&b, "a.fig")).is_err() {

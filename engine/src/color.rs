@@ -5,7 +5,7 @@ use moxcms::{
     TransformF32Executor, TransformOptions,
 };
 use serde::{Deserialize, Serialize};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -215,13 +215,22 @@ fn options() -> TransformOptions {
 struct Cms {
     icc: Vec<u8>,
     name: String,
-    to_srgb: Arc<TransformF32Executor>,
-    from_srgb: Arc<TransformF32Executor>,
-    separate: Arc<Transform8BitExecutor>,
-    preview: Arc<Transform8BitExecutor>,
-    lut: [[u8; 256]; 3],
-    black: [f32; 3],
+    profile: ColorProfile,
+    to_srgb: OnceCell<Arc<TransformF32Executor>>,
+    from_srgb: OnceCell<Arc<TransformF32Executor>>,
+    separate: OnceCell<Arc<Transform8BitExecutor>>,
+    preview: OnceCell<Arc<Transform8BitExecutor>>,
+    lut: OnceCell<[[u8; 256]; 3]>,
+    black: OnceCell<[f32; 3]>,
     rgb: RefCell<HashMap<[u32; 4], [f32; 3]>>,
+}
+
+fn made<T, E>(cell: &OnceCell<T>, make: impl FnOnce() -> Result<T, E>) -> Res<&T> {
+    if let Some(t) = cell.get() {
+        return Ok(t);
+    }
+    let t = make().map_err(|_| Error::ProfileConversion)?;
+    Ok(cell.get_or_init(|| t))
 }
 
 impl Cms {
@@ -230,58 +239,107 @@ impl Cms {
         if p.color_space != DataColorSpace::Cmyk {
             return Err(Error::NotCmykProfile);
         }
-        let srgb = ColorProfile::new_srgb();
-        let fail = |_| Error::ProfileConversion;
         let name = match &p.description {
             Some(ProfileText::PlainString(s)) => s.clone(),
             Some(ProfileText::Localizable(l)) => l.first().map_or_default(|l| l.value.clone()),
             Some(ProfileText::Description(d)) => d.ascii_string.clone(),
             None => String::new(),
         };
-        let mut c = Cms {
+        let c = Cms {
             icc: icc.to_vec(),
             name: name.trim_end_matches('\0').trim().to_string(),
-            to_srgb: p
-                .create_transform_f32(Layout::Rgba, &srgb, Layout::Rgb, options())
-                .map_err(fail)?,
-            from_srgb: srgb
-                .create_transform_f32(Layout::Rgb, &p, Layout::Rgba, options())
-                .map_err(fail)?,
-            separate: srgb
-                .create_transform_8bit(Layout::Rgb, &p, Layout::Rgba, options())
-                .map_err(fail)?,
-            preview: p
-                .create_transform_8bit(Layout::Rgba, &srgb, Layout::Rgb, options())
-                .map_err(fail)?,
-            lut: [[0; 256]; 3],
-            black: [0.0; 3],
+            profile: p,
+            to_srgb: OnceCell::new(),
+            from_srgb: OnceCell::new(),
+            separate: OnceCell::new(),
+            preview: OnceCell::new(),
+            lut: OnceCell::new(),
+            black: OnceCell::new(),
             rgb: RefCell::default(),
         };
-        c.black = c.srgb(c.cmyk([0.0; 3])).map(linear);
-        c.lut = std::array::from_fn(|i| {
-            std::array::from_fn(|v| {
-                let mut rgb = [0.0; 3];
-                rgb[i] = unit(v as u8);
-                byte(c.compensate(rgb)[i])
-            })
-        });
+        if icc != FOGRA51 {
+            c.to_srgb()?;
+            c.srgb_to_cmyk()?;
+            c.separate()?;
+            c.preview()?;
+        }
         Ok(c)
+    }
+
+    fn to_srgb(&self) -> Res<&Arc<TransformF32Executor>> {
+        made(&self.to_srgb, || {
+            self.profile.create_transform_f32(
+                Layout::Rgba,
+                &ColorProfile::new_srgb(),
+                Layout::Rgb,
+                options(),
+            )
+        })
+    }
+
+    fn srgb_to_cmyk(&self) -> Res<&Arc<TransformF32Executor>> {
+        made(&self.from_srgb, || {
+            ColorProfile::new_srgb().create_transform_f32(
+                Layout::Rgb,
+                &self.profile,
+                Layout::Rgba,
+                options(),
+            )
+        })
+    }
+
+    fn separate(&self) -> Res<&Arc<Transform8BitExecutor>> {
+        made(&self.separate, || {
+            ColorProfile::new_srgb().create_transform_8bit(
+                Layout::Rgb,
+                &self.profile,
+                Layout::Rgba,
+                options(),
+            )
+        })
+    }
+
+    fn preview(&self) -> Res<&Arc<Transform8BitExecutor>> {
+        made(&self.preview, || {
+            self.profile.create_transform_8bit(
+                Layout::Rgba,
+                &ColorProfile::new_srgb(),
+                Layout::Rgb,
+                options(),
+            )
+        })
+    }
+
+    fn black(&self) -> [f32; 3] {
+        *self.black.get_or_init(|| self.srgb(self.cmyk([0.0; 3])).map(linear))
+    }
+
+    fn lut(&self) -> &[[u8; 256]; 3] {
+        self.lut.get_or_init(|| {
+            std::array::from_fn(|i| {
+                std::array::from_fn(|v| {
+                    let mut rgb = [0.0; 3];
+                    rgb[i] = unit(v as u8);
+                    byte(self.compensate(rgb)[i])
+                })
+            })
+        })
     }
 
     fn srgb(&self, cmyk: [f32; 4]) -> [f32; 3] {
         let mut rgb = [0.0; 3];
-        self.to_srgb.transform(&cmyk, &mut rgb).unwrap();
+        self.to_srgb().unwrap().transform(&cmyk, &mut rgb).unwrap();
         rgb.map(|v| v.clamp(0.0, 1.0))
     }
 
     fn cmyk(&self, rgb: [f32; 3]) -> [f32; 4] {
         let mut cmyk = [0.0; 4];
-        self.from_srgb.transform(&rgb, &mut cmyk).unwrap();
+        self.srgb_to_cmyk().unwrap().transform(&rgb, &mut cmyk).unwrap();
         cmyk.map(|v| v.clamp(0.0, 1.0))
     }
 
     fn compensate(&self, rgb: [f32; 3]) -> [f32; 3] {
-        let b = self.black;
+        let b = self.black();
         std::array::from_fn(|i| gamma(((linear(rgb[i]) - b[i]) / (1.0 - b[i])).clamp(0.0, 1.0)))
     }
 }
@@ -375,16 +433,16 @@ fn chroma(rgb: [f32; 3]) -> [f32; 2] {
 pub fn separate_pixels(rgba: &[u8]) -> Vec<u8> {
     let rgb: Vec<u8> = rgba.chunks(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
     let mut cmyk = vec![0; rgb.len() / 3 * 4];
-    cms().separate.transform(&rgb, &mut cmyk).unwrap();
+    cms().separate().unwrap().transform(&rgb, &mut cmyk).unwrap();
     cmyk
 }
 
 pub fn preview_pixels(cmyk: &[u8]) -> Vec<u8> {
     let c = cms();
     let mut rgb = vec![0; cmyk.len() / 4 * 3];
-    c.preview.transform(cmyk, &mut rgb).unwrap();
+    c.preview().unwrap().transform(cmyk, &mut rgb).unwrap();
     for (i, v) in rgb.iter_mut().enumerate() {
-        *v = c.lut[i % 3][*v as usize];
+        *v = c.lut()[i % 3][*v as usize];
     }
     rgb
 }
