@@ -11,14 +11,14 @@ import { Renderer, fitView, HANDLE, type Box, type View } from './renderer'
 import { marqueed, pick, type Entry } from './select'
 import { edgeScroll } from './scroll'
 import { length, settings, subscribeSettings, UNITS } from './settings'
-import { equals, guides, measure, nearest, snap, spacings, targets, type Guide, type Lines, type Measure } from './snap'
+import { guides, measure, snap, targets, type Guide, type Lines, type Measure } from './snap'
 import { curved, nearest as nearestSegment, remove, shift, smooth, split, type At, type Contour, type Knot } from './vector'
 import { handleTextKey, insert, select, wordAt } from './textEdit'
 import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { selectedCells } from './cells'
 import { isTyping } from './keys'
-import { angle, gapAt, moveEnd, rotate, round, snap45 } from './gesture'
+import { angle, drawTo, gapAt, moveBy, moveEnd, panImage, rotate, round } from './gesture'
 import './Canvas.css'
 
 const DRAG = 3
@@ -1137,27 +1137,9 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         if (!drag.id) draw(drag)
         const s = snapPoint(p, drag.snaps, !free || e.shiftKey)
         snapped = s.guides
-        let dx = s.p.x - drag.start.x
-        let dy = s.p.y - drag.start.y
-        if (drag.tool === 'line') {
-          if (e.shiftKey) [dx, dy] = snap45(dx, dy)
-          const [x, y] = [drag.start.x - drag.dx, drag.start.y]
-          editor.apply({ type: 'setPath', id: drag.id, path: [0, x, y, 1, x + dx, y + dy] })
-          return
-        }
-        if (e.shiftKey) {
-          const d = Math.max(Math.abs(dx), Math.abs(dy))
-          dx = Math.sign(dx || 1) * d
-          dy = Math.sign(dy || 1) * d
-        }
-        const a = e.altKey ? { x: drag.start.x - dx, y: drag.start.y - dy } : drag.start
-        const r = rect(a, { x: drag.start.x + dx, y: drag.start.y + dy })
-        editor.apply({ type: 'setFrame', id: drag.id, ...r, x: r.x - drag.dx })
+        editor.apply(drawTo({ ...drag, line: drag.tool === 'line' }, s.p, { shift: e.shiftKey, alt: e.altKey }))
       } else if (drag.kind === 'image') {
-        const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
-        const { id, fills, w, h } = drag.node
-        const moved = (t: number[]) => t.map((v, k) => (k === 4 ? v + d.x / w : k === 5 ? v + d.y / h : v))
-        editor.apply({ type: 'set', id, fills: fills.map((f) => (f.type === 'image' ? { ...f, transform: moved(f.transform) } : f)) })
+        editor.apply(panImage(drag, p))
       } else if (drag.kind === 'move') {
         let dx = p.x - drag.start.x
         let dy = p.y - drag.start.y
@@ -1191,33 +1173,10 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           drag.box = bounds(drag.frames.map(covered))
           dx = dy = 0
         }
-        const lock = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? 'y' : 'x') : undefined
-        if (lock === 'y') dy = 0
-        if (lock === 'x') dx = 0
-        const { lines, others } = drag.snaps!
-        const b = drag.box!
-        const xs = (d: number) => (lock === 'x' ? [] : [b.x + d, b.x + d + b.w / 2, b.x + d + b.w])
-        const ys = (d: number) => (lock === 'y' ? [] : [b.y + d, b.y + d + b.h / 2, b.y + d + b.h])
-        if (free) {
-          const tolerance = SNAP / view.zoom
-          const by = (axis: 'x' | 'y', values: number[]) => {
-            const line = snap(values, lines[axis], tolerance)
-            const [first] = values
-            if (first === undefined) return line
-            const gap = snap(
-              [first],
-              spacings({ ...b, x: b.x + dx, y: b.y + dy }, others, axis).map((at) => ({ at, from: 0, to: 0 })),
-              tolerance,
-            )
-            return gap && (!line || Math.abs(gap) < Math.abs(line)) ? gap : line
-          }
-          dx += by('x', xs(dx))
-          dy += by('y', ys(dy))
-        }
-        const moved = { ...b, x: b.x + dx, y: b.y + dy }
-        snapped = free ? guides(moved, lines, xs(dx), ys(dy)) : []
-        const all = [...nearest(moved, others).flatMap((o) => measure(moved, o)), ...equals(moved, others, 'x'), ...equals(moved, others, 'y')]
-        measures = [...new Map(all.map((m) => [`${m.x1} ${m.y1} ${m.x2} ${m.y2}`, m])).values()]
+        const m = moveBy({ box: drag.box!, ...drag.snaps!, free, tolerance: SNAP / view.zoom }, { x: dx, y: dy }, e.shiftKey)
+        ;({ dx, dy } = m)
+        snapped = m.guides
+        measures = m.measures
         for (const n of drag.frames) editor.apply({ type: 'setFrame', id: n.id, x: n.x + dx, y: n.y + dy, w: n.w, h: n.h })
       } else if (drag.kind === 'knot') {
         editor.setKnots(shift(drag.cs, drag.at, drag.part, p.x - drag.start.x, p.y - drag.start.y), editor.vector?.at)

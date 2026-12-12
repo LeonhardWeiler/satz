@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test'
-import { gapAt, moveEnd, rotate, round } from './gesture'
+import { drawTo, gapAt, moveBy, moveEnd, panImage, rotate, round } from './gesture'
+import type { Node } from './model'
 
 test('a rotate drag turns by the change since the last move about the centre on its page', () => {
   const drag = { c: { x: 110, y: 50 }, from: 0, by: 0, ids: ['a'], dx: 100 }
@@ -38,4 +39,31 @@ test('a line end follows the pointer, snaps to 45 degrees with shift and lands o
 test('a gap drag never goes below zero', () => {
   expect(gapAt(4, 'x', { x: 0, y: 0 }, { x: 6, y: 9 })).toBe(10)
   expect(gapAt(4, 'y', { x: 0, y: 0 }, { x: 6, y: -9 })).toBe(0)
+})
+
+test('a draw drag spans a frame from its start, square with shift and centred with alt', () => {
+  const drag = { start: { x: 10, y: 10 }, id: 'n', dx: 0, line: false }
+  expect(drawTo(drag, { x: 40, y: 20 }, { shift: false, alt: false })).toEqual({ type: 'setFrame', id: 'n', x: 10, y: 10, w: 30, h: 10 })
+  expect(drawTo(drag, { x: 40, y: 20 }, { shift: true, alt: false })).toMatchObject({ w: 30, h: 30 })
+  expect(drawTo(drag, { x: 40, y: 20 }, { shift: false, alt: true })).toMatchObject({ x: -20, y: 0, w: 60, h: 20 })
+  expect(drawTo({ ...drag, dx: 100 }, { x: 0, y: 0 }, { shift: false, alt: false })).toMatchObject({ x: -100, w: 10 })
+  expect(drawTo({ ...drag, line: true }, { x: 30, y: 12 }, { shift: true, alt: false })).toMatchObject({ type: 'setPath', path: [0, 10, 10, 1, expect.closeTo(10 + Math.hypot(20, 2), 5), expect.closeTo(10, 5)] })
+})
+
+test('an image drag moves the image inside its frame by the share of the frame, turned with it', () => {
+  const node = { id: 'i', w: 100, h: 50, fills: [{ type: 'image', transform: [1, 0, 0, 1, 0, 0] }, { type: 'solid' }] } as unknown as Node
+  const c = panImage({ start: { x: 0, y: 0 }, node, turn: 0 }, { x: 10, y: 5 })
+  expect(c).toEqual({ type: 'set', id: 'i', fills: [{ type: 'image', transform: [1, 0, 0, 1, 0.1, 0.1] }, { type: 'solid' }] })
+  const turned = panImage({ start: { x: 0, y: 0 }, node, turn: 90 }, { x: 10, y: 0 })
+  expect(turned.type === 'set' && turned.fills?.[0]?.type === 'image' && turned.fills[0].transform[5]).toBeCloseTo(0.2)
+})
+
+test('a move drag locks an axis with shift and snaps to a line within the tolerance', () => {
+  const box = { x: 0, y: 0, w: 10, h: 10 }
+  const lines = { x: [{ at: 50, from: 0, to: 100 }], y: [] }
+  const m = { box, lines, others: [], free: true, tolerance: 2 }
+  expect(moveBy(m, { x: 39, y: 3 }, false)).toMatchObject({ dx: 40, dy: 3 })
+  expect(moveBy(m, { x: 39, y: 3 }, true)).toMatchObject({ dx: 40, dy: 0 })
+  expect(moveBy({ ...m, free: false }, { x: 39, y: 3 }, false)).toMatchObject({ dx: 39, dy: 3, guides: [] })
+  expect(moveBy(m, { x: 30, y: 3 }, false).dx).toBe(30)
 })

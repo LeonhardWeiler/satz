@@ -1,12 +1,14 @@
 import type { Point } from './editor'
-import { spin } from './handles'
-import type { Command } from './model'
+import { rect, spin } from './handles'
+import type { Command, Node } from './model'
+import type { Box } from './renderer'
+import { equals, guides, measure, nearest, snap, spacings, type Guide, type Lines, type Measure } from './snap'
 
 export function angle(c: Point, p: Point) {
   return (Math.atan2(c.y - p.y, p.x - c.x) * 180) / Math.PI
 }
 
-export function snap45(dx: number, dy: number) {
+function snap45(dx: number, dy: number) {
   const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
   const d = Math.hypot(dx, dy)
   return [Math.cos(a) * d, Math.sin(a) * d] as const
@@ -45,3 +47,65 @@ export function moveEnd(drag: LineEnd, p: Point, shift: boolean): Command {
 }
 
 export const gapAt = (gap: number, axis: 'x' | 'y', start: Point, p: Point) => Math.max(0, gap + p[axis] - start[axis])
+
+export type Drawing = { start: Point; id: string; dx: number; line: boolean }
+
+export function drawTo(drag: Drawing, to: Point, keys: { shift: boolean; alt: boolean }): Command {
+  let dx = to.x - drag.start.x
+  let dy = to.y - drag.start.y
+  if (drag.line) {
+    if (keys.shift) [dx, dy] = snap45(dx, dy)
+    const [x, y] = [drag.start.x - drag.dx, drag.start.y]
+    return { type: 'setPath', id: drag.id, path: [0, x, y, 1, x + dx, y + dy] }
+  }
+  if (keys.shift) {
+    const d = Math.max(Math.abs(dx), Math.abs(dy))
+    dx = Math.sign(dx || 1) * d
+    dy = Math.sign(dy || 1) * d
+  }
+  const a = keys.alt ? { x: drag.start.x - dx, y: drag.start.y - dy } : drag.start
+  const r = rect(a, { x: drag.start.x + dx, y: drag.start.y + dy })
+  return { type: 'setFrame', id: drag.id, ...r, x: r.x - drag.dx }
+}
+
+export function panImage(drag: { start: Point; node: Node; turn: number }, p: Point): Command {
+  const d = spin({ x: p.x - drag.start.x, y: p.y - drag.start.y }, -drag.turn)
+  const { id, fills, w, h } = drag.node
+  const moved = (t: number[]) => t.map((v, k) => (k === 4 ? v + d.x / w : k === 5 ? v + d.y / h : v))
+  return { type: 'set', id, fills: fills.map((f) => (f.type === 'image' ? { ...f, transform: moved(f.transform) } : f)) }
+}
+
+export type Moving = { box: Box; lines: Lines; others: Box[]; free: boolean; tolerance: number }
+
+export function moveBy(m: Moving, d: Point, shift: boolean): { dx: number; dy: number; guides: Guide[]; measures: Measure[] } {
+  let { x: dx, y: dy } = d
+  const lock = shift ? (Math.abs(dx) > Math.abs(dy) ? 'y' : 'x') : undefined
+  if (lock === 'y') dy = 0
+  if (lock === 'x') dx = 0
+  const { box: b, lines, others } = m
+  const xs = (v: number) => (lock === 'x' ? [] : [b.x + v, b.x + v + b.w / 2, b.x + v + b.w])
+  const ys = (v: number) => (lock === 'y' ? [] : [b.y + v, b.y + v + b.h / 2, b.y + v + b.h])
+  if (m.free) {
+    const by = (axis: 'x' | 'y', values: number[]) => {
+      const line = snap(values, lines[axis], m.tolerance)
+      const [first] = values
+      if (first === undefined) return line
+      const gap = snap(
+        [first],
+        spacings({ ...b, x: b.x + dx, y: b.y + dy }, others, axis).map((at) => ({ at, from: 0, to: 0 })),
+        m.tolerance,
+      )
+      return gap && (!line || Math.abs(gap) < Math.abs(line)) ? gap : line
+    }
+    dx += by('x', xs(dx))
+    dy += by('y', ys(dy))
+  }
+  const moved = { ...b, x: b.x + dx, y: b.y + dy }
+  const all = [...nearest(moved, others).flatMap((o) => measure(moved, o)), ...equals(moved, others, 'x'), ...equals(moved, others, 'y')]
+  return {
+    dx,
+    dy,
+    guides: m.free ? guides(moved, lines, xs(dx), ys(dy)) : [],
+    measures: [...new Map(all.map((x) => [`${x.x1} ${x.y1} ${x.x2} ${x.y2}`, x])).values()],
+  }
+}
