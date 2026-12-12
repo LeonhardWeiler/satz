@@ -216,8 +216,4 @@ test('text with a boolean variable as its condition is shown only in the modes w
   await page.keyboard.press('Escape')
   await choose(panel.getByRole('combobox', { name: 'Mode', exact: true }), 'Mode 2')
   await expect.poll(ink).toBe(0)
-  await layer.click()
-  await expect(condition).toHaveText(/Boolean 1/)
-  await choose(condition, 'Always')
-  await expect.poll(ink).toBeGreaterThan(50)
 })

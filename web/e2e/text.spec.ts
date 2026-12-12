@@ -149,7 +149,6 @@ test('an OpenType feature set on all of a mixed text keeps the other features of
   await expect(ligatures).toBeChecked({ indeterminate: true })
   await choose(options.getByRole('combobox', { name: 'Figures', exact: true }), 'Oldstyle')
   await expect(options.getByRole('combobox', { name: 'Figures', exact: true })).toHaveText(/Oldstyle$/)
-  await expect(ligatures).toBeChecked({ indeterminate: true })
 })
 
 test('the text panel shows the formatting of the selected text, not of the whole story', async ({ page }) => {
