@@ -52,7 +52,7 @@ impl Doc {
     }
 
     fn put_table(&self, id: TreeID, t: &Table) -> Res<()> {
-        self.meta(id).insert(TABLE, loro(t)?).map_err(err)?;
+        self.meta(id).insert(TABLE, loro(t)?)?;
         let [x, y, ..] = self.bounds(id);
         let (w, h) = (t.columns.iter().sum(), t.rows.iter().sum());
         self.set_frame(id, [x, y, w, h])
@@ -109,10 +109,10 @@ impl Doc {
                 .collect::<Vec<_>>()
         }) {
             if !["text", "name", CELL, NEXT, OVERRIDE_OF, ANCHORED].contains(&&*k) {
-                m.insert(&k, v).map_err(err)?;
+                m.insert(&k, v)?;
             }
         }
-        m.insert_container("text", LoroText::new()).map_err(err)?;
+        m.insert_container("text", LoroText::new())?;
         let [x, y, ..] = self.bounds(table);
         self.set_frame(n, [x, y, 1.0, 1.0])?;
         self.put_cell(n, at)
@@ -243,7 +243,7 @@ impl Doc {
             if own.len_utf16() > 0 {
                 let mut at = text.len_utf16();
                 if at > 0 {
-                    text.insert_utf16(at, "\n").map_err(err)?;
+                    text.insert_utf16(at, "\n")?;
                     at += 1;
                 }
                 let mut delta = vec![TextDelta::Retain {
@@ -251,7 +251,7 @@ impl Doc {
                     attributes: None,
                 }];
                 delta.extend(own.to_delta());
-                text.apply_delta(&delta).map_err(err)?;
+                text.apply_delta(&delta)?;
             }
             self.remove(c)?;
         }

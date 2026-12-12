@@ -8,19 +8,19 @@ impl Doc {
         self.own_text(n)?;
         let m = self.meta(n);
         if styles.is_empty() {
-            m.delete(TOC).map_err(err)?;
+            m.delete(TOC)?;
             return Ok(vec![]);
         }
         for s in styles {
             self.find::<TextStyle>("textStyles", s)?;
         }
-        m.insert(TOC, loro(styles)?).map_err(err)?;
+        m.insert(TOC, loro(styles)?)?;
         let fit = Sizing {
             horizontal: Size::Fixed,
             vertical: Size::Hug,
         };
         if self.next_of(n).is_none() && self.layout(n).sizing != fit {
-            m.insert(SIZING, loro(fit)?).map_err(err)?;
+            m.insert(SIZING, loro(fit)?)?;
         }
         self.fill(n, styles, true)?;
         Ok(vec![])

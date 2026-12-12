@@ -84,7 +84,7 @@ pub enum Problem {
 const SAFE: f64 = 3.0 * MM;
 
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Page {
     pub id: String,
     pub name: String,
@@ -105,20 +105,8 @@ pub struct Page {
 impl Page {
     pub fn head(&self) -> Page {
         Page {
-            id: self.id.clone(),
-            name: self.name.clone(),
-            width: self.width,
-            height: self.height,
-            bleed: self.bleed,
-            side: self.side,
-            x: self.x,
-            master: self.master.clone(),
-            detached: self.detached.clone(),
-            grids: self.grids.clone(),
-            guides: self.guides.clone(),
-            section: self.section.clone(),
-            modes: self.modes.clone(),
             children: Vec::new(),
+            ..self.clone()
         }
     }
 }
@@ -270,6 +258,18 @@ fn text_name(lead: &str, tf: &TextFrame) -> String {
             format!("{}…", t[..cut].trim_end_matches([',', '.', ';', ':']))
         }
         None => t,
+    }
+}
+
+fn flowed(f: &Flow, frame: TextFrame) -> Kind {
+    Kind::Text {
+        content: f.content.clone(),
+        frame: Box::new(frame),
+        story: f.head.to_string(),
+        prev: f.prev.map(|p| p.to_string()),
+        next: f.next.map(|n| n.to_string()),
+        overset: f.overset,
+        placed: f.placed.clone(),
     }
 }
 
@@ -485,13 +485,13 @@ pub(super) fn visit(
         palette: &snap.palette,
         modes: &n.active_modes,
     };
-    if snap.color_mode == ColorMode::Cmyk && colors.iter().any(|c| c.ink(&scope) == Ink::Rgb) {
-        problems.push(Problem::Rgb);
-    }
     if snap.color_mode == ColorMode::Cmyk {
         let inks: Vec<Ink> = colors.iter().map(|c| c.ink(&scope)).collect();
-        let rgb = colors.iter().zip(&inks).filter(|(_, i)| **i == Ink::Rgb);
-        if rgb.clone().any(|(c, _)| {
+        let mut rgb = colors.iter().zip(&inks).filter(|(_, i)| **i == Ink::Rgb);
+        if rgb.clone().next().is_some() {
+            problems.push(Problem::Rgb);
+        }
+        if rgb.any(|(c, _)| {
             let [r, g, b, _] = c.rgba(&scope);
             color::out_of_gamut([r, g, b])
         }) {
@@ -1343,29 +1343,15 @@ impl Doc {
     }
 
     fn reflow(&self, n: &mut Node, flows: &HashMap<TreeID, Flow>) -> Option<()> {
-        let mut untitled_text = None;
         match &mut n.kind {
-            Kind::Text {
-                content,
-                frame,
-                story,
-                prev,
-                next,
-                overset,
-                placed,
-            } => {
+            Kind::Text { .. } => {
                 let id = TreeID::try_from(n.id.as_str()).ok()?;
                 let f = flows.get(&id)?;
-                *content = f.content.clone();
-                **frame = self.text_frame_of(id);
-                *story = f.head.to_string();
-                *prev = f.prev.map(|p| p.to_string());
-                *next = f.next.map(|n| n.to_string());
-                *overset = f.overset;
-                *placed = f.placed.clone();
+                let frame = self.text_frame_of(id);
                 if self.meta(id).get("name").is_none() {
-                    untitled_text = Some(text_or_cell_name(f.lead(), frame, n.cell));
+                    n.name = text_or_cell_name(f.lead(), &frame, n.cell);
                 }
+                n.kind = flowed(f, frame);
             }
             Kind::Group { children } | Kind::Frame { children, .. } => {
                 for c in children {
@@ -1373,9 +1359,6 @@ impl Doc {
                 }
             }
             Kind::Shape(_) => {}
-        }
-        if let Some(name) = untitled_text {
-            n.name = name;
         }
         Some(())
     }
@@ -1401,15 +1384,7 @@ impl Doc {
         let kind = match self.kind(id) {
             Some(NodeKind::Text) => {
                 if let Some(f) = flows.get(&id) {
-                    Kind::Text {
-                        content: f.content.clone(),
-                        frame: Box::new(self.text_frame_of(id)),
-                        story: f.head.to_string(),
-                        prev: f.prev.map(|p| p.to_string()),
-                        next: f.next.map(|n| n.to_string()),
-                        overset: f.overset,
-                        placed: f.placed.clone(),
-                    }
+                    flowed(f, self.text_frame_of(id))
                 } else {
                     let v = serde_json::to_value(&v).unwrap_or_default();
                     let content = Story {

@@ -132,10 +132,10 @@ impl Doc {
             Some((peer, counter)) => {
                 let at = self.at(peer, counter)?;
                 self.undo.pause();
-                self.doc.checkout(&at).map_err(err)?;
+                self.doc.checkout(&at)?;
             }
             None if self.doc.is_detached() => {
-                self.doc.try_checkout_to_latest().map_err(err)?;
+                self.doc.try_checkout_to_latest()?;
                 self.undo.resume();
             }
             None => return Ok(()),
@@ -146,7 +146,7 @@ impl Doc {
     }
 
     pub(super) fn restore(&self, peer: &str, counter: i32) -> Res<Vec<String>> {
-        self.doc.revert_to(&self.at(peer, counter)?).map_err(err)?;
+        self.doc.revert_to(&self.at(peer, counter)?)?;
         self.retain_images()?;
         self.message.set(Some(RESTORED));
         Ok(vec![])

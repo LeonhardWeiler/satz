@@ -242,9 +242,7 @@ impl Doc {
                 clips.push((clip, copy));
                 let [x, y, cw, ch] = self.bounds(copy);
                 self.set_frame(copy, [x - w, y, cw, ch])?;
-                self.meta(copy)
-                    .insert(LEFT_OF, c.to_string())
-                    .map_err(err)?;
+                self.meta(copy).insert(LEFT_OF, c.to_string())?;
                 self.relink(&lefts, m, c, copy)?;
             }
             self.rethread(&clips)?;
@@ -288,14 +286,12 @@ impl Doc {
             for d in detached.iter_mut().filter(|d| **d == from) {
                 d.clone_from(&to);
             }
-            self.meta(p)
-                .insert(DETACHED, loro(detached)?)
-                .map_err(err)?;
+            self.meta(p).insert(DETACHED, loro(detached)?)?;
             for c in self.children(p) {
                 if value(&self.meta(c), OVERRIDE_OF).and_then(|v| v.into_string().ok())
                     == Some(from.clone().into())
                 {
-                    self.meta(c).insert(OVERRIDE_OF, to.clone()).map_err(err)?;
+                    self.meta(c).insert(OVERRIDE_OF, to.clone())?;
                 }
             }
         }
@@ -333,7 +329,7 @@ impl Doc {
     }
 
     pub(super) fn root_of_kind(&self, id: &str, kind: NodeKind) -> Res<TreeID> {
-        let t = TreeID::try_from(id).map_err(err)?;
+        let t = TreeID::try_from(id)?;
         match self.tree.parent(t) {
             Some(TreeParentId::Root) if self.kind(t) == Some(kind) => Ok(t),
             _ => Err(Error::NotFound {
@@ -351,7 +347,7 @@ impl Doc {
     pub(super) fn leave_master(&self, p: TreeID) -> Res<()> {
         for c in self.children(p) {
             if self.override_of(c).is_some() {
-                self.meta(c).delete(OVERRIDE_OF).map_err(err)?;
+                self.meta(c).delete(OVERRIDE_OF)?;
             }
         }
         self.meta(p).delete(DETACHED).map_err(err)
@@ -392,47 +388,47 @@ impl Doc {
         let m = self.doc.get_map("document");
         match s.facing_pages {
             Some(true) if !self.facing_pages() => {
-                m.insert("facingPages", true).map_err(err)?;
+                m.insert("facingPages", true)?;
                 self.split_masters()?;
             }
             Some(false) if self.facing_pages() => {
                 self.join_masters()?;
-                m.insert("facingPages", false).map_err(err)?;
+                m.insert("facingPages", false)?;
             }
             _ => {}
         }
         if let Some(ppi) = s.raster_ppi {
-            m.insert("rasterPpi", ppi).map_err(err)?;
+            m.insert("rasterPpi", ppi)?;
         }
         if let Some(mode) = s.color_mode {
             if mode != self.color_mode() {
                 self.convert(mode)?;
             }
-            m.insert("colorMode", loro(mode)?).map_err(err)?;
+            m.insert("colorMode", loro(mode)?)?;
         }
         if let Some(limit) = s.ink_limit {
-            m.insert("inkLimit", limit).map_err(err)?;
+            m.insert("inkLimit", limit)?;
         }
         if let Some(preset) = s.preset {
-            m.insert("preset", loro(preset)?).map_err(err)?;
+            m.insert("preset", loro(preset)?)?;
         }
         if let Some(on) = s.crop_marks {
-            m.insert("cropMarks", on).map_err(err)?;
+            m.insert("cropMarks", on)?;
         }
         if let Some(on) = s.include_bleed {
-            m.insert("includeBleed", on).map_err(err)?;
+            m.insert("includeBleed", on)?;
         }
         if let Some(ppi) = s.image_ppi {
-            m.insert("imagePpi", ppi).map_err(err)?;
+            m.insert("imagePpi", ppi)?;
         }
         if let Some(q) = s.jpeg_quality {
-            m.insert("jpegQuality", i64::from(q)).map_err(err)?;
+            m.insert("jpegQuality", i64::from(q))?;
         }
         if let Some(on) = s.link_images {
-            m.insert("linkImages", on).map_err(err)?;
+            m.insert("linkImages", on)?;
         }
         if let Some(f) = s.date_format {
-            m.insert("dateFormat", loro(f)?).map_err(err)?;
+            m.insert("dateFormat", loro(f)?)?;
         }
         Ok(vec![])
     }
@@ -444,16 +440,16 @@ impl Doc {
             None => *pages.last().ok_or(Error::NoPage)?,
         };
         let p = self.new_node(TreeParentId::Root, None)?;
-        self.tree.mov_after(p, like).map_err(err)?;
+        self.tree.mov_after(p, like)?;
         let (m, from) = (self.meta(p), self.meta(like));
-        m.insert(KIND, NodeKind::Page.as_str()).map_err(err)?;
+        m.insert(KIND, NodeKind::Page.as_str())?;
         for k in ["width", "height", "bleed", GRIDS] {
             if let Some(v) = value(&from, k) {
-                m.insert(k, v).map_err(err)?;
+                m.insert(k, v)?;
             }
         }
         if let Some(master) = value(&from, MASTER) {
-            m.insert(MASTER, master).map_err(err)?;
+            m.insert(MASTER, master)?;
         }
         Ok(vec![p.to_string()])
     }
@@ -461,13 +457,13 @@ impl Doc {
     pub(super) fn duplicate_page(&self, id: &str) -> Res<Vec<String>> {
         let from = self.page(id)?;
         let p = self.new_node(TreeParentId::Root, None)?;
-        self.tree.mov_after(p, from).map_err(err)?;
+        self.tree.mov_after(p, from)?;
         let m = self.meta(p);
         for (k, v) in self.meta(from).get_value().into_map().unwrap().iter() {
             if k == SECTION {
                 continue;
             }
-            m.insert(k, v.clone()).map_err(err)?;
+            m.insert(k, v.clone())?;
         }
         let mut clips = Vec::new();
         for (i, c) in self.children(from).into_iter().enumerate() {
@@ -526,7 +522,7 @@ impl Doc {
                 ] {
                     let v = num(&m, k);
                     if v != 0.0 {
-                        m.insert(k, v * by).map_err(err)?;
+                        m.insert(k, v * by)?;
                     }
                 }
             }
@@ -536,7 +532,7 @@ impl Doc {
         }
         for (k, v) in sizes {
             if let Some(v) = v {
-                m.insert(k, v).map_err(err)?;
+                m.insert(k, v)?;
             }
         }
         Ok(vec![])
@@ -548,9 +544,9 @@ impl Doc {
         match section {
             Some(s) => {
                 s.check()?;
-                m.insert(SECTION, loro(s)?).map_err(err)?;
+                m.insert(SECTION, loro(s)?)?;
             }
-            None => m.delete(SECTION).map_err(err)?,
+            None => m.delete(SECTION)?,
         }
         Ok(vec![])
     }
@@ -562,7 +558,7 @@ impl Doc {
     pub(super) fn set_grids(&self, id: &str, grids: Vec<Grid>) -> Res<Vec<String>> {
         let page = self.sheet(id)?;
         grids.iter().try_for_each(Grid::check)?;
-        self.meta(page).insert(GRIDS, loro(grids)?).map_err(err)?;
+        self.meta(page).insert(GRIDS, loro(grids)?)?;
         Ok(vec![])
     }
 
@@ -571,7 +567,7 @@ impl Doc {
         if !guides.x.iter().chain(&guides.y).all(|v| v.is_finite()) {
             return Err(Error::Guides);
         }
-        self.meta(page).insert(GUIDES, loro(guides)?).map_err(err)?;
+        self.meta(page).insert(GUIDES, loro(guides)?)?;
         Ok(vec![])
     }
 
@@ -615,8 +611,7 @@ impl Doc {
                 (0, None, Some(&o)) => self.tree.mov_after(p, o),
                 (0, None, None) => Ok(()),
                 _ => self.tree.mov_after(p, moving[i - 1]),
-            }
-            .map_err(err)?;
+            }?;
         }
         Ok(vec![])
     }
@@ -633,11 +628,11 @@ impl Doc {
             .ok_or(Error::NoMasterName)?;
         let p = self.new_node(TreeParentId::Root, None)?;
         let (m, from) = (self.meta(p), self.meta(like));
-        m.insert(KIND, NodeKind::Master.as_str()).map_err(err)?;
-        m.insert("name", name).map_err(err)?;
+        m.insert(KIND, NodeKind::Master.as_str())?;
+        m.insert("name", name)?;
         for k in ["width", "height", "bleed", GRIDS] {
             if let Some(v) = value(&from, k) {
-                m.insert(k, v).map_err(err)?;
+                m.insert(k, v)?;
             }
         }
         if layers {
@@ -657,7 +652,7 @@ impl Doc {
             {
                 let clip = self.clip(c);
                 let copy = self.paste(&clip, p.into(), clips.len())?;
-                self.meta(copy).delete(OVERRIDE_OF).map_err(err)?;
+                self.meta(copy).delete(OVERRIDE_OF)?;
                 if dx != 0.0 {
                     let [x, y, w, h] = self.bounds(copy);
                     self.set_frame(copy, [x + dx, y, w, h])?;
@@ -678,7 +673,7 @@ impl Doc {
         {
             return Err(Error::MasterExists { name });
         }
-        self.meta(m).insert("name", name).map_err(err)?;
+        self.meta(m).insert("name", name)?;
         Ok(vec![])
     }
 
@@ -687,7 +682,7 @@ impl Doc {
         for p in self.pages() {
             if self.master_of(p) == Some(m) {
                 self.leave_master(p)?;
-                self.meta(p).delete(MASTER).map_err(err)?;
+                self.meta(p).delete(MASTER)?;
             }
         }
         self.remove(m)?;
@@ -707,8 +702,7 @@ impl Doc {
             match m {
                 Some(m) => self.meta(p).insert(MASTER, m.to_string()),
                 None => self.meta(p).delete(MASTER),
-            }
-            .map_err(err)?;
+            }?;
         }
         Ok(vec![])
     }
@@ -727,9 +721,7 @@ impl Doc {
         let clip = self.clip(item);
         let copy = self.paste(&clip, p.into(), 0)?;
         self.rethread(&[(clip, copy)])?;
-        self.meta(copy)
-            .insert(OVERRIDE_OF, id.clone())
-            .map_err(err)?;
+        self.meta(copy).insert(OVERRIDE_OF, id.clone())?;
         if self
             .places()
             .iter()
@@ -739,9 +731,7 @@ impl Doc {
             self.set_frame(copy, [x + num(&self.meta(master), "width"), y, w, h])?;
         }
         detached.push(id);
-        self.meta(p)
-            .insert(DETACHED, loro(detached)?)
-            .map_err(err)?;
+        self.meta(p).insert(DETACHED, loro(detached)?)?;
         Ok(vec![copy.to_string()])
     }
 
@@ -761,7 +751,7 @@ impl Doc {
                 for c in copies {
                     self.remove(c)?;
                 }
-                self.meta(p).delete(DETACHED).map_err(err)?;
+                self.meta(p).delete(DETACHED)?;
                 continue;
             }
             let Ok(c) = self.node(&id) else { continue };
@@ -770,9 +760,7 @@ impl Doc {
             self.remove(c)?;
             let mut detached = self.detached(p);
             detached.retain(|d| *d != of);
-            self.meta(p)
-                .insert(DETACHED, loro(detached)?)
-                .map_err(err)?;
+            self.meta(p).insert(DETACHED, loro(detached)?)?;
         }
         Ok(vec![])
     }

@@ -19,7 +19,7 @@ impl Doc {
         if images.get(hash).is_none() {
             self.doc.commit();
             self.doc.set_next_commit_origin(IMAGE_ORIGIN);
-            images.insert(hash, v).map_err(err)?;
+            images.insert(hash, v)?;
             self.doc.commit();
             self.version = format!("{:?}", self.doc.oplog_frontiers());
         }
@@ -62,10 +62,10 @@ impl Doc {
             return Err(Error::LinkName);
         }
         if !matches!(value(&images, to), Some(LoroValue::Binary(_))) {
-            images.insert(to, linked(name)).map_err(err)?;
+            images.insert(to, linked(name))?;
         }
         if image != to {
-            images.delete(&image).map_err(err)?;
+            images.delete(&image)?;
         }
         let mut ids = Vec::new();
         for r in self.tree.roots() {
@@ -90,7 +90,7 @@ impl Doc {
                 })
                 .collect();
             if changed {
-                m.insert("fills", fills).map_err(err)?;
+                m.insert("fills", fills)?;
             }
         }
         Ok(vec![])
@@ -110,7 +110,7 @@ impl Doc {
         }
         let images = self.doc.get_map("images");
         for (h, f) in hashes.iter().zip(files) {
-            images.insert(h, LoroValue::Binary(f.into())).map_err(err)?;
+            images.insert(h, LoroValue::Binary(f.into()))?;
         }
         Ok(vec![])
     }

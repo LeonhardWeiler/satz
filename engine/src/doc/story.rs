@@ -299,7 +299,7 @@ impl Doc {
 
     pub(super) fn flow(&self, head: TreeID) -> Res<(Rc<Story>, Vec<Placing>)> {
         let text = self.own_text(head)?.to_string();
-        let v = serde_json::to_value(self.meta(head).get_deep_value()).map_err(err)?;
+        let v = serde_json::to_value(self.meta(head).get_deep_value())?;
         let palette = self.palette();
         let modes = self.active_modes(head);
         let s = Scope {
@@ -602,16 +602,13 @@ impl Doc {
 
     fn move_story(&self, n: TreeID, x: TreeID) -> Res<()> {
         let delta = self.own_text(n)?.to_delta();
-        let t = self
-            .meta(x)
-            .insert_container("text", LoroText::new())
-            .map_err(err)?;
-        t.apply_delta(&delta).map_err(err)?;
+        let t = self.meta(x).insert_container("text", LoroText::new())?;
+        t.apply_delta(&delta)?;
         let (from, to) = (self.meta(n), self.meta(x));
         for k in STORY {
             match value(&from, k) {
-                Some(v) => to.insert(k, v).map_err(err)?,
-                None => to.delete(k).map_err(err)?,
+                Some(v) => to.insert(k, v)?,
+                None => to.delete(k)?,
             }
         }
         let mut b = self.bindings(x);
@@ -622,7 +619,7 @@ impl Doc {
                 .filter(|(k, _)| k == "size" || k == "font"),
         );
         if b != own {
-            to.insert(BINDINGS, loro(b)?).map_err(err)?;
+            to.insert(BINDINGS, loro(b)?)?;
         }
         Ok(())
     }
@@ -653,9 +650,9 @@ impl Doc {
             && let Some(st) = find(&own)
         {
             for (k, v) in st.values(&s) {
-                m.insert(&k, loro(v)?).map_err(err)?;
+                m.insert(&k, loro(v)?)?;
             }
-            m.insert("textStyle", "").map_err(err)?;
+            m.insert("textStyle", "")?;
         }
         let r = range.cloned().unwrap_or(0..t.len_utf16());
         let mut at = 0;
@@ -678,10 +675,10 @@ impl Doc {
             let Some(st) = find(&mine) else { continue };
             for (k, v) in st.values(&s) {
                 if !marks.contains_key(&k) {
-                    t.mark_utf16(lo..hi, &k, loro(v)?).map_err(err)?;
+                    t.mark_utf16(lo..hi, &k, loro(v)?)?;
                 }
             }
-            t.mark_utf16(lo..hi, "textStyle", "").map_err(err)?;
+            t.mark_utf16(lo..hi, "textStyle", "")?;
         }
         Ok(())
     }
@@ -920,10 +917,10 @@ impl Doc {
             return Err(Error::RangeOutsideText);
         }
         if b > a {
-            t.delete_utf16(a, b - a).map_err(err)?;
+            t.delete_utf16(a, b - a)?;
         }
         if !text.is_empty() {
-            t.insert_utf16(a, text).map_err(err)?;
+            t.insert_utf16(a, text)?;
         }
         Ok(vec![])
     }
@@ -991,7 +988,7 @@ impl Doc {
                 return Err(Error::ConditionNotBoolean);
             }
         }
-        let serde_json::Value::Object(set) = serde_json::to_value(props).map_err(err)? else {
+        let serde_json::Value::Object(set) = serde_json::to_value(props)? else {
             return Err(Error::PropsNotAMap);
         };
         let set: Vec<_> = set
@@ -1021,35 +1018,34 @@ impl Doc {
                             };
                             let end = at + insert.encode_utf16().count();
                             if !attributes.is_some_and(|a| a.contains_key(k)) {
-                                t.mark_utf16(at..end, k, own.clone()).map_err(err)?;
+                                t.mark_utf16(at..end, k, own.clone())?;
                             }
                             at = end;
                         }
-                        m.insert(k, LoroValue::Null).map_err(err)?;
+                        m.insert(k, LoroValue::Null)?;
                     }
-                    t.unmark_utf16(r, k).map_err(err)?;
+                    t.unmark_utf16(r, k)?;
                 }
                 Some(r) => {
-                    t.mark_utf16(r.clone(), k, loro(v)?).map_err(err)?;
+                    t.mark_utf16(r.clone(), k, loro(v)?)?;
                     for c in cleared {
-                        t.unmark_utf16(r.clone(), c).map_err(err)?;
+                        t.unmark_utf16(r.clone(), c)?;
                     }
                 }
                 None => {
                     if k == "fill" {
                         let c = props.fill.clone().unwrap();
-                        m.insert("fills", loro(vec![Fill::solid(c)])?)
-                            .map_err(err)?;
+                        m.insert("fills", loro(vec![Fill::solid(c)])?)?;
                     } else {
-                        m.insert(k, loro(v)?).map_err(err)?;
+                        m.insert(k, loro(v)?)?;
                     }
                     if len > 0 && styled && STYLED.contains(&k.as_str()) {
-                        t.mark_utf16(0..len, k, loro(v)?).map_err(err)?;
+                        t.mark_utf16(0..len, k, loro(v)?)?;
                         continue;
                     }
                     for c in [k.as_str()].iter().chain(cleared) {
                         if len > 0 {
-                            t.unmark_utf16(0..len, c).map_err(err)?;
+                            t.unmark_utf16(0..len, c)?;
                         }
                     }
                 }
@@ -1112,8 +1108,7 @@ impl Doc {
                         self.meta(n).delete(TOC)
                     } else {
                         self.meta(n).insert(TOC, loro(&toc)?)
-                    }
-                    .map_err(err)?;
+                    }?;
                 }
                 self.detach(n, None, |s| s == id)
             }
@@ -1125,7 +1120,7 @@ impl Doc {
                 self.put("textStyles", Some(j), s)?;
             }
         }
-        self.doc.get_list("textStyles").delete(i, 1).map_err(err)?;
+        self.doc.get_list("textStyles").delete(i, 1)?;
         Ok(vec![])
     }
 
@@ -1164,7 +1159,7 @@ impl Doc {
         if own.len_utf16() > 0 {
             let story = self.text(a)?;
             let at = if head { 0 } else { story.len_utf16() };
-            story.insert_utf16(at, "\n").map_err(err)?;
+            story.insert_utf16(at, "\n")?;
             let mut delta = if head {
                 vec![]
             } else {
@@ -1174,14 +1169,14 @@ impl Doc {
                 }]
             };
             delta.extend(own.to_delta());
-            story.apply_delta(&delta).map_err(err)?;
-            own.delete_utf16(0, own.len_utf16()).map_err(err)?;
+            story.apply_delta(&delta)?;
+            own.delete_utf16(0, own.len_utf16())?;
         }
         let fills = value(&self.meta(self.story(a)), "fills");
         if head {
             self.move_story(a, b)?;
             let t = self.own_text(a)?;
-            t.delete_utf16(0, t.len_utf16()).map_err(err)?;
+            t.delete_utf16(0, t.len_utf16())?;
             self.set_next(b, Some(a))?;
         } else {
             if let Some(c) = self.next_of(a) {
@@ -1190,7 +1185,7 @@ impl Doc {
             self.set_next(a, Some(b))?;
         }
         if let Some(f) = fills {
-            self.meta(b).insert("fills", f).map_err(err)?;
+            self.meta(b).insert("fills", f)?;
         }
         for f in [a, b] {
             let old = self.layout(f).sizing;
@@ -1206,7 +1201,7 @@ impl Doc {
                 },
             };
             if sizing != old {
-                self.meta(f).insert(SIZING, loro(sizing)?).map_err(err)?;
+                self.meta(f).insert(SIZING, loro(sizing)?)?;
             }
         }
         Ok(vec![])
@@ -1223,8 +1218,8 @@ impl Doc {
 
 fn restyle(s: &mut TextStyle, props: TextProps) -> Res<()> {
     props.check()?;
-    let mut attrs = serde_json::to_value(&s.attrs).map_err(err)?;
-    let serde_json::Value::Object(set) = serde_json::to_value(props).map_err(err)? else {
+    let mut attrs = serde_json::to_value(&s.attrs)?;
+    let serde_json::Value::Object(set) = serde_json::to_value(props)? else {
         return Err(Error::PropsNotAMap);
     };
     for (k, v) in set.into_iter().filter(|(_, v)| !v.is_null()) {
@@ -1234,7 +1229,7 @@ fn restyle(s: &mut TextStyle, props: TextProps) -> Res<()> {
         s.bindings.remove(&k);
         attrs[&k] = v;
     }
-    s.attrs = serde_json::from_value(attrs).map_err(err)?;
+    s.attrs = serde_json::from_value(attrs)?;
     Ok(())
 }
 

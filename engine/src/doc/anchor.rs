@@ -28,12 +28,12 @@ impl Doc {
         if under.iter().any(|&n| self.story(n) == head) {
             return Err(Error::AnchorInOwnText);
         }
-        t.insert_utf16(at, &text::ANCHOR.to_string()).map_err(err)?;
-        t.mark_utf16(at..at + 1, OBJECT, id).map_err(err)?;
+        t.insert_utf16(at, &text::ANCHOR.to_string())?;
+        t.mark_utf16(at..at + 1, OBJECT, id)?;
         let m = self.meta(o);
-        m.insert(ANCHORED, "inline").map_err(err)?;
-        m.insert("absolute", true).map_err(err)?;
-        self.tree.mov_after(o, f).map_err(err)?;
+        m.insert(ANCHORED, "inline")?;
+        m.insert("absolute", true)?;
+        self.tree.mov_after(o, f)?;
         Ok(vec![])
     }
 
@@ -46,11 +46,11 @@ impl Doc {
         for head in self.heads() {
             let t = self.own_text(head)?;
             for (i, _) in anchors(&t).into_iter().rev().filter(|a| a.1 == id) {
-                t.delete_utf16(i, 1).map_err(err)?;
+                t.delete_utf16(i, 1)?;
             }
         }
-        m.delete(ANCHORED).map_err(err)?;
-        m.delete(ANCHOR_AT).map_err(err)?;
+        m.delete(ANCHORED)?;
+        m.delete(ANCHOR_AT)?;
         Ok(vec![])
     }
 
@@ -65,18 +65,18 @@ impl Doc {
             for (i, id) in anchors(&t).into_iter().rev() {
                 match copies.get(&id) {
                     Some(&c) => {
-                        t.mark_utf16(i..i + 1, OBJECT, c.to_string()).map_err(err)?;
+                        t.mark_utf16(i..i + 1, OBJECT, c.to_string())?;
                         named.insert(c);
                     }
-                    None => t.delete_utf16(i, 1).map_err(err)?,
+                    None => t.delete_utf16(i, 1)?,
                 }
             }
         }
         for n in pasted.filter(|n| !named.contains(n)) {
             let m = self.meta(n);
             if value(&m, ANCHORED).is_some() {
-                m.delete(ANCHORED).map_err(err)?;
-                m.delete(ANCHOR_AT).map_err(err)?;
+                m.delete(ANCHORED)?;
+                m.delete(ANCHOR_AT)?;
             }
         }
         Ok(())
@@ -122,7 +122,7 @@ impl Doc {
                         continue;
                     };
                     if self.root(o) != self.root(*f) {
-                        self.tree.mov_after(o, *f).map_err(err)?;
+                        self.tree.mov_after(o, *f)?;
                         moved = true;
                     }
                     let to = [g.x, g.y].map(f64::from);
@@ -137,7 +137,7 @@ impl Doc {
                         moved = true;
                     }
                     if field::<[f64; 2]>(&v, ANCHOR_AT) != Some(to) {
-                        self.meta(o).insert(ANCHOR_AT, loro(to)?).map_err(err)?;
+                        self.meta(o).insert(ANCHOR_AT, loro(to)?)?;
                     }
                 }
             }
