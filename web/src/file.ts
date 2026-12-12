@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { typeface } from './engine/engine'
+import { Engine, typeface } from './engine/engine'
 import { firstPage, UNTITLED, type Editor } from './editor'
 import type { Typeface } from './model'
 import { PT_PER_IN, type Snapshot } from './types'
@@ -204,8 +204,8 @@ export function download(bytes: Uint8Array, name: string, type: string) {
   URL.revokeObjectURL(url)
 }
 
-type Job = { worker?: Worker; fonts: number; images: Set<string>; version: string; seen: Uint8Array; queue: Promise<unknown> }
-const fresh = () => ({ fonts: 0, images: new Set<string>(), version: '', seen: new Uint8Array(), queue: Promise.resolve() })
+type Job = { worker?: Worker; fonts: number; images: Set<string>; profile: string; printed: Map<string, bigint>; queue: Promise<unknown> }
+const fresh = () => ({ fonts: 0, images: new Set<string>(), profile: '', printed: new Map<string, bigint>(), queue: Promise.resolve() })
 const exporter: Job = fresh()
 const previewer: Job = fresh()
 
@@ -229,48 +229,88 @@ function spawn(job: Job) {
 
 export const warm = () => void (exporter.worker ??= spawn(exporter))
 
-function run<K extends Task['kind']>(job: Job, editor: Editor, task: Extract<Task, { kind: K }>): Promise<Replies[K]> {
+const buffers = (task: Task) => {
+  if (task.kind === 'preview') return task.printed.flatMap((p) => (p.job ? [p.job.buffer] : []))
+  if (task.kind === 'out') return [...task.jobs, ...task.files].map((b) => b.buffer)
+  return []
+}
+
+function run<K extends Task['kind']>(job: Job, editor: Editor, make: () => Extract<Task, { kind: K }>): Promise<Replies[K]> {
   const next = job.queue.then(() => {
     const w = (job.worker ??= spawn(job))
-    const sync = task.kind !== 'source'
-    const n = sync ? editor.engine.fontsAdded() : job.fonts
-    const from = Math.max(job.fonts, editor.engine.fontsBundled())
-    const fonts = Array.from({ length: Math.max(0, n - from) }, (_, i) => editor.engine.font(from + i))
-    const version = sync ? editor.engine.version() : job.version
-    const seen = sync ? editor.engine.versionVector() : job.seen
-    const doc = version === job.version ? null : editor.engine.updates(job.seen)
-    const { links, images: read } = editor.snapshot
-    if (sync) job.images.forEach((h) => h in links || job.images.delete(h))
-    const hashes = sync ? Object.keys(links).filter((h) => h in read && !job.images.has(h)) : []
-    const images = hashes.map((h) => editor.engine.imageFile(h)!)
+    const { engine } = editor
+    const n = engine.fontsAdded()
+    const from = Math.max(job.fonts, engine.fontsBundled())
+    const fonts = Array.from({ length: Math.max(0, n - from) }, (_, i): [number, Uint8Array] => [from + i, engine.font(from + i)])
+    const keep = Object.keys(editor.snapshot.images)
+    job.images.forEach((h) => keep.includes(h) || job.images.delete(h))
+    const files = keep
+      .filter((h) => !job.images.has(h))
+      .flatMap((h) => {
+        const bytes = engine.imageFile(h)
+        return bytes ? [[h, bytes] as const] : []
+      })
+    const key = engine.profileKey()
+    const profile = key === job.profile ? {} : { profile: engine.profile() ?? null }
+    const task: Task = make()
+    const images = files.map(([, bytes]) => bytes)
     return new Promise<Replies[K]>((done, fail) => {
       w.onmessage = ({ data }: MessageEvent<Reply>) => {
         if ('error' in data) {
-          if (sync) reset(job)
+          reset(job)
           return fail(new Error(data.error))
         }
         job.fonts = n
-        hashes.forEach((h) => job.images.add(h))
-        job.version = version
-        job.seen = seen
+        files.forEach(([h]) => job.images.add(h))
+        job.profile = key
+        if (task.kind === 'preview') task.printed.forEach((p) => job.printed.set(p.id, p.key))
         done(data as Replies[K])
       }
       w.onerror = (e) => {
         reset(job)
         fail(new Error(e.message))
       }
-      w.postMessage({ doc, fonts, images, ...task } satisfies Request, [...(doc ? [doc.buffer] : []), ...fonts.map((f) => f.buffer), ...images.map((i) => i.buffer)])
+      const transfer = [...buffers(task), ...fonts.map(([, f]) => f.buffer), ...images.map((i) => i.buffer)]
+      w.postMessage({ ...task, fonts, images, keep, ...profile } satisfies Request, transfer)
     })
   })
   job.queue = Promise.allSettled([next])
   return next
 }
 
-export const exportFile = (editor: Editor, out: Out) => run(exporter, editor, { kind: 'out', out }).then((r) => r.file)
+function pageIds(editor: Editor, indices: number[]) {
+  const { pages } = editor.snapshot
+  return indices.map((i) => {
+    const p = pages[i]
+    if (!p) throw new Error(`no page ${i + 1}`)
+    return p.id
+  })
+}
 
-const importFile = (editor: Editor, bytes: Uint8Array, name: string) => run(exporter, editor, { kind: 'source', source: { bytes, name } }).then((r) => r.file)
+export const exportFile = (editor: Editor, out: Out) =>
+  run(exporter, editor, () => {
+    const ids = pageIds(editor, out.pages)
+    if (!('ppi' in out)) {
+      const files = out.type === 'application/zip' ? editor.engine.packageFiles(out.title) : []
+      return { kind: 'out', out, jobs: [editor.engine.print(ids)], names: [], files }
+    }
+    const { labels } = editor.snapshot
+    const ext = out.type === 'image/png' ? 'png' : 'jpg'
+    const names = out.pages.map((i) => `${out.title}-${new Set(labels).size === labels.length ? labels[i] : i + 1}.${ext}`)
+    return { kind: 'out', out, jobs: ids.map((id) => editor.engine.print([id])), names, files: [] }
+  }).then((r) => r.file)
 
-export const preview = (editor: Editor, p: Preview) => run(previewer, editor, { kind: 'preview', preview: p })
+const importFile = (editor: Editor, bytes: Uint8Array, name: string) => run(exporter, editor, () => ({ kind: 'source', source: { bytes, name } })).then((r) => Engine.buildFile(name, r.parts))
+
+export const preview = (editor: Editor, p: Preview) =>
+  run(previewer, editor, () => ({
+    kind: 'preview',
+    preview: p,
+    printed: editor.snapshot.pages.map(({ id }) => {
+      const key = editor.engine.printed(id)!
+      return { id, key, job: previewer.printed.get(id) === key ? null : editor.engine.print([id]) }
+    }),
+  }))
 
 export async function save(editor: Editor, as: boolean) {
   const bytes = editor.engine.save()

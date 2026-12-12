@@ -10,6 +10,7 @@ if run rust; then
   cargo fmt --check
   cargo clippy --all-targets -- -D warnings
   cargo clippy -p engine --no-default-features -- -D warnings
+  cargo clippy -p engine --features worker -- -D warnings
   cargo test
   cargo deny check -D warnings bans
 fi
@@ -23,7 +24,7 @@ if run web; then
   else
     mkdir -p target/io
     wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack -- --no-default-features &
-    CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack
+    CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack -- --features worker
     wait $!
     mkdir -p "${wasm%/*}"
     tar -cf "$wasm.$$" -C web/src engine engine-io
@@ -31,7 +32,7 @@ if run web; then
     find "${wasm%/*}" -name 'wasm-*.tar' -mtime +7 -delete
   fi
   echo "$key" > web/src/engine/key
-  for f in engine/engine_bg:9820000 engine-io/engine_io_bg:13140000; do
+  for f in engine/engine_bg:9820000 engine-io/engine_io_bg:6390000; do
     size=$(stat -c %s "web/src/${f%:*}.wasm")
     [ "$size" -le "${f#*:}" ] || { echo "${f%:*}.wasm is $size bytes, over the budget of ${f#*:}" >&2; exit 1; }
     [ -z "${GITHUB_STEP_SUMMARY-}" ] || echo "${f%:*}.wasm: $size of ${f#*:} bytes" >> "$GITHUB_STEP_SUMMARY"

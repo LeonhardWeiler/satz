@@ -18,6 +18,21 @@ pub fn fit(w: f32, h: f32, ppi: f32) -> f32 {
     ppi.min((MAX_PIXELS / (w * h)).sqrt() * PT_PER_IN)
 }
 
+pub fn png(ops: &[Op], ppi: f32) -> Option<Vec<u8>> {
+    let (Op::Page { width, height, .. }, rest) = ops.split_first()? else {
+        return None;
+    };
+    let rect = [0.0, 0.0, *width, *height];
+    let mut px = rasterize(rest, rect, ppi, &|id, _| crate::image::pixmap(id))?;
+    for c in px.data_mut().chunks_mut(4) {
+        let paper = 255 - c[3];
+        for v in c.iter_mut() {
+            *v += paper;
+        }
+    }
+    crate::image::encode(px.data(), (px.width(), px.height()))
+}
+
 pub fn rasterize(ops: &[Op], [x, y, w, h]: [f32; 4], ppi: f32, images: Images) -> Option<Pixmap> {
     let scale = fit(w, h, ppi) / PT_PER_IN;
     let mut px =

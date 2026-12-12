@@ -1,4 +1,5 @@
 use super::*;
+use crate::wire::{Job, Meta, Output};
 
 pub(super) struct Kept {
     sheets: HashMap<TreeID, Rc<Page>>,
@@ -852,68 +853,113 @@ impl Doc {
 
     #[cfg(feature = "io")]
     pub fn inks(&self, id: &str, ppi: f32) -> Option<crate::inks::Inks> {
-        let snap = self.snapshot();
-        let p = snap.pages.iter().find(|p| p.id == id)?;
-        crate::inks::Inks::new(&self.print(&snap, p), ppi)
+        crate::io::inks(&self.job(&[id.to_string()]).pack(), ppi).ok().flatten()
     }
 
     pub fn printed(&self, id: &str) -> Option<u64> {
         let snap = self.snapshot();
         let p = snap.pages.iter().find(|p| p.id == id)?;
-        let mut h = std::hash::DefaultHasher::new();
-        std::hash::Hash::hash(&crate::encode(&self.print(&snap, p)), &mut h);
-        crate::color::hash_profile(&mut h);
-        Some(std::hash::Hasher::finish(&h))
+        let of = |id: &str| snap.pages.iter().chain(&snap.masters).find(|p| p.id == id).cloned();
+        let spread = snap.spreads.iter().find(|s| s.contains(&p.id)).cloned();
+        let from: Vec<_> = spread
+            .unwrap_or_else(|| vec![p.id.clone()])
+            .iter()
+            .filter_map(|q| of(q))
+            .flat_map(|q| [q.master.as_deref().and_then(of), Some(q)])
+            .collect();
+        let profile = crate::color::profile_key();
+        let same = |a: &[Option<Rc<Page>>], b: &[Option<Rc<Page>>]| {
+            a.len() == b.len()
+                && a.iter().zip(b).all(|pair| match pair {
+                    (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                    (a, b) => a.is_none() && b.is_none(),
+                })
+        };
+        let key = || {
+            let mut h = std::hash::DefaultHasher::new();
+            std::hash::Hash::hash(&crate::encode(&self.print(&snap, p)), &mut h);
+            crate::color::hash_profile(&mut h);
+            std::hash::Hasher::finish(&h)
+        };
+        let kept =
+            self.keys.borrow().get(id).filter(|k| k.1 == profile && same(&k.0, &from)).map(|k| k.2);
+        if let Some(k) = kept {
+            debug_assert_eq!(k, key(), "a kept print key differs from the page printed again");
+            return Some(k);
+        }
+        let k = key();
+        let mut keys = self.keys.borrow_mut();
+        keys.retain(|id, _| snap.pages.iter().any(|p| p.id == *id));
+        keys.insert(id.to_string(), (from, profile, k));
+        Some(k)
     }
 
     pub fn png(&self, id: &str, ppi: f32) -> Option<Vec<u8>> {
         let snap = self.snapshot();
         let p = snap.pages.iter().find(|p| p.id == id)?;
-        let rect = [0.0, 0.0, p.width as f32, p.height as f32];
-        let mut px = crate::raster::rasterize(&self.print(&snap, p)[1..], rect, ppi, &|id, _| {
-            crate::image::pixmap(id)
-        })?;
-        for c in px.data_mut().chunks_mut(4) {
-            let paper = 255 - c[3];
-            for v in c.iter_mut() {
-                *v += paper;
-            }
-        }
-        crate::image::encode(px.data(), (px.width(), px.height()))
+        crate::raster::png(&self.print(&snap, p), ppi)
+    }
+
+    pub fn job(&self, ids: &[String]) -> Job {
+        let snap = self.snapshot();
+        let mut images: Vec<(String, [f32; 3])> = Vec::new();
+        let pages = ids
+            .iter()
+            .filter_map(|id| snap.pages.iter().find(|p| p.id == *id))
+            .map(|p| {
+                let mut ops = self.print(&snap, p);
+                for op in &mut ops {
+                    if let Op::Image { image, .. } = op {
+                        let flags = *image & image::FLAGS;
+                        *image = flags
+                            | image::reference(*image & !flags).map_or(image::NONE, |r| {
+                                let at = images.iter().position(|i| *i == r);
+                                at.unwrap_or_else(|| {
+                                    images.push(r);
+                                    images.len() - 1
+                                }) as u32
+                            });
+                    }
+                }
+                ops
+            })
+            .collect();
+        let settings = Output {
+            preset: snap.preset,
+            crop_marks: snap.crop_marks,
+            bleed: snap.include_bleed,
+            ppi: snap.raster_ppi as f32,
+            image_ppi: snap.image_ppi as f32,
+            jpeg_quality: snap.jpeg_quality,
+            mode: snap.color_mode,
+        };
+        Job { meta: Meta { settings, instances: text::instances(), images }, pages }
     }
 
     #[cfg(feature = "io")]
     pub fn pdf(&self, title: &str, date: &str, indices: &[u32]) -> Res<Vec<u8>> {
-        let snap = self.snapshot();
-        let pages: Vec<_> = indices
-            .iter()
-            .filter_map(|&i| snap.pages.get(i as usize))
-            .map(|p| self.print(&snap, p))
-            .collect();
-        crate::pdf::pdf(
-            &pages,
-            &crate::pdf::Export {
-                preset: snap.preset,
-                crop_marks: snap.crop_marks,
-                bleed: snap.include_bleed,
-                ppi: snap.raster_ppi as f32,
-                image_ppi: snap.image_ppi as f32,
-                jpeg_quality: snap.jpeg_quality,
-                mode: snap.color_mode,
-                title,
-                date,
-            },
-        )
+        crate::io::pdf(&self.job(&self.ids(indices)).pack(), title, date)
     }
 
     #[cfg(feature = "io")]
     pub fn package(&self, title: &str, date: &str, indices: &[u32]) -> Res<Vec<u8>> {
+        let (names, data) = self.package_files(title).into_iter().unzip();
+        crate::io::package(&self.job(&self.ids(indices)).pack(), title, date, names, data)
+    }
+
+    #[cfg(feature = "io")]
+    fn ids(&self, indices: &[u32]) -> Vec<String> {
+        let snap = self.snapshot();
+        indices.iter().filter_map(|&i| snap.pages.get(i as usize)).map(|p| p.id.clone()).collect()
+    }
+
+    pub fn package_files(&self, title: &str) -> Vec<(String, Vec<u8>)> {
         let saved = self.save();
         let used = self.used_images();
         let images = self.doc.get_map("images").get_value().into_map();
         let mut files = vec![
             (format!("{title}/{title}.satz"), saved),
-            (format!("{title}/{title}.pdf"), self.pdf(title, date, indices)?),
+            (format!("{title}/{title}.pdf"), vec![]),
         ];
         let fonts: std::collections::BTreeSet<u32> = self
             .flows()
@@ -956,7 +1002,7 @@ impl Doc {
                 .unwrap();
             *path = unique;
         }
-        Ok(crate::zip::zip(&files, date))
+        files
     }
 
     pub(super) fn print(&self, snap: &Snapshot, p: &Page) -> Vec<Op> {
@@ -1465,6 +1511,17 @@ fn matched(
 mod tests {
     use super::*;
     use crate::doc::tests::*;
+
+    #[test]
+    fn the_kept_print_keys_are_those_printed_afresh() {
+        random_commands(2, 300, |d| {
+            for p in &d.snapshot().pages {
+                let kept = d.printed(&p.id);
+                d.keys.take();
+                assert_eq!(kept, d.printed(&p.id));
+            }
+        });
+    }
 
     #[test]
     fn png_shows_the_trim_box_on_white_paper() {

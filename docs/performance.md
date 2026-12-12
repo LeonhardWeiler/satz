@@ -38,12 +38,17 @@ the 32-page save against 2 ms for a snapshot. An import of a PDF page with 400 s
 CanvasKit is an own build (`canvaskit.nix`): 3.93 MB, 1.53 MB gzip, 1.16 MB Brotli; the npm build
 was 7.32 MB, 2.94 MB gzip.
 
-Engine WASM, 2026-11-21: lean 9.52 MB, 3.89 MB gzip, 2.89 MB Brotli; full 12.75 MB, 5.06 MB
-gzip, 3.69 MB Brotli. The lean one renders first; `warm` and the service worker fetch the full
-one after it, so a first visit moves 10.5 MB gzip (7.7 MB Brotli) with CanvasKit, against
-6.6 MB (4.8 MB) with one engine. The budgets in `check` are a regression gate, not a target:
-each is the size measured on 2026-11-21 plus 3 %, rounded up to 10 kB. A change that grows past
-one sets it to the new size plus 3 % and updates these numbers.
+Engine WASM, 2026-12-12: lean 9.59 MB, 3.86 MB gzip; io 6.20 MB, 2.60 MB gzip. The lean one
+holds the document and renders first; the io one (`--features worker`) holds no document: the
+lean engine hands it print jobs (`wire::Job`: the print ops of the pages with their fonts'
+instances and images by hash), and it hands back PDF, PNG, inks, packages and imported sheets,
+which the lean engine builds into a file. `warm` and the service worker fetch the io module after
+the lean one, so a first visit moves 8.0 MB gzip with CanvasKit, against 10.5 MB on 2026-11-21,
+when the io module was a full second engine (12.75 MB, 5.06 MB gzip). Hyphenation patterns
+(`web/src/hyph`, 320 KB for six languages) load per language when a paragraph needs them. The
+budgets in `check` are a regression gate, not a target: each is the size measured plus 3 %,
+rounded up to 10 kB. A change that grows past one sets it to the new size plus 3 % and updates
+these numbers.
 
 Measured and not done:
 

@@ -98,6 +98,8 @@ impl CustomImage for Pixels {
 pub const PROOF: u32 = 1 << 31;
 pub const CMY: u32 = 1 << 30;
 pub const K: u32 = 1 << 29;
+pub const FLAGS: u32 = PROOF | CMY | K;
+pub const NONE: u32 = !FLAGS;
 
 thread_local! {
     static IMAGES: RefCell<Vec<Option<Rc<Entry>>>> = const { RefCell::new(Vec::new()) };
@@ -313,7 +315,15 @@ fn entry_by_hash(hash: &str) -> Option<Rc<Entry>> {
 }
 
 fn entry(id: u32) -> Option<Rc<Entry>> {
-    IMAGES.with_borrow(|images| images.get((id & !(PROOF | CMY | K)) as usize)?.clone())
+    IMAGES.with_borrow(|images| images.get((id & !FLAGS) as usize)?.clone())
+}
+
+pub fn reference(id: u32) -> Option<(String, [f32; 3])> {
+    let e = entry(id)?;
+    Some(match &e.source {
+        Some((root, adjust)) => (root.info.hash.clone(), *adjust),
+        None => (e.info.hash.clone(), [0.0; 3]),
+    })
 }
 
 pub fn id(hash: &str) -> Option<u32> {

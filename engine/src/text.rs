@@ -165,6 +165,27 @@ pub fn font_of(a: &Attrs) -> u32 {
     })
 }
 
+pub fn instances() -> Vec<(u32, Location)> {
+    INSTANCES.with_borrow(Clone::clone)
+}
+
+#[cfg(feature = "io")]
+pub fn set_instances(all: Vec<(u32, Location)>) {
+    INSTANCES.set(all);
+}
+
+#[cfg(feature = "io")]
+pub fn put_font(id: usize, bytes: &[u8]) -> Res<()> {
+    let face = typeface(bytes)?;
+    FONTS.with_borrow_mut(|f| {
+        while f.len() <= id {
+            f.push((face.clone(), Rc::from([])));
+        }
+        f[id] = (face, bytes.into());
+    });
+    Ok(())
+}
+
 pub fn located(id: u32) -> (u32, Location) {
     if id & (VARIED | MISSING) != VARIED {
         return (id & !MISSING, Vec::new());

@@ -9,7 +9,8 @@
 use crate::color::{Color, byte};
 use crate::display_list::{CLOSE, CUBIC, LINE, MOVE};
 use crate::geom::bounds;
-use crate::import::{Item, Shape, Sheet, gradient, quad, rgba, then};
+use crate::import::{gradient, quad, rgba, then};
+use crate::sheets::{Item, Shape, Sheet};
 use crate::style::{Blend, Cap, Fill, FillKind, FillStop, Join};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -535,9 +536,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_figma_file_imports_with_a_page_for_each_frame_and_its_text_as_outlines() {
-        let bytes =
+        let bytes = crate::sheets::build_file(
+            "structure.fig",
             crate::import::import(include_bytes!("../testdata/structure.fig"), "structure.fig")
-                .unwrap();
+                .unwrap(),
+        )
+        .unwrap();
         let d = crate::doc::Doc::load(&bytes).unwrap();
         let s = d.build_snapshot();
         let pages: Vec<_> =

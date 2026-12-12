@@ -1,3 +1,7 @@
+#![cfg_attr(
+    feature = "worker",
+    allow(dead_code, unused_imports, reason = "the worker exports only the io functions")
+)]
 mod color;
 #[cfg(feature = "io")]
 mod deflate;
@@ -15,6 +19,8 @@ mod image;
 mod import;
 #[cfg(feature = "io")]
 mod inks;
+#[cfg(feature = "io")]
+mod io;
 mod layout;
 mod linebreak;
 mod lists;
@@ -23,9 +29,11 @@ mod pdf;
 #[cfg(feature = "io")]
 mod pdfx;
 mod raster;
+mod sheets;
 mod style;
 mod text;
 mod variable;
+mod wire;
 #[cfg(feature = "io")]
 mod zip;
 
@@ -56,6 +64,7 @@ impl From<error::Error> for JsValue {
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"import type { Changes, Color, ColorMode, Command, ImageInfo, Lang, Process, Scope, Typeface, Version } from "../types";"#;
 
+#[cfg(not(feature = "worker"))]
 #[wasm_bindgen]
 #[derive(Default)]
 pub struct Engine {
@@ -64,6 +73,7 @@ pub struct Engine {
     sent: Option<Rc<Snapshot>>,
 }
 
+#[cfg(not(feature = "worker"))]
 #[wasm_bindgen]
 impl Engine {
     #[wasm_bindgen(constructor)]
@@ -207,11 +217,6 @@ impl Engine {
         Ok(Uint32Array::from(&encode(&ops)[..]))
     }
 
-    #[cfg(feature = "io")]
-    pub fn inks(&self, page: &str, ppi: f32) -> Option<inks::Inks> {
-        self.doc.inks(page, ppi)
-    }
-
     pub fn printed(&self, page: &str) -> Option<u64> {
         self.doc.printed(page)
     }
@@ -220,14 +225,31 @@ impl Engine {
         self.doc.png(page, ppi)
     }
 
-    #[cfg(feature = "io")]
-    pub fn pdf(&self, title: &str, date: &str, indices: &[u32]) -> Result<Vec<u8>, JsValue> {
-        Ok(self.doc.pdf(title, date, indices)?)
+    #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
+    pub fn print(&self, pages: Vec<String>) -> Vec<u8> {
+        self.doc.job(&pages).pack()
     }
 
-    #[cfg(feature = "io")]
-    pub fn package(&self, title: &str, date: &str, indices: &[u32]) -> Result<Vec<u8>, JsValue> {
-        Ok(self.doc.package(title, date, indices)?)
+    #[wasm_bindgen(js_name = packageFiles)]
+    pub fn package_files(&self, title: &str) -> Vec<Uint8Array> {
+        let (names, data): (Vec<_>, Vec<_>) = self.doc.package_files(title).into_iter().unzip();
+        let names = serde_json::to_vec(&names).unwrap();
+        [names].iter().chain(&data).map(|b| Uint8Array::from(&b[..])).collect()
+    }
+
+    #[wasm_bindgen(js_name = buildFile)]
+    #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
+    pub fn build_file(name: &str, parts: Vec<Uint8Array>) -> Result<Vec<u8>, JsValue> {
+        Ok(sheets::build_file(name, parts.iter().map(Uint8Array::to_vec).collect())?)
+    }
+
+    #[wasm_bindgen(js_name = profileKey)]
+    pub fn profile_key(&self) -> String {
+        color::profile_key()
+    }
+
+    pub fn profile(&self) -> Option<Vec<u8>> {
+        color::custom_profile()
     }
 
     #[wasm_bindgen(js_name = setProfile)]
@@ -251,12 +273,6 @@ impl Engine {
     #[wasm_bindgen(js_name = takeClip)]
     pub fn take_clip(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         Ok(self.doc.take_clip(bytes)?)
-    }
-
-    #[cfg(feature = "io")]
-    #[wasm_bindgen(js_name = importFile)]
-    pub fn import_file(bytes: &[u8], name: &str) -> Result<Vec<u8>, JsValue> {
-        Ok(import::import(bytes, name)?)
     }
 
     pub fn load(&mut self, bytes: &[u8], updates: Vec<Uint8Array>) -> Result<(), JsValue> {
@@ -377,6 +393,70 @@ pub(crate) fn content_hash(bytes: &[u8]) -> String {
 #[wasm_bindgen(unchecked_return_type = "Typeface")]
 pub fn typeface(bytes: &[u8]) -> Result<JsValue, JsValue> {
     js(&text::typeface(bytes)?)
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = putFont)]
+pub fn put_font(id: usize, bytes: &[u8]) -> Result<(), JsValue> {
+    Ok(text::put_font(id, bytes)?)
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = registerImage)]
+pub fn register_image(bytes: &[u8]) -> Result<(), JsValue> {
+    image::register(bytes.to_vec().into())?;
+    Ok(())
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = retainImages)]
+#[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
+pub fn retain_images(keep: Vec<String>) {
+    image::retain(&keep);
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = setProfile)]
+#[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
+pub fn use_profile(icc: Option<Vec<u8>>) {
+    color::use_profile(icc.as_deref());
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen]
+pub fn pdf(job: &[u8], title: &str, date: &str) -> Result<Vec<u8>, JsValue> {
+    Ok(io::pdf(job, title, date)?)
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = packageFile)]
+#[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
+pub fn package(
+    job: &[u8],
+    title: &str,
+    date: &str,
+    names: Vec<String>,
+    data: Vec<Uint8Array>,
+) -> Result<Vec<u8>, JsValue> {
+    Ok(io::package(job, title, date, names, data.iter().map(Uint8Array::to_vec).collect())?)
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = pagePng)]
+pub fn page_png(job: &[u8], ppi: f32) -> Result<Option<Vec<u8>>, JsValue> {
+    Ok(io::png(job, ppi)?)
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen]
+pub fn inks(job: &[u8], ppi: f32) -> Result<Option<inks::Inks>, JsValue> {
+    Ok(io::inks(job, ppi)?)
+}
+
+#[cfg(feature = "io")]
+#[wasm_bindgen(js_name = importFile)]
+pub fn import_file(bytes: &[u8], name: &str) -> Result<Vec<Uint8Array>, JsValue> {
+    Ok(import::import(bytes, name)?.iter().map(|b| Uint8Array::from(&b[..])).collect())
 }
 
 #[cfg(feature = "io")]
