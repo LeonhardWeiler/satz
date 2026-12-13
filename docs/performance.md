@@ -82,8 +82,11 @@ Measured and not done:
   WebGPU inks): the largest step costs 4 ms in the engine.
 - `regex` without `\p{…}` classes (`unicode-perl` and `unicode-case` only): 227 KB less WASM
   but 25 KB Brotli, and user patterns with `\p{…}` would fail (#342).
-- One read-fonts version: krilla pins skrifa 0.42, so lean keeps two versions; io would drop
-  one with harfrust 0.16 and hayro 0.10, which needs a port to harfrust's new API (#343).
+- harfrust 0.16.2, read-fonts 0.47 and hayro-interpret 0.10 (#343, #182), ported on
+  2026-12-13: lean 9.65 → 9.86 MB (+99 kB gzip), io 6.20 → 6.32 MB (+60 kB gzip), keystroke on
+  32 pages 2.6–3.2 ms either way. Since #362 the io module holds no harfrust, so there was no
+  third read-fonts left to drop, and krilla still pins skrifa 0.42 and read-fonts 0.39. Worth
+  another look once krilla moves to skrifa 0.50.
 - `Doc::batch` for the start sample: no change (26–40 ms either way).
 - Earlier: `use_profile` hash, snapshot JSON formatter, `run_text` only for
   the PDF.
