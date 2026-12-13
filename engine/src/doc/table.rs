@@ -368,6 +368,22 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_anchored_in_a_lower_row_follows_its_cell_when_a_row_above_grows() {
+        let (mut d, p) = empty();
+        let id = create(&mut d, &p, NewKind::Table, [10.0, 10.0, 300.0, 90.0]);
+        let (top, below) = (cell(&d, &id, [0, 0]), cell(&d, &id, [0, 1]));
+        set_text(&mut d, &below, "ab");
+        let r = create(&mut d, &p, NewKind::Rect, [200.0, 200.0, 4.0, 4.0]);
+        d.apply(Command::Anchor { id: r.clone(), text: below.clone(), at: 1 }).unwrap();
+        let y = |d: &Doc, n: &str| d.bounds(d.node(n).unwrap())[1];
+        let (cell_y, rect_y) = (y(&d, &below), y(&d, &r));
+        edit(&mut d, &top, [0, 0], "\n").unwrap();
+        let grown = y(&d, &below) - cell_y;
+        assert!(grown > 0.0, "{grown}");
+        assert!(close(y(&d, &r) - rect_y, grown), "{} {grown}", y(&d, &r) - rect_y);
+    }
+
+    #[test]
     fn rows_are_deleted_together_and_one_always_stays() {
         let (mut d, p) = empty();
         let id = create(&mut d, &p, NewKind::Table, [10.0, 10.0, 300.0, 90.0]);
