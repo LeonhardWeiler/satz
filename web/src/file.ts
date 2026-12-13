@@ -240,7 +240,7 @@ function run<K extends Task['kind']>(job: Job, editor: Editor, make: () => Extra
     const w = (job.worker ??= spawn(job))
     const { engine } = editor
     const n = engine.fontsAdded()
-    const from = Math.max(job.fonts, engine.fontsBundled())
+    const from = job.fonts
     const fonts = Array.from({ length: Math.max(0, n - from) }, (_, i): [number, Uint8Array] => [from + i, engine.font(from + i)])
     const keep = Object.keys(editor.snapshot.images)
     job.images.forEach((h) => keep.includes(h) || job.images.delete(h))

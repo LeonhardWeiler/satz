@@ -35,7 +35,7 @@ it('export sends added fonts once and an image again once it left the document a
     await exportFile(editor, { type: 'application/pdf', pages: [0], title: '' })
   }
   expect(sent).toEqual([
-    [[8], ['a'], ['a']],
+    [[0, 2, 4, 6, 8], ['a'], ['a']],
     [[], [], []],
     [[], ['a'], ['a']],
   ])
