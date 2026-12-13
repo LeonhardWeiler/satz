@@ -50,7 +50,17 @@ budgets in `check` are a regression gate, not a target: each is the size measure
 rounded up to 10 kB. A change that grows past one sets it to the new size plus 3 % and updates
 these numbers.
 
+Start, 2026-12-13, after #353 and #363 (`bench_start` native release; `tools/wasm-start` lean
+WASM in Node, 5 runs): a blank document on a fresh thread takes 1.3 ms natively, the colour
+transforms 9.2 ms and only for CMYK, the sample 10.4 ms. In WASM, compile and instantiate take
+22–28 ms, `new Engine()` 31–45 ms (113–124 ms before #353), the first `sample()` 46–76 ms and a
+second 14–28 ms. A CPU profile of `new Engine()` with names finds no engine function over 1.5 ms
+self time; the rest of the gap to native is V8 compiling each function on its first call.
+
 Measured and not done:
+
+- FOGRA51 LUTs built at build time: about 250 KB more WASM for 9 ms natively, once per CMYK
+  document; RGB documents no longer build any transform.
 
 - Optimistic typing and drag: at most 3 of ~10 ms per step, and it needs a second copy of
   position and text logic in TS.
@@ -72,8 +82,24 @@ Measured and not done:
   WebGPU inks): the largest step costs 4 ms in the engine.
 - `regex` without `\p{…}` classes (`unicode-perl` and `unicode-case` only): 227 KB less WASM
   but 25 KB Brotli, and user patterns with `\p{…}` would fail (#342).
-- One read-fonts version: krilla pins skrifa 0.42, so lean keeps two versions; io would drop
-  one with harfrust 0.16 and hayro 0.10, which needs a port to harfrust's new API (#343).
+- harfrust 0.16.2, read-fonts 0.47 and hayro-interpret 0.10 (#343, #182), ported on
+  2026-12-13: lean 9.65 → 9.86 MB (+99 kB gzip), io 6.20 → 6.32 MB (+60 kB gzip), keystroke on
+  32 pages 2.6–3.2 ms either way. Since #362 the io module holds no harfrust, so there was no
+  third read-fonts left to drop, and krilla still pins skrifa 0.42 and read-fonts 0.39. Worth
+  another look once krilla moves to skrifa 0.50.
+- A document store of our own instead of Loro (#340): Loro is 2.5 of 11.3 MB of code in the
+  lean module before wasm-opt (loro_internal 1.84, generic_btree 0.32, loro_common 0.19,
+  loro_delta 0.09), roughly 0.6–0.8 MB gzip once a store of our own is counted, and
+  `LoroMap::get` is about a quarter of a 1.2 ms `SetFrame`. The engine uses `TreeID` at 226
+  places, rich text with expand rules, undo with merge intervals, checkouts and `revert_to`
+  for the history, and update sync for autosave and the worker; a store with all of that and an
+  importer for every `.satz` is a rewrite of the 15,600 lines in `engine/src/doc` for under
+  10 % of a first visit and no edit above 5 ms.
+- Canvas 2D instead of CanvasKit (#339): CanvasKit starts in 62–88 ms in headless Chromium on
+  localhost (fetch, compile and init, 4 runs; the first surface and draw 6–7 ms more), alongside
+  the engine, and is 1.53 MB of the 8.0 MB gzip of a first visit. Paint per step is 5–7 ms.
+  Its first step, glyph outlines from the engine and FreeType out of `canvaskit.nix`, needs a
+  machine that can run `nix build .#canvaskit` to measure.
 - `Doc::batch` for the start sample: no change (26–40 ms either way).
 - Earlier: `use_profile` hash, snapshot JSON formatter, `run_text` only for
   the PDF.
