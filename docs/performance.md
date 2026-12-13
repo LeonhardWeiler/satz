@@ -50,7 +50,17 @@ budgets in `check` are a regression gate, not a target: each is the size measure
 rounded up to 10 kB. A change that grows past one sets it to the new size plus 3 % and updates
 these numbers.
 
+Start, 2026-12-13, after #353 and #363 (`bench_start` native release; `tools/wasm-start` lean
+WASM in Node, 5 runs): a blank document on a fresh thread takes 1.3 ms natively, the colour
+transforms 9.2 ms and only for CMYK, the sample 10.4 ms. In WASM, compile and instantiate take
+22–28 ms, `new Engine()` 31–45 ms (113–124 ms before #353), the first `sample()` 46–76 ms and a
+second 14–28 ms. A CPU profile of `new Engine()` with names finds no engine function over 1.5 ms
+self time; the rest of the gap to native is V8 compiling each function on its first call.
+
 Measured and not done:
+
+- FOGRA51 LUTs built at build time: about 250 KB more WASM for 9 ms natively, once per CMYK
+  document; RGB documents no longer build any transform.
 
 - Optimistic typing and drag: at most 3 of ~10 ms per step, and it needs a second copy of
   position and text logic in TS.
