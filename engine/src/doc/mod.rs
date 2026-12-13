@@ -1959,6 +1959,7 @@ impl Doc {
         let palette = self.palette();
         self.repaint(&palette);
         let mut done = HashSet::new();
+        let mut placed = HashSet::new();
         let mut rounds = 0;
         let reach = loop {
             let reach = self.reach();
@@ -1966,7 +1967,8 @@ impl Doc {
                 .filter(|p| !history && !done.contains(p) && self.is_sheet(*p) && self.laid(*p))
                 .filter(|p| reach.as_ref().is_none_or(|r| r.roots.contains(p)))
                 .collect();
-            if todo.is_empty() {
+            let heads = reach.as_ref().map_or_else(|| self.heads(), |r| r.heads.clone());
+            if todo.is_empty() && (history || heads.is_subset(&placed)) {
                 break reach;
             }
             for p in todo {
@@ -1974,8 +1976,8 @@ impl Doc {
                 self.lay_out(p)?;
                 done.insert(p);
             }
-            let heads = reach.as_ref().map_or_else(|| self.heads(), |r| r.heads.clone());
             let moved = self.place_anchored(&heads)?;
+            placed.extend(heads);
             let settled = self.pending.borrow().is_empty();
             let changed = moved | (!history && settled && self.refresh_tocs()?);
             debug_assert!(!changed || rounds < 8, "layout did not settle in 8 rounds");
