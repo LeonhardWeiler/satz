@@ -6,11 +6,9 @@ import { fitView, type Sheet } from '../src/renderer'
 import { MM } from '../src/types'
 export { MM }
 
-export const test = base.extend<{ console: void; gpu: boolean }>({
-  gpu: [false, { option: true }],
+export const test = base.extend<{ console: void }>({
   console: [
-    async ({ page, gpu }, use, info) => {
-      if (!gpu && !info.tags.includes('@gpu') && info.project.name !== 'perf') await page.addInitScript(() => Object.assign(window, { satzSoftware: true }))
+    async ({ page }, use, info) => {
       const errors: string[] = []
       page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
       page.on('pageerror', (e) => errors.push(e.message))
