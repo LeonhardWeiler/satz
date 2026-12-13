@@ -332,10 +332,6 @@ impl Engine {
         Uint8Array::from(&text::font_bytes(id)[..])
     }
 
-    pub fn outline(&self, font: u32, size: f32, glyphs: &[u16], positions: &[f32]) -> Vec<f32> {
-        text::outline(font, size, glyphs, positions)
-    }
-
     pub fn glyph(&self, font: u32, glyph: u16) -> Vec<f32> {
         text::outline(font, 1.0, &[glyph], &[0.0, 0.0])
     }
