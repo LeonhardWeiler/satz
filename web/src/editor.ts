@@ -267,6 +267,7 @@ export class Editor {
       this.w.nodes = this.index()
       this.emit()
       if (more) this.resting = setTimeout(step, 0)
+      else this.hyphenate()
     }
     this.resting = setTimeout(step, 0)
   }

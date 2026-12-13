@@ -50,6 +50,22 @@ budgets in `check` are a regression gate, not a target: each is the size measure
 rounded up to 10 kB. A change that grows past one sets it to the new size plus 3 % and updates
 these numbers.
 
+Opening, 2026-12-13 (#348): `Engine.load` lays out the masters and the first 4 pages; the
+other pages go into the snapshot as `pending` pages without layers, and `Engine.settle(ms)`
+lays them out from an idle loop in the editor, a story set on from its last frame. Every other
+engine call except drawing, hit testing and hyphenation patterns lays out the rest first, and
+find and the preflight do so before they run. `check_file` reads a node's kind and frame from the
+value it checks instead of decoding the node a second time. `heavy`, median ms:
+
+| pages | `Doc::load` before | `Doc::open` | lean WASM before | lean WASM after | browser to first paint before | after |
+| ----- | ------------------ | ----------- | ---------------- | --------------- | ----------------------------- | ----- |
+| 32    | 157                | 56          | 130 + 15 snapshot | 56 + 2         | 960–1056                      | 785–887 |
+| 128   | 667                | 231         | 570–690 + 70     | 186–211 + 2     | 1448–1756                     | 993–1034 |
+
+The rest of 128 pages takes 600–750 ms in WASM in steps of at most 16 ms. What `Doc::open`
+still spends per page is the Loro import and `check_file`, which checks every page before the
+document opens.
+
 Measured and not done:
 
 - Optimistic typing and drag: at most 3 of ~10 ms per step, and it needs a second copy of

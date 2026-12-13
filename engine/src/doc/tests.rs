@@ -2207,3 +2207,13 @@ fn a_command_on_an_opened_document_first_lays_out_every_page() {
     opened.apply(cmd()).unwrap();
     assert_eq!(*loaded.snapshot(), *opened.snapshot());
 }
+
+#[test]
+fn patterns_that_arrive_while_pages_wait_hyphenate_the_pages_laid_out_later() {
+    crate::hyph::forget(Lang::En);
+    let saved = crate::examples::heavy(6).save();
+    let mut opened = Doc::open(&saved, &[]).unwrap();
+    opened.add_patterns("en", include_bytes!("../../../web/src/hyph/en.bin")).unwrap();
+    while opened.settle_pages(Some(0.0)).unwrap() {}
+    assert_eq!(*Doc::load(&saved).unwrap().snapshot(), *opened.snapshot());
+}

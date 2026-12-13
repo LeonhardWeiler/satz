@@ -158,7 +158,6 @@ impl Engine {
     }
 
     pub fn plate(&mut self, page: &str, k: bool) -> Uint32Array {
-        self.doc.settle_pages(None).expect("a loaded document lays out");
         Uint32Array::from(self.lists.plate(&self.doc, page, k))
     }
 
@@ -355,7 +354,7 @@ impl Engine {
 
     #[wasm_bindgen(js_name = addPatterns)]
     pub fn add_patterns(&mut self, lang: &str, bytes: &[u8]) -> Result<(), JsValue> {
-        Ok(self.settled_mut().add_patterns(lang, bytes)?)
+        Ok(self.doc.add_patterns(lang, bytes)?)
     }
 
     #[wasm_bindgen(js_name = wantedPatterns, unchecked_return_type = "Lang[]")]
