@@ -246,6 +246,29 @@ export class Editor {
     this.w.nodes = this.index()
     this.saved(file, dirty ? '' : this.engine.version())
     this.hyphenate()
+    this.layOutRest()
+  }
+
+  private resting: ReturnType<typeof setTimeout> | undefined
+
+  private layOutAll() {
+    if (!this.snapshot.pages.some((p) => p.pending)) return
+    clearTimeout(this.resting)
+    this.engine.settle()
+    this.w.snapshot = this.read()
+    this.w.nodes = this.index()
+  }
+
+  private layOutRest() {
+    clearTimeout(this.resting)
+    const step = () => {
+      const more = this.engine.settle(8)
+      this.w.snapshot = this.read()
+      this.w.nodes = this.index()
+      this.emit()
+      if (more) this.resting = setTimeout(step, 0)
+    }
+    this.resting = setTimeout(step, 0)
   }
 
   saved(file: Editor['file'], version: string) {
@@ -541,6 +564,7 @@ export class Editor {
     if (patch.editing) patch = { selection: [patch.editing.id], ...patch }
     if (patch.selection?.length) patch = { guide: null, ...patch }
     for (const p of this.placing) if (patch.placing && !patch.placing.includes(p)) URL.revokeObjectURL(p.url)
+    if (patch.finding || patch.preflight) this.layOutAll()
     Object.assign(this, patch)
     this.follow()
     this.settle()

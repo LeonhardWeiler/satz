@@ -2176,3 +2176,34 @@ fn table_tracks_and_paths_round_to_cents() {
     };
     assert_eq!(path, vec![1.23, 5.68]);
 }
+
+#[test]
+fn an_opened_document_lays_out_its_first_pages_and_settles_to_the_loaded_one() {
+    let saved = crate::examples::heavy(7).save();
+    let loaded = Doc::load(&saved).unwrap();
+    let opened = Doc::open(&saved, &[]).unwrap();
+    let (a, b) = (loaded.snapshot(), opened.snapshot());
+    assert_eq!(b.pages.iter().filter(|p| p.pending).count(), 3);
+    assert!(b.pages.iter().all(|p| p.pending == p.children.is_empty()));
+    assert_eq!(a.pages[..FIRST_PAGES], b.pages[..FIRST_PAGES]);
+    let mut slices = 0;
+    while opened.settle_pages(Some(0.0)).unwrap() {
+        slices += 1;
+    }
+    assert_eq!(slices, 2);
+    assert_eq!(*loaded.snapshot(), *opened.snapshot());
+    assert!(!opened.settle_pages(None).unwrap());
+}
+
+#[test]
+fn a_command_on_an_opened_document_first_lays_out_every_page() {
+    let saved = crate::examples::heavy(6).save();
+    let mut opened = Doc::open(&saved, &[]).unwrap();
+    let mut loaded = Doc::load(&saved).unwrap();
+    let id = loaded.snapshot().pages[5].children[0].id.clone();
+    let cmd =
+        || Command::SetFrame { id: id.clone(), x: 5.0, y: 5.0, w: 20.0, h: 20.0, crop: false };
+    loaded.apply(cmd()).unwrap();
+    opened.apply(cmd()).unwrap();
+    assert_eq!(*loaded.snapshot(), *opened.snapshot());
+}

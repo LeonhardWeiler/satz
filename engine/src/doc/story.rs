@@ -264,55 +264,84 @@ impl Doc {
     }
 
     pub(super) fn flow(&self, head: TreeID) -> Res<(Rc<Story>, Vec<Placing>)> {
+        let mut thread = self.thread(head);
+        if !self.pending.borrow().is_empty() {
+            let upto =
+                thread.iter().rposition(|&f| self.laid(self.root(f))).ok_or(Error::NotText)?;
+            thread.truncate(upto + 1);
+        }
+        let whole = self.next_of(*thread.last().ok_or(Error::NotText)?).is_none();
         let text = self.own_text(head)?.to_string();
         let v = serde_json::to_value(self.meta(head).get_deep_value())?;
         let palette = self.palette();
         let modes = self.active_modes(head);
         let s = Scope { palette: &palette, modes: &modes };
         let spans = self.spans(head, &v, &s);
-        let frames: Vec<_> = self
-            .thread(head)
+        let frames: Vec<_> = thread
             .into_iter()
             .map(|f| (f, self.bounds(f).map(|v| v as f32), self.text_frame_of(f)))
             .collect();
         let added = [text::fonts_added(), crate::hyph::loaded()];
-        let set = |t: &str, spans: &[Span], old: Option<&Set>| {
-            let tail = old.and_then(|o| Tail::of(o, t, spans, &frames, added));
-            let mut out = Vec::new();
-            let mut from = Some(0);
-            for (j, (f, frame, tf)) in frames.iter().enumerate() {
-                if let Some(p) = tail.as_ref().zip(from).and_then(|(t, s)| t.head(j, s)) {
-                    out.push(p.clone());
-                    from = p.2;
-                    continue;
-                }
-                if let (Some(tail), Some(start)) = (&tail, from)
-                    && tail.keeps(j, start, t, spans)
-                {
-                    out.extend(tail.from(j));
-                    break;
-                }
+        let place = |t: &str, spans: &[Span], out: &mut Vec<Placing>, upto: usize| {
+            let mut from = out.last().map_or(Some(0), |p| p.2);
+            for (f, frame, tf) in &frames[out.len()..upto] {
                 let start = from.unwrap_or(t.len());
                 let (placed, rest) = set_from(t, spans, *frame, tf, start);
                 let next = from.and(rest);
                 out.push((*f, start, next, Rc::new(placed)));
                 from = next;
             }
+        };
+        let set = |t: &str, spans: &[Span], old: Option<&Set>, upto: usize| {
+            let tail = old
+                .filter(|_| whole && upto == frames.len())
+                .and_then(|o| Tail::of(o, t, spans, &frames, added));
+            let mut out = Vec::new();
+            let mut from = Some(0);
+            if let Some(tail) = &tail {
+                for j in 0..frames.len() {
+                    if let Some(p) = from.and_then(|s| tail.head(j, s)) {
+                        out.push(p.clone());
+                        from = p.2;
+                        continue;
+                    }
+                    if let Some(start) = from
+                        && tail.keeps(j, start, t, spans)
+                    {
+                        out.extend(tail.from(j));
+                        return out;
+                    }
+                    place(t, spans, &mut out, j + 1);
+                    from = out[j].2;
+                }
+                return out;
+            }
+            place(t, spans, &mut out, upto);
             out
         };
-        if let Some(s) = self.sets.borrow().get(&head).filter(|s| {
-            s.story.text == text && s.story.spans == spans && s.frames == frames && s.added == added
-        }) {
+        let kept = self.sets.borrow().get(&head).is_some_and(|s| {
+            s.story.text == text
+                && s.story.spans == spans
+                && s.added == added
+                && frames.starts_with(&s.frames)
+        });
+        if kept {
+            let mut sets = self.sets.borrow_mut();
+            let s = sets.get_mut(&head).unwrap();
             debug_assert_eq!(
                 s.out,
-                set(&text, &spans, None),
+                set(&text, &spans, None, s.out.len()),
                 "a story set from the same inputs changed"
             );
+            if s.frames.len() < frames.len() {
+                place(&text, &spans, &mut s.out, frames.len());
+                s.frames = frames;
+            }
             return Ok((s.story.clone(), s.out.clone()));
         }
-        let out = set(&text, &spans, self.sets.borrow().get(&head));
+        let out = set(&text, &spans, self.sets.borrow().get(&head), frames.len());
         debug_assert!(
-            out == set(&text, &spans, None),
+            out == set(&text, &spans, None, frames.len()),
             "a story set on from its last setting differs from one set anew"
         );
         let story = Rc::new(Story { text, spans });
@@ -507,9 +536,8 @@ impl Doc {
 
     pub(super) fn story(&self, id: TreeID) -> TreeID {
         let mut head = id;
-        let mut seen = vec![id];
-        while let Some(p) = self.prev_of(head).filter(|p| !seen.contains(p)) {
-            seen.push(p);
+        let mut seen = HashSet::from([id]);
+        while let Some(p) = self.prev_of(head).filter(|&p| seen.insert(p)) {
             head = p;
         }
         head
@@ -692,6 +720,7 @@ impl Doc {
         let mut texts = HashSet::new();
         let mut heads = HashSet::new();
         let mut walked = HashSet::new();
+        let mut head_of = HashMap::new();
         while let Some(n) = todo.pop() {
             if !texts.insert(n) {
                 continue;
@@ -701,9 +730,10 @@ impl Doc {
                 todo.push(x);
                 f = old.get(&x).and_then(|f| f.next);
             }
-            let head = self.story(n);
+            let head = head_of.get(&n).copied().unwrap_or_else(|| self.story(n));
             if self.tree.contains(head) && self.is_sheet(self.root(head)) && heads.insert(head) {
                 let thread = self.thread(head);
+                head_of.extend(thread.iter().map(|&f| (f, head)));
                 roots.insert(self.root(*thread.last().unwrap()));
                 todo.extend(thread);
             }
@@ -791,8 +821,8 @@ impl Doc {
                     units,
                     rest: *next,
                     prev: i.checked_sub(1).map(|j| frames[j].0),
-                    next: frames.get(i + 1).map(|n| n.0),
-                    overset: (i + 1 == frames.len())
+                    next: frames.get(i + 1).map(|n| n.0).or_else(|| self.next_of(*f)),
+                    overset: (i + 1 == frames.len() && self.next_of(*f).is_none())
                         .then_some(*next)
                         .flatten()
                         .map(|n| story.text[n..].split_whitespace().count()),

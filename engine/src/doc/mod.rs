@@ -774,7 +774,20 @@ pub struct Doc {
     message: Cell<Option<&'static str>>,
     today: Cell<[u32; 3]>,
     replay: RefCell<Option<history::Replay>>,
+    pending: RefCell<HashSet<TreeID>>,
+    pace: Cell<f64>,
     exact: bool,
+}
+
+const FIRST_PAGES: usize = 4;
+
+fn now_ms() -> f64 {
+    #[cfg(target_arch = "wasm32")]
+    return js_sys::Date::now();
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1e3);
 }
 
 fn today() -> [u32; 3] {
@@ -1119,6 +1132,8 @@ impl Doc {
             frames: RefCell::default(),
             today: Cell::new(today()),
             replay: RefCell::default(),
+            pending: RefCell::default(),
+            pace: Cell::new(0.0),
             exact: cfg!(test),
         }
     }
@@ -1384,6 +1399,62 @@ impl Doc {
         Ok(d)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "updates come from this document's own autosave, after check_file read the file"
+    )]
+    pub fn open(bytes: &[u8], updates: &[Vec<u8>]) -> Res<Doc> {
+        let mut d = Doc::read(bytes)?;
+        for u in updates {
+            if LoroDoc::decode_import_blob_meta(u, false)?.mode.is_snapshot() {
+                d = Doc::read(u)?;
+            } else {
+                d.doc.import(u)?;
+            }
+        }
+        d.version = format!("{:?}", d.doc.oplog_frontiers());
+        d.register_images()?;
+        d.pending.replace(d.pages().into_iter().skip(FIRST_PAGES).collect());
+        d.doc.set_next_commit_origin(LAYOUT_ORIGIN);
+        d.finish(vec![], false)?;
+        Ok(d)
+    }
+
+    pub(super) fn laid(&self, sheet: TreeID) -> bool {
+        !self.pending.borrow().contains(&sheet)
+    }
+
+    pub fn settle_pages(&self, budget: Option<f64>) -> Res<bool> {
+        if self.pending.borrow().is_empty() {
+            return Ok(false);
+        }
+        let Some(ms) = budget else {
+            self.pending.take();
+            self.changed.lock().unwrap().take();
+            self.invalidate();
+            self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
+            self.finish(vec![], false)?;
+            return Ok(false);
+        };
+        let start = now_ms();
+        let pace = self.pace.get();
+        let n = if pace > 0.0 { (ms / pace).floor().max(1.0) as usize } else { 1 };
+        let next: Vec<TreeID> = (self.pages().into_iter())
+            .filter(|p| self.pending.borrow().contains(p))
+            .take(n)
+            .collect();
+        for p in &next {
+            self.pending.borrow_mut().remove(p);
+        }
+        if let Some(nodes) = self.changed.lock().unwrap().as_mut() {
+            nodes.extend(&next);
+        }
+        self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
+        self.finish(vec![], false)?;
+        self.pace.set((now_ms() - start) / next.len().max(1) as f64);
+        Ok(!self.pending.borrow().is_empty())
+    }
+
     #[expect(clippy::disallowed_methods, reason = "this is Doc::read, which runs check_file")]
     pub(super) fn read(bytes: &[u8]) -> Res<Doc> {
         let doc = LoroDoc::new();
@@ -1464,12 +1535,25 @@ impl Doc {
             let v = self.meta(n).get_deep_value();
             typed::<Props>(v.clone())?.check()?;
             text(&v)?;
-            match self.kind(n) {
+            let LoroValue::Map(m) = &v else {
+                return Err(Error::NotSatz);
+            };
+            let kind = field::<NodeKind>(&v, KIND);
+            if let Some(k) = kind {
+                self.kinds.lock().unwrap().insert(n, k);
+            }
+            match kind {
                 Some(NodeKind::Page | NodeKind::Master) => {
-                    typed::<pages::Sheet>(v)?.check()?;
+                    typed::<pages::Sheet>(v.clone())?.check()?;
                 }
                 Some(NodeKind::Group | NodeKind::Trash) => {}
-                _ => check_frame(self.bounds(n))?,
+                _ => check_frame(["x", "y", "w", "h"].map(|k| match m.get(k) {
+                    Some(LoroValue::Double(d)) => *d,
+                    _ => 0.0,
+                }))?,
+            }
+            if !m.contains_key("text") {
+                continue;
             }
             for d in self.own_text(n).map_or_default(|t| t.to_delta()) {
                 if let TextDelta::Insert { attributes: Some(a), .. } = d {
@@ -1552,6 +1636,7 @@ impl Doc {
     }
 
     pub fn apply(&mut self, cmd: Command) -> Res<Vec<String>> {
+        self.settle_pages(None)?;
         if self.doc.is_detached() {
             return Err(Error::Previewing);
         }
@@ -1878,7 +1963,7 @@ impl Doc {
         let reach = loop {
             let reach = self.reach();
             let todo: Vec<_> = (self.tree.roots().into_iter())
-                .filter(|p| !history && !done.contains(p) && self.is_sheet(*p))
+                .filter(|p| !history && !done.contains(p) && self.is_sheet(*p) && self.laid(*p))
                 .filter(|p| reach.as_ref().is_none_or(|r| r.roots.contains(p)))
                 .collect();
             if todo.is_empty() {
@@ -1891,7 +1976,8 @@ impl Doc {
             }
             let heads = reach.as_ref().map_or_else(|| self.heads(), |r| r.heads.clone());
             let moved = self.place_anchored(&heads)?;
-            let changed = moved | (!history && self.refresh_tocs()?);
+            let settled = self.pending.borrow().is_empty();
+            let changed = moved | (!history && settled && self.refresh_tocs()?);
             debug_assert!(!changed || rounds < 8, "layout did not settle in 8 rounds");
             if changed && rounds < 8 {
                 rounds += 1;
@@ -1902,7 +1988,7 @@ impl Doc {
         };
         #[cfg(debug_assertions)]
         if !history && reach.is_some() {
-            for p in self.tree.roots().into_iter().filter(|&p| self.is_sheet(p)) {
+            for p in self.tree.roots().into_iter().filter(|&p| self.is_sheet(p) && self.laid(p)) {
                 self.settle(p, &Modes::new(), &palette)?;
                 self.lay_out(p)?;
             }

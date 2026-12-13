@@ -82,6 +82,20 @@ impl Engine {
         Engine::default()
     }
 
+    fn settled(&self) -> &Doc {
+        self.doc.settle_pages(None).expect("a loaded document lays out");
+        &self.doc
+    }
+
+    fn settled_mut(&mut self) -> &mut Doc {
+        self.doc.settle_pages(None).expect("a loaded document lays out");
+        &mut self.doc
+    }
+
+    pub fn settle(&mut self, ms: Option<f64>) -> Result<bool, JsValue> {
+        Ok(self.doc.settle_pages(ms)?)
+    }
+
     pub fn trap(&mut self) {
         panic!("trap");
     }
@@ -99,7 +113,7 @@ impl Engine {
         #[wasm_bindgen(unchecked_param_type = "Command")] cmd: JsValue,
     ) -> Result<Vec<String>, JsValue> {
         let cmd: Command = serde_wasm_bindgen::from_value(cmd)?;
-        Ok(self.doc.apply(cmd)?)
+        Ok(self.settled_mut().apply(cmd)?)
     }
 
     pub fn notes(&self) -> Vec<String> {
@@ -121,7 +135,7 @@ impl Engine {
 
     #[wasm_bindgen(js_name = frameRange)]
     pub fn frame_range(&self, id: &str) -> Result<Vec<usize>, JsValue> {
-        Ok(self.doc.frame_range(id)?.to_vec())
+        Ok(self.settled().frame_range(id)?.to_vec())
     }
 
     pub fn hit(&self, page: &str, x: f64, y: f64, tolerance: f64) -> Vec<String> {
@@ -144,6 +158,7 @@ impl Engine {
     }
 
     pub fn plate(&mut self, page: &str, k: bool) -> Uint32Array {
+        self.doc.settle_pages(None).expect("a loaded document lays out");
         Uint32Array::from(self.lists.plate(&self.doc, page, k))
     }
 
@@ -170,37 +185,37 @@ impl Engine {
     }
 
     pub fn caret(&self, id: &str, index: u32) -> Result<Vec<f64>, JsValue> {
-        Ok(self.doc.caret(id, index as usize)?.to_vec())
+        Ok(self.settled().caret(id, index as usize)?.to_vec())
     }
 
     pub fn turn(&self, id: &str) -> Result<Vec<f32>, JsValue> {
-        Ok(self.doc.turn_of(id)?.to_vec())
+        Ok(self.settled().turn_of(id)?.to_vec())
     }
 
     #[wasm_bindgen(js_name = pathOf)]
     pub fn path_of(&self, id: &str) -> Result<Vec<f32>, JsValue> {
-        Ok(self.doc.path_of(id)?)
+        Ok(self.settled().path_of(id)?)
     }
 
     #[wasm_bindgen(js_name = canThread)]
     pub fn can_thread(&self, from: &str, to: &str) -> bool {
-        self.doc.threadable(from, to).is_ok()
+        self.settled().threadable(from, to).is_ok()
     }
 
     #[wasm_bindgen(js_name = textFrame)]
     pub fn text_frame(&self, id: &str, index: u32) -> Result<String, JsValue> {
-        Ok(self.doc.text_frame(id, index as usize)?)
+        Ok(self.settled().text_frame(id, index as usize)?)
     }
 
     #[wasm_bindgen(js_name = textIndex)]
     pub fn text_index(&self, id: &str, x: f64, y: f64) -> Result<u32, JsValue> {
-        let i = self.doc.text_index(id, x, y)?;
+        let i = self.settled().text_index(id, x, y)?;
         Ok(i as u32)
     }
 
     #[wasm_bindgen(js_name = textLine)]
     pub fn text_line(&self, id: &str, index: u32) -> Result<Vec<u32>, JsValue> {
-        let l = self.doc.text_line(id, index as usize);
+        let l = self.settled().text_line(id, index as usize);
         Ok(l?.map(|i| i as u32).to_vec())
     }
 
@@ -213,26 +228,28 @@ impl Engine {
         caret_width: f32,
         page: &str,
     ) -> Result<Uint32Array, JsValue> {
-        let ops = self.doc.text_overlay(id, anchor as usize, focus as usize, caret_width, page)?;
+        let ops =
+            self.settled().text_overlay(id, anchor as usize, focus as usize, caret_width, page)?;
         Ok(Uint32Array::from(&encode(&ops)[..]))
     }
 
     pub fn printed(&self, page: &str) -> Option<u64> {
-        self.doc.printed(page)
+        self.settled().printed(page)
     }
 
     pub fn png(&self, page: &str, ppi: f32) -> Option<Vec<u8>> {
-        self.doc.png(page, ppi)
+        self.settled().png(page, ppi)
     }
 
     #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
     pub fn print(&self, pages: Vec<String>) -> Vec<u8> {
-        self.doc.job(&pages).pack()
+        self.settled().job(&pages).pack()
     }
 
     #[wasm_bindgen(js_name = packageFiles)]
     pub fn package_files(&self, title: &str) -> Vec<Uint8Array> {
-        let (names, data): (Vec<_>, Vec<_>) = self.doc.package_files(title).into_iter().unzip();
+        let (names, data): (Vec<_>, Vec<_>) =
+            self.settled().package_files(title).into_iter().unzip();
         let names = serde_json::to_vec(&names).unwrap();
         [names].iter().chain(&data).map(|b| Uint8Array::from(&b[..])).collect()
     }
@@ -254,32 +271,30 @@ impl Engine {
 
     #[wasm_bindgen(js_name = setProfile)]
     pub fn set_profile(&mut self, icc: Option<Vec<u8>>) -> Result<(), JsValue> {
-        Ok(self.doc.set_profile(icc)?)
+        Ok(self.settled_mut().set_profile(icc)?)
     }
 
     #[wasm_bindgen(js_name = setToday)]
     pub fn set_today(&mut self, y: u32, m: u32, d: u32) -> Result<(), JsValue> {
-        Ok(self.doc.set_today(y, m, d)?)
+        Ok(self.settled_mut().set_today(y, m, d)?)
     }
 
     pub fn save(&self) -> Vec<u8> {
-        self.doc.save()
+        self.settled().save()
     }
 
     pub fn clip(&self) -> Vec<u8> {
-        self.doc.clip_out()
+        self.settled().clip_out()
     }
 
     #[wasm_bindgen(js_name = takeClip)]
     pub fn take_clip(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
-        Ok(self.doc.take_clip(bytes)?)
+        Ok(self.settled_mut().take_clip(bytes)?)
     }
 
     pub fn load(&mut self, bytes: &[u8], updates: Vec<Uint8Array>) -> Result<(), JsValue> {
-        let mut doc = Doc::load(bytes)?;
-        for u in updates {
-            doc.sync(&u.to_vec())?;
-        }
+        let updates: Vec<Vec<u8>> = updates.into_iter().map(|u| u.to_vec()).collect();
+        let doc = Doc::open(bytes, &updates)?;
         doc.retain_images()?;
         self.doc = doc;
         Ok(())
@@ -287,27 +302,27 @@ impl Engine {
 
     #[wasm_bindgen(unchecked_return_type = "Version[]")]
     pub fn versions(&self) -> Result<JsValue, JsValue> {
-        js(&self.doc.versions())
+        js(&self.settled().versions())
     }
 
     #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
     pub fn preview(&mut self, peer: Option<String>, counter: i32) -> Result<(), JsValue> {
         let v = peer.as_deref().map(|p| (p, counter));
-        Ok(self.doc.preview(v)?)
+        Ok(self.settled_mut().preview(v)?)
     }
 
     #[wasm_bindgen(js_name = versionVector)]
     pub fn version_vector(&self) -> Vec<u8> {
-        self.doc.version_vector()
+        self.settled().version_vector()
     }
 
     pub fn updates(&self, since: &[u8]) -> Vec<u8> {
-        self.doc.updates(since)
+        self.settled().updates(since)
     }
 
     pub fn sync(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
-        self.doc.sync(bytes)?;
-        Ok(self.doc.retain_images()?)
+        self.settled_mut().sync(bytes)?;
+        Ok(self.settled().retain_images()?)
     }
 
     pub fn version(&self) -> String {
@@ -330,17 +345,17 @@ impl Engine {
 
     #[wasm_bindgen(js_name = addFont, unchecked_return_type = "Typeface")]
     pub fn add_font(&mut self, bytes: &[u8]) -> Result<JsValue, JsValue> {
-        js(&self.doc.add_font(bytes)?)
+        js(&self.settled_mut().add_font(bytes)?)
     }
 
     #[wasm_bindgen(js_name = removeFont)]
     pub fn remove_font(&mut self, hash: &str) -> Result<(), JsValue> {
-        Ok(self.doc.remove_font(hash)?)
+        Ok(self.settled_mut().remove_font(hash)?)
     }
 
     #[wasm_bindgen(js_name = addPatterns)]
     pub fn add_patterns(&mut self, lang: &str, bytes: &[u8]) -> Result<(), JsValue> {
-        Ok(self.doc.add_patterns(lang, bytes)?)
+        Ok(self.settled_mut().add_patterns(lang, bytes)?)
     }
 
     #[wasm_bindgen(js_name = wantedPatterns, unchecked_return_type = "Lang[]")]
@@ -360,12 +375,12 @@ impl Engine {
 
     #[wasm_bindgen(js_name = addImage, unchecked_return_type = "ImageInfo")]
     pub fn add_image(&mut self, bytes: &[u8], link: Option<String>) -> Result<JsValue, JsValue> {
-        js(&self.doc.add_image(bytes, link)?)
+        js(&self.settled_mut().add_image(bytes, link)?)
     }
 
     #[wasm_bindgen(js_name = registerImage, unchecked_return_type = "ImageInfo")]
     pub fn register_image(&mut self, bytes: &[u8]) -> Result<JsValue, JsValue> {
-        js(&self.doc.register_image(bytes)?)
+        js(&self.settled_mut().register_image(bytes)?)
     }
 
     pub fn image(&self, id: u32) -> Uint8Array {
