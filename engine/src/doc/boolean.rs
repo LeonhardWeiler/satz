@@ -72,6 +72,11 @@ pub(crate) fn path(b: &BezPath) -> Vec<f32> {
     out
 }
 
+pub(crate) fn unite(p: &[f32]) -> Vec<f32> {
+    binary_op(&bez(p), &BezPath::new(), FillRule::NonZero, BinaryOp::Union)
+        .map_or_else(|_| p.to_vec(), |c| path(&flat(c.contours())))
+}
+
 fn combine(a: &BezPath, b: &BezPath, op: BinaryOp) -> Res<Contours> {
     binary_op(a, b, FillRule::NonZero, op).map_err(err)
 }
@@ -369,6 +374,7 @@ impl Doc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::display_list::rect;
     use crate::doc::tests::*;
 
     #[test]
@@ -403,6 +409,16 @@ mod tests {
         let t = text(&mut d, "Hi");
         let with_text = Command::Boolean { ids: vec![far, t], op: BooleanOp::Union };
         assert_eq!(d.apply(with_text).err(), Some(Error::BooleanNotShape));
+    }
+
+    #[test]
+    fn overlapping_boxes_unite_into_one_outline() {
+        let boxes = [rect(0.0, 0.0, 20.0, 10.0), rect(15.0, 0.0, 20.0, 12.0)].concat();
+        let want = [
+            MOVE, 0.0, 10.0, LINE, 0.0, 0.0, LINE, 15.0, 0.0, LINE, 20.0, 0.0, LINE, 35.0, 0.0,
+            LINE, 35.0, 12.0, LINE, 15.0, 12.0, LINE, 15.0, 10.0, LINE, 0.0, 10.0, CLOSE,
+        ];
+        assert_eq!(unite(&boxes), want);
     }
 
     #[test]

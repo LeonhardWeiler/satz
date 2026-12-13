@@ -336,6 +336,18 @@ impl Engine {
         text::outline(font, size, glyphs, positions)
     }
 
+    pub fn glyph(&self, font: u32, glyph: u16) -> Vec<f32> {
+        text::outline(font, 1.0, &[glyph], &[0.0, 0.0])
+    }
+
+    pub fn extent(&self, font: u32, glyph: u16) -> Vec<f32> {
+        text::extent(font, glyph).to_vec()
+    }
+
+    pub fn unite(&self, path: &[f32]) -> Vec<f32> {
+        doc::unite(path)
+    }
+
     #[wasm_bindgen(unchecked_return_type = "[number, number[]]")]
     #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
     pub fn characters(&self, hash: Option<String>) -> Result<JsValue, JsValue> {
