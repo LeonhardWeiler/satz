@@ -87,6 +87,19 @@ Measured and not done:
   32 pages 2.6–3.2 ms either way. Since #362 the io module holds no harfrust, so there was no
   third read-fonts left to drop, and krilla still pins skrifa 0.42 and read-fonts 0.39. Worth
   another look once krilla moves to skrifa 0.50.
+- A document store of our own instead of Loro (#340): Loro is 2.5 of 11.3 MB of code in the
+  lean module before wasm-opt (loro_internal 1.84, generic_btree 0.32, loro_common 0.19,
+  loro_delta 0.09), roughly 0.6–0.8 MB gzip once a store of our own is counted, and
+  `LoroMap::get` is about a quarter of a 1.2 ms `SetFrame`. The engine uses `TreeID` at 226
+  places, rich text with expand rules, undo with merge intervals, checkouts and `revert_to`
+  for the history, and update sync for autosave and the worker; a store with all of that and an
+  importer for every `.satz` is a rewrite of the 15,600 lines in `engine/src/doc` for under
+  10 % of a first visit and no edit above 5 ms.
+- Canvas 2D instead of CanvasKit (#339): CanvasKit starts in 62–88 ms in headless Chromium on
+  localhost (fetch, compile and init, 4 runs; the first surface and draw 6–7 ms more), alongside
+  the engine, and is 1.53 MB of the 8.0 MB gzip of a first visit. Paint per step is 5–7 ms.
+  Its first step, glyph outlines from the engine and FreeType out of `canvaskit.nix`, needs a
+  machine that can run `nix build .#canvaskit` to measure.
 - `Doc::batch` for the start sample: no change (26–40 ms either way).
 - Earlier: `use_profile` hash, snapshot JSON formatter, `run_text` only for
   the PDF.
