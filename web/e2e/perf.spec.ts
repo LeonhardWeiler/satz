@@ -38,15 +38,18 @@ for (const n of (process.env.PAGES ?? '1,8,32').split(',').map(Number)) {
     await open(page, 2000)
     const chooser = page.waitForEvent('filechooser')
     await page.keyboard.press('Control+o')
+    const opening = performance.now()
     await (await chooser).setFiles(join(DIR, `heavy-${n}.satz`))
     await expect(page).toHaveTitle(`heavy-${n}.satz - Satz`)
+    await drawn(page)
+    const opened = Math.round(performance.now() - opening)
     const at = n === 1 ? 1 : Math.floor(n / 2)
     if (n > 1) await showPage(page, at)
     await page.mouse.move(1, 1)
     await drawn(page)
     const i = n === 1 ? undefined : at % 2 === 0 ? 0 : 1
     const shape = await screen(page, 18, 28, i)
-    const out: Record<string, Record<string, number>> = {}
+    const out: Record<string, Record<string, number>> = { open: { total: opened } }
     out.select = await ms(page, 'select', 7, async (k) => {
       await page.mouse.click(...(k % 2 ? shape : await screen(page, 5, 5, i)))
     })

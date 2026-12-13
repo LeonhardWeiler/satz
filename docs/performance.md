@@ -57,6 +57,22 @@ transforms 9.2 ms and only for CMYK, the sample 10.4 ms. In WASM, compile and in
 second 14–28 ms. A CPU profile of `new Engine()` with names finds no engine function over 1.5 ms
 self time; the rest of the gap to native is V8 compiling each function on its first call.
 
+Opening, 2026-12-13 (#348): `Engine.load` lays out the masters and the first 4 pages; the
+other pages go into the snapshot as `pending` pages without layers, and `Engine.settle(ms)`
+lays them out from an idle loop in the editor, a story set on from its last frame. Every other
+engine call except drawing, hit testing and hyphenation patterns lays out the rest first, and
+find and the preflight do so before they run. `check_file` reads a node's kind and frame from the
+value it checks instead of decoding the node a second time. `heavy`, median ms:
+
+| pages | `Doc::load` before | `Doc::open` | lean WASM before | lean WASM after | browser to first paint before | after |
+| ----- | ------------------ | ----------- | ---------------- | --------------- | ----------------------------- | ----- |
+| 32    | 157                | 56          | 130 + 15 snapshot | 56 + 2         | 960–1056                      | 785–887 |
+| 128   | 667                | 231         | 570–690 + 70     | 186–211 + 2     | 1448–1756                     | 993–1034 |
+
+The rest of 128 pages takes 600–750 ms in WASM in steps of at most 16 ms. What `Doc::open`
+still spends per page is the Loro import and `check_file`, which checks every page before the
+document opens.
+
 Measured and not done:
 
 - FOGRA51 LUTs built at build time: about 250 KB more WASM for 9 ms natively, once per CMYK

@@ -117,6 +117,9 @@ fn prof() {
             "load" => {
                 Doc::load(&saved).unwrap();
             }
+            "open" => {
+                Doc::open(&saved, &[]).unwrap();
+            }
             "pdf" => {
                 pdf(&d);
             }

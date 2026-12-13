@@ -100,6 +100,7 @@ pub struct Page {
     pub guides: Guides,
     pub section: Option<Section>,
     pub modes: Modes,
+    pub pending: bool,
     pub children: Vec<Rc<Node>>,
 }
 
@@ -721,6 +722,7 @@ impl Doc {
                 .collect();
             let m = self.meta(p);
             let modes = self.modes(p);
+            let laid = self.laid(p);
             Rc::new(Page {
                 id: p.to_string(),
                 name: self.json(p, "name"),
@@ -734,8 +736,8 @@ impl Doc {
                 grids: self.json(p, GRIDS),
                 guides: self.json(p, GUIDES),
                 section: self.section(p),
-                children: self
-                    .children(p)
+                pending: !laid,
+                children: (if laid { self.children(p) } else { Vec::new() })
                     .into_iter()
                     .map(|c| {
                         let k = || kept.unwrap();
