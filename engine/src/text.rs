@@ -19,13 +19,14 @@ use std::hash::Hash;
 use std::rc::Rc;
 use std::thread::LocalKey;
 
-const SERIF: [(&[u8], &str, &str); 4] = [
+pub const BUNDLED: usize = 4;
+#[cfg(not(feature = "worker"))]
+const SERIF: [(&[u8], &str, &str); BUNDLED] = [
     (include_bytes!("../fonts/SourceSerif4-Regular.woff2"), "Regular", "df961dca6fac77ab"),
     (include_bytes!("../fonts/SourceSerif4-Bold.woff2"), "Bold", "08ef6fa8de066a1b"),
     (include_bytes!("../fonts/SourceSerif4-It.woff2"), "Italic", "76aac00707766ff0"),
     (include_bytes!("../fonts/SourceSerif4-BoldIt.woff2"), "Bold Italic", "7f40b6d52fe8438f"),
 ];
-pub const BUNDLED: usize = SERIF.len();
 #[cfg(test)]
 pub const FALLBACK: [&str; 2] = ["Source Serif 4", "Regular"];
 pub const MISSING: u32 = 1 << 31;
@@ -43,13 +44,25 @@ pub struct Typeface {
 }
 
 thread_local! {
-    static FONTS: RefCell<Vec<(Typeface, Rc<[u8]>)>> =
-        RefCell::new(SERIF.iter().map(|&(w, style, hash)| {
-            let family = "Source Serif 4".to_string();
-            let name = if style == "Regular" { family.clone() } else { format!("{family} {style}") };
-            (Typeface { name, family, style: style.into(), hash: hash.into() }, Rc::from(w))
-        }).collect());
+    static FONTS: RefCell<Vec<(Typeface, Rc<[u8]>)>> = RefCell::new(bundled());
     static INSTANCES: RefCell<Vec<(u32, Location)>> = RefCell::default();
+}
+
+#[cfg(not(feature = "worker"))]
+fn bundled() -> Vec<(Typeface, Rc<[u8]>)> {
+    (SERIF.iter())
+        .map(|&(w, style, hash)| {
+            let family = "Source Serif 4".to_string();
+            let name =
+                if style == "Regular" { family.clone() } else { format!("{family} {style}") };
+            (Typeface { name, family, style: style.into(), hash: hash.into() }, Rc::from(w))
+        })
+        .collect()
+}
+
+#[cfg(feature = "worker")]
+fn bundled() -> Vec<(Typeface, Rc<[u8]>)> {
+    Vec::new()
 }
 
 type Location = Vec<(String, f32)>;
