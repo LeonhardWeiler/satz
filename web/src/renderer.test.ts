@@ -1,10 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, vi } from 'vite-plus/test'
+import { expect, test } from 'vite-plus/test'
 import { Engine, initSync } from './engine/engine'
 import type { Snapshot } from './model'
 import { Renderer } from './renderer'
-
-vi.mock('./shade', () => ({ inks: () => ({}) }))
 
 initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
 Engine.sample().free()
@@ -20,12 +18,17 @@ const fake = (canvas: { width: number; height: number }): object => {
   }
   return new Proxy(state, { get: (t, k) => (k in t ? t[k] : () => {}) })
 }
-const bitmaps: { closed: boolean }[] = []
+const posts: { job: { pages: string; key: string }; plates: unknown[] }[] = []
+let reply = (_: object) => {}
 Object.assign(globalThis, {
-  createImageBitmap: () => {
-    const b = { closed: false, close: () => (b.closed = true) }
-    bitmaps.push(b)
-    return Promise.resolve(b)
+  Worker: class {
+    onmessage = (_: { data: object }) => {}
+    constructor() {
+      reply = (data) => this.onmessage({ data })
+    }
+    postMessage(m: (typeof posts)[number]) {
+      posts.push(m)
+    }
   },
   Path2D: function () {
     return new Proxy({}, { get: () => () => {} })
@@ -99,21 +102,32 @@ test('a sweep drops the display lists of pages not drawn since the last sweep', 
   expect(draw([page])).toBe(1)
 })
 
-test('the cmyk proof of the last drawn view is kept and stops decoding once it is done', async () => {
+test('cmyk proofs go to the worker one at a time, only the newest per page set, until each set has its own', () => {
   const engine = Engine.sample()
   const page = firstPage(engine)
+  const [a, b] = [[page], [page, { ...page, x: 600 }]]
   let loaded = 0
-  let done = () => {}
-  const proof = new Promise<void>((r) => (done = r))
-  const renderer = new Renderer(engine, () => (loaded++, done()))
-  const draw = (x: number) => renderer.draw(ctx, [page], [page], { x, y: 0, zoom: 0.5 }, 1, null, true)
-  draw(0)
-  draw(10)
+  const renderer = new Renderer(engine, () => loaded++)
+  const draw = (lists: (typeof page)[], x: number) => renderer.draw(ctx, lists, [page], { x, y: 0, zoom: 0.5 }, 1, null, true)
+  const bitmaps: { closed: boolean }[] = []
+  const done = () => {
+    const bitmap = { closed: false, close: () => (bitmap.closed = true) }
+    bitmaps.push(bitmap)
+    reply({ bitmap })
+  }
+  draw(a, 0)
+  draw(a, 10)
+  draw(b, 0)
+  expect(posts).toHaveLength(1)
   expect(renderer.decoding).toBe(2)
-  await proof
-  expect(renderer.decoding).toBe(0)
-  expect(loaded).toBe(1)
-  expect(bitmaps.filter((b) => !b.closed)).toHaveLength(1)
-  draw(10)
-  expect(renderer.decoding).toBe(0)
+  done()
+  expect(posts.map((p) => p.plates.length)).toEqual([1, 0])
+  done()
+  expect(renderer.decoding).toBe(1)
+  done()
+  expect([renderer.decoding, loaded, posts.length]).toEqual([0, 3, 3])
+  expect(bitmaps.map((b) => b.closed)).toEqual([true, false, false])
+  draw(a, 10)
+  draw(b, 0)
+  expect(posts).toHaveLength(3)
 })

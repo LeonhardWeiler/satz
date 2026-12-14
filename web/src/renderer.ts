@@ -5,7 +5,7 @@ import { adjust, inks } from './shade'
 import { gridSpans } from './snap'
 import { toPath, type At, type Contour } from './vector'
 
-const MISSING = 2 ** 31
+export const MISSING = 2 ** 31
 const [PLATE_CMY, PLATE_K] = [2 ** 30, 2 ** 29]
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
@@ -91,6 +91,20 @@ function stroke(c: Ctx, x0: number, y0: number, x1: number, y1: number) {
 type Run = Extract<Op, { op: 'glyphRun' }>
 type Stroke = Extract<Op, { op: 'strokePath' }>
 type List = { id: string; x: number; inks?: Inked | undefined }
+type Page = { id: string; x: number }
+export type Source = Pick<Engine, 'listVersion' | 'plate' | 'displayList' | 'unite' | 'imageSource' | 'image' | 'extent' | 'glyph' | 'separation' | 'lut'>
+export type Job = { key: string; pages: string; width: number; height: number; view: View; dpr: number; on: number; lists: Page[]; sheets: Sheet[]; clip: boolean }
+export type Post = { job: Job; versions: [string, number][]; plates: [string, Uint32Array, Uint32Array][]; bleed: Float32Array; profile?: [string, Uint8Array, Uint8Array] | undefined }
+export type Want = { glyphs: [number, number][]; extents: [number, number][]; images: number[] }
+export type Answer = { glyphs: [number, number, Float32Array][]; extents: [number, number, Float32Array][]; images: [number, Float64Array, Uint8Array][] }
+export type Reply = { want: Want } | { bitmap?: ImageBitmap }
+
+const place = (c: Ctx, view: View, dpr: number) => {
+  c.save()
+  c.scale(dpr, dpr)
+  c.translate(view.x, view.y)
+  c.scale(view.zoom, view.zoom)
+}
 
 export class Renderer {
   private lists = new Map<string, { version: number; ops: Op[] }>()
@@ -101,7 +115,7 @@ export class Renderer {
   private glyphs = new Map<string, Path2D>()
   private images = new Map<number, ImageBitmap | null>()
   private adjusted = new Map<number, { from: ImageBitmap; out: ImageBitmap }>()
-  decoding = 0
+  private decodes = 0
   private sources = new Map<number, Float64Array>()
   private inks = new Map<Uint8Array, OffscreenCanvas>()
   private shown = new Set<number>()
@@ -109,79 +123,47 @@ export class Renderer {
   private scene: OffscreenCanvas[] = []
   private sceneKey: unknown[] = []
   private plates: OffscreenCanvas[] = []
-  private proof: { key: string; pages: string; view: View; dpr: number; bitmap: ImageBitmap } | undefined
-  private pending = ''
+  private proofs = new Map<string, Job & { bitmap: ImageBitmap }>()
+  private pending = new Map<string, Job>()
+  private inflight: Job | undefined
+  private worker: Worker | undefined
+  private sent = new Map<string, number>()
+  private sentProfile: string | undefined
   private layers: OffscreenCanvas[] = []
   private depth = 0
   private lut: Uint8Array | undefined
   private separation: Uint8Array | undefined
   private profile = ''
-  private bleed?: { key: string; path: Path2D }
+  private bleed?: { key: string; cmds: Float32Array; path: Path2D }
 
-  private engine: Engine
+  private engine: Source
   private loaded: () => void
   private maxImage: number
 
-  constructor(engine: Engine, loaded: () => void, maxImage = Infinity) {
+  constructor(engine: Source, loaded: () => void, maxImage = Infinity) {
     this.engine = engine
     this.loaded = loaded
     this.maxImage = maxImage
   }
 
+  get decoding() {
+    return this.decodes + this.pending.size
+  }
+
   draw(c: Ctx, lists: List[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
     c.setTransform(IDENTITY)
     c.clearRect(0, 0, c.canvas.width, c.canvas.height)
-    const place = (c: Ctx) => {
-      c.save()
-      c.scale(dpr, dpr)
-      c.translate(view.x, view.y)
-      c.scale(view.zoom, view.zoom)
-    }
     const sheet = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
-    const proof = [c.canvas.width, c.canvas.height, dpr, view.x, view.y, view.zoom, on, sheet, ...lists.flatMap((l) => [l.id, l.x, this.engine.listVersion(l.id)])].join()
+    const clip = !overlay?.pasteboard
+    const pages = lists.map((l) => l.id).join()
+    const proof = [c.canvas.width, c.canvas.height, dpr, view.x, view.y, view.zoom, on, clip, this.profile, sheet, ...lists.flatMap((l) => [l.id, l.x, this.engine.listVersion(l.id)])].join()
     const key = [proof, cmyk, ...lists.map((l) => l.inks?.image)]
-    if (this.bleed?.key !== sheet) {
-      const boxes = sheets.flatMap((s) => {
-        const [l, t, r, b] = [s.x - s.bleed, -s.bleed, s.x + s.width + s.bleed, s.height + s.bleed]
-        return [MOVE, l, t, LINE, r, t, LINE, r, b, LINE, l, b, CLOSE]
-      })
-      this.bleed = { key: sheet, path: path2d(this.engine.unite(new Float32Array(boxes))) }
-    }
-    const bleed = this.bleed.path
-    const { shown } = this
-    const pages = (c: Ctx, plate: 0 | 1 | 2) => {
-      this.recorded = true
-      c.fillStyle = 'white'
-      for (const s of sheets) c.fillRect(s.x, 0, s.width, s.height)
-      c.save()
-      if (!overlay?.pasteboard) c.clip(bleed)
-      for (const { id, x } of lists) {
-        const version = this.engine.listVersion(id)
-        const key = `${id} ${plate}`
-        this.drawn.add(key)
-        let list = this.lists.get(key)
-        if (list?.version !== version) {
-          list = { version, ops: decode(plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)) }
-          this.lists.set(key, list)
-        }
-        const { ops } = list
-        for (const op of ops) {
-          if (op.op !== 'image') continue
-          const id = this.source(op.image)[0] ?? op.image
-          if (!this.images.has(id)) this.decode(id)
-          shown.add(id).add(op.image)
-        }
-        c.save()
-        c.translate(x, 0)
-        this.drawOps(c, ops, ops[0]?.op === 'page' ? 1 : 0, ops.length)
-        c.restore()
-      }
-      c.restore()
-    }
+    const bleed = this.bleedOf(sheets).path
     const content = (c: Ctx) => {
-      if (cmyk) this.drawPlates(c, proof, view, dpr, lists, on, (p, plate) => (place(p), pages(p, plate), p.restore()))
-      place(c)
-      if (!cmyk) pages(c, 0)
+      const { width, height } = c.canvas
+      if (cmyk) this.drawPlates(c, { key: proof, pages, width, height, view: { ...view }, dpr, on, lists: lists.map(({ id, x }) => ({ id, x })), sheets: sheets.map(({ x, width, height, bleed }) => ({ x, width, height, bleed })), clip })
+      place(c, view, dpr)
+      if (!cmyk) this.pages(c, lists, sheets, 0, clip)
       c.clip(bleed)
       c.imageSmoothingEnabled = false
       for (const { x, inks } of lists) {
@@ -195,7 +177,7 @@ export class Renderer {
     if (overlay) this.drawScene(c, key, content)
     else content(c)
     for (const pixels of this.inks.keys()) if (!lists.some((l) => l.inks?.image === pixels)) this.inks.delete(pixels)
-    place(c)
+    place(c, view, dpr)
     const line = (x0: number, y0: number, x1: number, y1: number) => stroke(c, x0, y0, x1, y1)
     if (overlay?.grids) {
       c.lineWidth = 1 / view.zoom
@@ -294,8 +276,74 @@ export class Renderer {
     }
     for (const id of this.sources.keys()) if (!this.shown.has(id)) this.sources.delete(id)
     for (const key of this.lists.keys()) if (!this.drawn.has(key)) this.lists.delete(key)
+    for (const [pages, { bitmap }] of this.proofs) {
+      if (this.drawn.has(`proof ${pages}`)) continue
+      bitmap.close()
+      this.proofs.delete(pages)
+    }
     this.shown.clear()
     this.drawn.clear()
+  }
+
+  cached(id: number) {
+    return this.images.has(id)
+  }
+
+  ops(id: string, plate: 0 | 1 | 2) {
+    const version = this.engine.listVersion(id)
+    const key = `${id} ${plate}`
+    this.drawn.add(key)
+    let list = this.lists.get(key)
+    if (list?.version !== version) {
+      list = { version, ops: decode(plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)) }
+      this.lists.set(key, list)
+    }
+    return list.ops
+  }
+
+  private bleedOf(sheets: Sheet[]) {
+    const key = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
+    if (this.bleed?.key !== key) {
+      const boxes = sheets.flatMap((s) => {
+        const [l, t, r, b] = [s.x - s.bleed, -s.bleed, s.x + s.width + s.bleed, s.height + s.bleed]
+        return [MOVE, l, t, LINE, r, t, LINE, r, b, LINE, l, b, CLOSE]
+      })
+      const cmds = this.engine.unite(new Float32Array(boxes))
+      this.bleed = { key, cmds, path: path2d(cmds) }
+    }
+    return this.bleed
+  }
+
+  private pages(c: Ctx, lists: Page[], sheets: Sheet[], plate: 0 | 1 | 2, clip: boolean) {
+    this.recorded = true
+    c.fillStyle = 'white'
+    for (const s of sheets) c.fillRect(s.x, 0, s.width, s.height)
+    c.save()
+    if (clip) c.clip(this.bleedOf(sheets).path)
+    for (const { id, x } of lists) {
+      const ops = this.ops(id, plate)
+      for (const op of ops) {
+        if (op.op !== 'image') continue
+        const id = this.source(op.image)[0] ?? op.image
+        if (!this.images.has(id)) this.decode(id)
+        this.shown.add(id).add(op.image)
+      }
+      c.save()
+      c.translate(x, 0)
+      this.drawOps(c, ops, ops[0]?.op === 'page' ? 1 : 0, ops.length)
+      c.restore()
+    }
+    c.restore()
+  }
+
+  proof({ width, height, view, dpr, on, lists, sheets, clip }: Job) {
+    const [cmy, k] = ([1, 2] as const).map((plate, i) => {
+      const p = this.canvas(this.plates, i, width, height)
+      place(p, view, dpr)
+      this.pages(p, lists, sheets, plate, clip)
+      return p.canvas
+    })
+    return inks(cmy!, k!, width, height, (this.lut ??= this.engine.lut()), on)
   }
 
   private source(id: number) {
@@ -307,9 +355,9 @@ export class Renderer {
   private decode(id: number) {
     const { images } = this
     images.set(id, null)
-    this.decoding++
+    this.decodes++
     const done = (bitmap: ImageBitmap | null) => {
-      this.decoding--
+      this.decodes--
       if (images.get(id) !== null) return bitmap?.close()
       images.set(id, bitmap)
       this.sceneKey = []
@@ -358,44 +406,65 @@ export class Renderer {
     c.restore()
   }
 
-  private drawPlates(c: Ctx, key: string, view: View, dpr: number, lists: List[], on: number, draw: (c: Ctx, plate: 1 | 2) => void) {
-    const { width, height } = c.canvas
-    if (!width || !height) return
-    const pages = lists.map((l) => l.id).join()
-    if (this.proof?.key !== key && this.pending !== key) {
-      this.pending = key
-      this.decoding++
-      const plates = ([1, 2] as const).map((plate, i) => {
-        const p = this.canvas(this.plates, i, width, height)
-        draw(p, plate)
-        return createImageBitmap(p.canvas)
-      })
-      const lut = (this.lut ??= this.engine.lut())
-      void Promise.all(plates)
-        .then(([cmy, k]) => {
-          const out = this.pending === key ? createImageBitmap(inks(cmy!, k!, width, height, lut, on)) : undefined
-          cmy!.close()
-          k!.close()
-          return out
-        })
-        .catch(() => undefined)
-        .then((bitmap) => {
-          this.decoding--
-          if (!bitmap || this.pending !== key) return bitmap?.close()
-          this.proof?.bitmap.close()
-          this.proof = { key, pages, view: { ...view }, dpr, bitmap }
-          this.pending = ''
-          this.sceneKey = []
-          this.loaded()
-        })
+  private drawPlates(c: Ctx, job: Job) {
+    if (!job.width || !job.height) return
+    this.recorded = true
+    this.drawn.add(`proof ${job.pages}`)
+    const p = this.proofs.get(job.pages)
+    if (p?.key !== job.key && this.pending.get(job.pages)?.key !== job.key) {
+      this.pending.set(job.pages, job)
+      this.send()
     }
-    const p = this.proof
-    if (p?.pages !== pages) return
-    const s = (dpr * view.zoom) / (p.dpr * p.view.zoom)
+    if (!p) return
+    const s = (job.dpr * job.view.zoom) / (p.dpr * p.view.zoom)
     c.save()
-    c.setTransform(s, 0, 0, s, dpr * view.x - s * p.dpr * p.view.x, dpr * view.y - s * p.dpr * p.view.y)
+    c.setTransform(s, 0, 0, s, job.dpr * job.view.x - s * p.dpr * p.view.x, job.dpr * job.view.y - s * p.dpr * p.view.y)
     c.drawImage(p.bitmap, 0, 0)
     c.restore()
+  }
+
+  private send() {
+    const [job] = this.pending.values()
+    if (this.inflight || !job) return
+    this.inflight = job
+    const e = this.engine
+    if (!this.worker) {
+      this.worker = new Worker(new URL('./proofWorker.ts', import.meta.url), { type: 'module' })
+      this.worker.onmessage = ({ data }: MessageEvent<Reply>) => ('want' in data ? this.answer(data.want) : this.received(data.bitmap))
+    }
+    const versions = job.lists.map(({ id }): [string, number] => [id, e.listVersion(id)])
+    const plates = versions.filter(([id, v]) => this.sent.get(id) !== v).map(([id, v]): [string, Uint32Array, Uint32Array] => (this.sent.set(id, v), [id, e.plate(id, false), e.plate(id, true)]))
+    const profile = this.sentProfile === this.profile ? undefined : ((this.sentProfile = this.profile), [this.profile, e.lut(), e.separation()] as [string, Uint8Array, Uint8Array])
+    this.worker.postMessage(
+      { job, versions, plates, bleed: this.bleedOf(job.sheets).cmds, profile } satisfies Post,
+      plates.flatMap(([, cmy, k]) => [cmy.buffer, k.buffer]),
+    )
+  }
+
+  private answer({ glyphs, extents, images }: Want) {
+    const e = this.engine
+    const files = images.map((op): [number, Float64Array, Uint8Array] => {
+      const s = e.imageSource(op)
+      return [op, s, e.image(s[0] ?? op)]
+    })
+    const answer: Answer = { glyphs: glyphs.map(([f, g]) => [f, g, e.glyph(f, g)]), extents: extents.map(([f, g]) => [f, g, e.extent(f, g)]), images: files }
+    this.worker?.postMessage(
+      answer,
+      files.map(([, , b]) => b.buffer),
+    )
+  }
+
+  private received(bitmap: ImageBitmap | undefined) {
+    const job = this.inflight!
+    this.inflight = undefined
+    if (this.pending.get(job.pages)?.key === job.key) this.pending.delete(job.pages)
+    if (bitmap) {
+      this.proofs.get(job.pages)?.bitmap.close()
+      this.proofs.set(job.pages, { ...job, bitmap })
+      this.sceneKey = []
+    }
+    this.send()
+    if (bitmap) this.loaded()
   }
 
   private drawOverlay(c: Ctx, view: View, dpr: number, { accent, bad, selection, editing, hover, marquee, handles, radii, gaps, ends, pen, insert, ports, threads, vector, crop }: Overlay) {
@@ -765,9 +834,6 @@ export class Renderer {
     this.images.clear()
     for (const { out } of this.adjusted.values()) out.close()
     this.adjusted.clear()
-    this.proof?.bitmap.close()
-    this.proof = undefined
-    this.pending = ''
     this.sceneKey = []
   }
 
@@ -784,5 +850,9 @@ export class Renderer {
   delete() {
     this.reprofile('\0')
     this.inks.clear()
+    this.worker?.terminate()
+    for (const { bitmap } of this.proofs.values()) bitmap.close()
+    this.proofs.clear()
+    this.pending.clear()
   }
 }
