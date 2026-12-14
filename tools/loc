@@ -46,7 +46,7 @@ def kind(rel):
         return "test" if ".test." in p else "prod"
     if p.startswith(("web/e2e/", "web/shots/")) or p == "web/lint/rules.test.ts":
         return "test"
-    if p.startswith("web/lint/") or p in ("check", "flake.nix", "canvaskit.nix", "web/vite.config.ts", "web/playwright.config.ts", "web/sw.js", "web/index.html") or p.startswith((".github/", "tools/")):
+    if p.startswith("web/lint/") or p in ("check", "flake.nix", "web/vite.config.ts", "web/playwright.config.ts", "web/sw.js", "web/index.html") or p.startswith((".github/", "tools/")):
         return "tooling"
     return None
 

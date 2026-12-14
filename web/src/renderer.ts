@@ -1,19 +1,14 @@
-import type { Canvas, CanvasKit, Font, Image, Paint, Path, Rect, RuntimeEffect, SkPicture, Surface, Typeface } from 'canvaskit-wasm'
 import type { Engine } from './engine/engine'
 import { close, decode, type Op, type Paint as Fill } from './displayList'
 import type { Grid, Guides } from './model'
+import { adjust, inks } from './shade'
 import { gridSpans } from './snap'
 import { toPath, type At, type Contour } from './vector'
 
-export const SOFTWARE = 'satzSoftware' in globalThis
-
-const MISSING = 2 ** 31
-const VARIED = 2 ** 30
+export const MISSING = 2 ** 31
 const [PLATE_CMY, PLATE_K] = [2 ** 30, 2 ** 29]
 
-type Cache = Map<number, { hash: number; picture: SkPicture; images: Set<number> }>
-type Caches = { pictures: Cache; layers: Cache }
-const caches = (): Caches => ({ pictures: new Map(), layers: new Map() })
+type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 export type View = { x: number; y: number; zoom: number }
 export type Box = { x: number; y: number; w: number; h: number; rotation?: number }
@@ -46,8 +41,7 @@ const FIT_PADDING = 64
 const IMAGE_BYTES = 256 * 2 ** 20
 export const HANDLE = 8
 const PORT = 10
-const [MOVE, LINE, CLOSE] = [0, 1, 5]
-const edges = ([l = 0, t = 0, r = 0, b = 0]: Iterable<number>) => [l, t, r, b] as const
+const [MOVE, LINE, CUBIC, CLOSE] = [0, 1, 4, 5]
 
 export type Sheet = { x: number; width: number; height: number; bleed: number; grids?: Grid[] | undefined; guides?: Guides }
 export type Inked = { width: number; height: number; image: Uint8Array; rect: Box }
@@ -62,190 +56,131 @@ export function fitView(sheets: Sheet[], width: number, height: number): View {
   return { x: (width - w * zoom) / 2 - left * zoom, y: (height - h * zoom) / 2, zoom }
 }
 
-const BLEED = [56, 174, 224, 0.7] as const
-const CROP = [128, 131, 139, 1] as const
-const GRID = [255, 72, 72] as const
-const GUIDE = [0, 170, 255, 0.9] as const
+const BLEED = 'rgb(56 174 224 / 0.7)'
+const CROP = 'rgb(128 131 139)'
+const GRID = (alpha: number) => `rgb(255 72 72 / ${alpha})`
+const GUIDE = 'rgb(0 170 255 / 0.9)'
 const FAR = 1e5
-const BLENDS = ['SrcOver', 'Multiply', 'Screen', 'Overlay', 'Darken', 'Lighten', 'ColorDodge', 'ColorBurn', 'HardLight', 'SoftLight', 'Difference', 'Exclusion', 'Hue', 'Saturation', 'Color', 'Luminosity'] as const
-const INKS = `
-uniform shader cmy;
-uniform shader k;
-uniform shader lut;
-uniform float n;
-uniform float4 on;
-half4 main(float2 p) {
-  half4 a = cmy.eval(p);
-  if (a.a == 0) return half4(0);
-  float3 c = (1 - a.rgb / a.a) * on.rgb * (n - 1);
-  float black = (1 - k.eval(p).r / a.a) * on.a * (n - 1);
-  float m = min(floor(c.g), n - 2);
-  float b = min(floor(black), n - 2);
-  float2 at = float2(c.r + 0.5 + n * m, c.b + 0.5 + n * b);
-  half4 s = mix(
-    mix(lut.eval(at), lut.eval(at + float2(n, 0)), c.g - m),
-    mix(lut.eval(at + float2(0, n)), lut.eval(at + float2(n, n)), c.g - m),
-    black - b);
-  return half4(s.rgb * a.a, a.a);
-}`
-const IMAGE = `
-uniform shader image;
-uniform shader separation;
-uniform float3 adjust;
-uniform float n;
-uniform float plate;
-float4 at(float3 i) {
-  float2 p = float2(i.r + n * i.g + 0.5, i.b + 0.5);
-  return float4(separation.eval(p).rgb, separation.eval(p + float2(0, n)).r);
+const BLENDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'] as const
+const CAPS = ['butt', 'round', 'square'] as const
+const JOINS = ['miter', 'round', 'bevel'] as const
+const IDENTITY = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+
+const css = (c: ArrayLike<number>) => `rgb(${(c[0] ?? 0) * 255} ${(c[1] ?? 0) * 255} ${(c[2] ?? 0) * 255} / ${c[3] ?? 1})`
+
+function path2d(cmds: ArrayLike<number>, into = new Path2D()) {
+  const at = (i: number) => cmds[i] ?? 0
+  for (let i = 0; i < cmds.length;) {
+    const v = at(i++)
+    if (v === MOVE) into.moveTo(at(i++), at(i++))
+    else if (v === LINE) into.lineTo(at(i++), at(i++))
+    else if (v === CUBIC) into.bezierCurveTo(at(i++), at(i++), at(i++), at(i++), at(i++), at(i++))
+    else if (v === CLOSE) into.closePath()
+    else break
+  }
+  return into
 }
-half4 main(float2 p) {
-  half4 c = image.eval(p);
-  if (c.a == 0) return half4(0);
-  float3 v = c.rgb / c.a;
-  v = saturate(adjust.x * v - adjust.y * dot(v, float3(0.2126, 0.7152, 0.0722)) + adjust.z);
-  if (plate == 0) return half4(v * c.a, c.a);
-  float3 q = v * (n - 1);
-  float3 i = min(floor(q), n - 2);
-  float3 f = q - i;
-  float3 a = f.r >= f.g ? (f.r >= f.b ? float3(1, 0, 0) : float3(0, 0, 1)) : (f.g >= f.b ? float3(0, 1, 0) : float3(0, 0, 1));
-  float3 b = a + (f.r >= f.g ? (f.g >= f.b ? float3(0, 1, 0) : (f.r >= f.b ? float3(0, 0, 1) : float3(1, 0, 0))) : (f.r >= f.b ? float3(1, 0, 0) : (f.g >= f.b ? float3(0, 0, 1) : float3(0, 1, 0))));
-  float x = dot(f, a), y = dot(f, b - a), z = dot(f, 1 - b);
-  float4 ink = at(i) * (1 - x) + at(i + a) * (x - y) + at(i + b) * (y - z) + at(i + 1) * z;
-  return half4((1 - (plate == 1 ? ink.rgb : ink.aaa)) * c.a, c.a);
-}`
-const CAPS = ['Butt', 'Round', 'Square'] as const
-const JOINS = ['Miter', 'Round', 'Bevel'] as const
+
+function stroke(c: Ctx, x0: number, y0: number, x1: number, y1: number) {
+  c.beginPath()
+  c.moveTo(x0, y0)
+  c.lineTo(x1, y1)
+  c.stroke()
+}
+
+type Run = Extract<Op, { op: 'glyphRun' }>
+type Stroke = Extract<Op, { op: 'strokePath' }>
+type List = { id: string; x: number; inks?: Inked | undefined }
+type Page = { id: string; x: number }
+export type Source = Pick<Engine, 'listVersion' | 'plate' | 'displayList' | 'unite' | 'imageSource' | 'image' | 'extent' | 'glyph' | 'separation' | 'lut'>
+export type Job = { key: string; pages: string; width: number; height: number; view: View; dpr: number; on: number; lists: Page[]; sheets: Sheet[]; clip: boolean }
+export type Post = { job: Job; versions: [string, number][]; plates: [string, Uint32Array, Uint32Array][]; bleed: Float32Array; profile?: [string, Uint8Array, Uint8Array] | undefined }
+export type Want = { glyphs: [number, number][]; extents: [number, number][]; images: number[] }
+export type Answer = { glyphs: [number, number, Float32Array][]; extents: [number, number, Float32Array][]; images: [number, Float64Array, Uint8Array][] }
+export type Reply = { want: Want } | { bitmap?: ImageBitmap }
+
+const place = (c: Ctx, view: View, dpr: number) => {
+  c.save()
+  c.scale(dpr, dpr)
+  c.translate(view.x, view.y)
+  c.scale(view.zoom, view.zoom)
+}
 
 export class Renderer {
-  private caches: [Caches, Caches, Caches] = [caches(), caches(), caches()]
-  private cache = this.caches[0]
-  private plates: Surface[] = []
-  private inksEffect: RuntimeEffect | undefined
-  private lut: Image | undefined
-  private imageEffect: RuntimeEffect | undefined
-  private separation: Image | undefined
-  private profile = ''
-  private typefaces = new Map<number, Typeface>()
-  private fonts = new Map<string, Font>()
-  private images = new Map<number, Image | null>()
-  decoding = 0
-  private sources = new Map<number, Float64Array>()
-  private inks = new Map<Uint8Array, Image>()
-  private live = new Set<number>()
-  private shown = new Set<number>()
-  private recording: Set<number>[] = []
-  private recorded = false
-  private scene: { surface: Surface; key: unknown[] } | undefined
   private lists = new Map<string, { version: number; ops: Op[] }>()
   private drawn = new Set<string>()
-  private bleed?: { key: string; path: Path }
-  private paint: Paint
-  private chrome: Paint
+  private paths = new WeakMap<Float32Array, Path2D>()
+  private runs = new WeakMap<Run, { path: Path2D; missing?: [number, number, number, number] }>()
+  private styles = new WeakMap<Fill, string | CanvasGradient>()
+  private glyphs = new Map<string, Path2D>()
+  private images = new Map<number, ImageBitmap | null>()
+  private adjusted = new Map<number, { from: ImageBitmap; out: ImageBitmap }>()
+  private decodes = 0
+  private sources = new Map<number, Float64Array>()
+  private inks = new Map<Uint8Array, OffscreenCanvas>()
+  private shown = new Set<number>()
+  private recorded = false
+  private scene: OffscreenCanvas[] = []
+  private sceneKey: unknown[] = []
+  private plates: OffscreenCanvas[] = []
+  private proofs = new Map<string, Job & { bitmap: ImageBitmap }>()
+  private pending = new Map<string, Job>()
+  private inflight: Job | undefined
+  private worker: Worker | undefined
+  private sent = new Map<string, number>()
+  private sentProfile: string | undefined
+  private layers: OffscreenCanvas[] = []
+  private depth = 0
+  private lut: Uint8Array | undefined
+  private separation: Uint8Array | undefined
+  private profile = ''
+  private bleed?: { key: string; cmds: Float32Array; path: Path2D }
 
-  private ck: CanvasKit
-  private engine: Engine
+  private engine: Source
   private loaded: () => void
   private maxImage: number
 
-  constructor(ck: CanvasKit, engine: Engine, loaded: () => void, maxImage = Infinity) {
-    this.ck = ck
+  constructor(engine: Source, loaded: () => void, maxImage = Infinity) {
     this.engine = engine
     this.loaded = loaded
     this.maxImage = maxImage
-    this.paint = new ck.Paint()
-    this.paint.setAntiAlias(true)
-    this.chrome = this.paint.copy()
   }
 
-  draw(canvas: Canvas, lists: { id: string; x: number; inks?: Inked | undefined }[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
-    const { ck, chrome: paint } = this
-    canvas.clear(ck.TRANSPARENT)
-    const place = (c: Canvas) => {
-      c.save()
-      c.scale(dpr, dpr)
-      c.translate(view.x, view.y)
-      c.scale(view.zoom, view.zoom)
-    }
-    const trims = sheets.map((s) => ck.XYWHRect(s.x, 0, s.width, s.height))
-    const key = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
-    if (this.bleed?.key !== key) {
-      const box = (s: Sheet) => {
-        const [l, t, r, b] = [s.x - s.bleed, -s.bleed, s.x + s.width + s.bleed, s.height + s.bleed]
-        return ck.Path.MakeFromCmds([MOVE, l, t, LINE, r, t, LINE, r, b, LINE, l, b, CLOSE])!
-      }
-      const path = sheets.map(box).reduce((a, b) => {
-        const u = ck.Path.MakeFromOp(a, b, ck.PathOp.Union)
-        for (const p of u ? [a, b] : [b]) p.delete()
-        return u ?? a
-      })
-      this.bleed?.path.delete()
-      this.bleed = { key, path }
-    }
-    const bleed = this.bleed.path
-    const bounds = bleed.getBounds()
-    const { live, shown } = this
-    const pages = (c: Canvas, plate: 0 | 1 | 2) => {
-      this.cache = this.caches[plate]
-      this.recorded = true
-      paint.setStyle(ck.PaintStyle.Fill)
-      paint.setColor(ck.WHITE)
-      for (const r of trims) c.drawRect(r, paint)
-      c.save()
-      if (!overlay?.pasteboard) c.clipPath(bleed, ck.ClipOp.Intersect, true)
-      for (const { id, x } of lists) {
-        const version = this.engine.listVersion(id)
-        const key = `${id} ${plate}`
-        this.drawn.add(key)
-        let list = this.lists.get(key)
-        if (list?.version !== version) {
-          list = { version, ops: decode(plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)) }
-          this.lists.set(key, list)
-        }
-        const { ops } = list
-        for (const op of ops) {
-          if (op.op === 'image') {
-            const id = this.source(op.image)[0] ?? op.image
-            if (!this.images.has(id)) this.decode(id)
-            shown.add(id).add(op.image)
-          } else if (op.op === 'beginItem') live.add(op.item)
-          else if (op.op === 'pushLayer') live.add(op.hash)
-        }
-        c.save()
-        c.translate(x, 0)
-        this.drawOps(c, ops, ops[0]?.op === 'page' ? 1 : 0, ops.length, ck.LTRBRect(-FAR, -FAR, FAR, FAR))
-        c.restore()
-      }
-      c.restore()
-    }
-    const content = (c: Canvas) => {
-      if (cmyk) {
-        this.drawPlates(c, on, (p, plate) => {
-          place(p)
-          pages(p, plate)
-          p.restore()
-        })
-      }
-      place(c)
-      if (!cmyk) pages(c, 0)
-      c.clipPath(bleed, ck.ClipOp.Intersect, true)
+  get decoding() {
+    return this.decodes + this.pending.size
+  }
+
+  draw(c: Ctx, lists: List[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
+    c.setTransform(IDENTITY)
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height)
+    const sheet = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
+    const clip = !overlay?.pasteboard
+    const pages = lists.map((l) => l.id).join()
+    const proof = [c.canvas.width, c.canvas.height, dpr, view.x, view.y, view.zoom, on, clip, this.profile, sheet, ...lists.flatMap((l) => [l.id, l.x, this.engine.listVersion(l.id)])].join()
+    const key = [proof, cmyk, ...lists.map((l) => l.inks?.image)]
+    const bleed = this.bleedOf(sheets).path
+    const content = (c: Ctx) => {
+      const { width, height } = c.canvas
+      if (cmyk) this.drawPlates(c, { key: proof, pages, width, height, view: { ...view }, dpr, on, lists: lists.map(({ id, x }) => ({ id, x })), sheets: sheets.map(({ x, width, height, bleed }) => ({ x, width, height, bleed })), clip })
+      place(c, view, dpr)
+      if (!cmyk) this.pages(c, lists, sheets, 0, clip)
+      c.clip(bleed)
+      c.imageSmoothingEnabled = false
       for (const { x, inks } of lists) {
-        const image = inks && this.inkImage(inks)
-        if (!image) continue
+        if (!inks) continue
         const { x: l, y: t, w, h } = inks.rect
-        c.drawImageRectOptions(image, ck.XYWHRect(0, 0, inks.width, inks.height), ck.XYWHRect(x + l, t, w, h), ck.FilterMode.Nearest, ck.MipmapMode.None, null)
+        c.drawImage(this.inkImage(inks), x + l, t, w, h)
       }
+      c.imageSmoothingEnabled = true
       c.restore()
     }
-    if (overlay) this.drawScene(canvas, lists, sheets, view, dpr, cmyk, on, content)
-    else content(canvas)
-    for (const [pixels, image] of this.inks) {
-      if (lists.some((l) => l.inks?.image === pixels)) continue
-      image.delete()
-      this.inks.delete(pixels)
-    }
-    place(canvas)
+    if (overlay) this.drawScene(c, key, content)
+    else content(c)
+    for (const pixels of this.inks.keys()) if (!lists.some((l) => l.inks?.image === pixels)) this.inks.delete(pixels)
+    place(c, view, dpr)
+    const line = (x0: number, y0: number, x1: number, y1: number) => stroke(c, x0, y0, x1, y1)
     if (overlay?.grids) {
-      paint.setStrokeWidth(1 / view.zoom)
+      c.lineWidth = 1 / view.zoom
       for (const s of sheets) {
         const { x, y } = gridSpans(s)
         for (const [spans, across] of [
@@ -253,52 +188,51 @@ export class Renderer {
           [y, s.width],
         ] as const) {
           for (const [a, b, m = 0] of spans) {
-            const r = spans === x ? ck.XYWHRect(a, m, b - a, across - 2 * m) : ck.XYWHRect(s.x + m, a, across - 2 * m, b - a)
-            paint.setColor(ck.Color(...GRID, a === b ? 0.2 : 0.06))
-            paint.setStyle(a === b ? ck.PaintStyle.Stroke : ck.PaintStyle.Fill)
-            if (a === b) canvas.drawLine(...edges(r), paint)
-            else canvas.drawRect(r, paint)
+            const [rx, ry, rw, rh] = spans === x ? [a, m, b - a, across - 2 * m] : [s.x + m, a, across - 2 * m, b - a]
+            if (a === b) {
+              c.strokeStyle = GRID(0.2)
+              line(rx, ry, rx + rw, ry + rh)
+            } else {
+              c.fillStyle = GRID(0.06)
+              c.fillRect(rx, ry, rw, rh)
+            }
           }
         }
       }
-      const line = (g: { x: number } | { y: number }) => ('x' in g ? canvas.drawLine(g.x, -FAR, g.x, FAR, paint) : canvas.drawLine(-FAR, g.y, FAR, g.y, paint))
-      paint.setColor(ck.Color(...GUIDE))
-      paint.setStyle(ck.PaintStyle.Stroke)
+      const guide = (g: { x: number } | { y: number }) => ('x' in g ? line(g.x, -FAR, g.x, FAR) : line(-FAR, g.y, FAR, g.y))
+      c.strokeStyle = GUIDE
       for (const s of sheets) {
-        for (const x of s.guides?.x ?? []) line({ x: s.x + x })
-        for (const y of s.guides?.y ?? []) line({ y })
+        for (const x of s.guides?.x ?? []) guide({ x: s.x + x })
+        for (const y of s.guides?.y ?? []) guide({ y })
       }
       if (overlay.guide) {
-        paint.setColor(ck.parseColorString(overlay.accent))
-        paint.setStrokeWidth(2 / view.zoom)
-        line(overlay.guide)
+        c.strokeStyle = overlay.accent
+        c.lineWidth = 2 / view.zoom
+        guide(overlay.guide)
       }
     }
-    const faint = new ck.Paint()
-    faint.setAlphaf(0.4)
-    for (const [layer, lists] of [
-      [faint, overlay?.found],
-      [null, overlay?.text],
-    ] as const) {
-      for (const { ops, x } of lists ?? []) {
-        canvas.saveLayer(layer ?? undefined)
-        canvas.translate(x, 0)
-        const list = decode(ops)
-        this.drawOps(canvas, list, 0, list.length, bounds)
-        canvas.restore()
-      }
+    for (const { ops, x } of overlay?.found ?? []) {
+      const list = decode(ops)
+      this.layered(
+        c,
+        (l) => (l.translate(x, 0), this.drawOps(l, list, 0, list.length)),
+        (c, layer) => ((c.globalAlpha = 0.4), c.drawImage(layer, 0, 0)),
+      )
     }
-    faint.delete()
-    paint.setStyle(ck.PaintStyle.Stroke)
-    paint.setStrokeWidth(1 / view.zoom)
-    paint.setColor(ck.Color(...BLEED))
-    const dash = ck.PathEffect.MakeDash([4 / view.zoom, 3 / view.zoom])
-    paint.setPathEffect(dash)
-    canvas.drawPath(bleed, paint)
-    paint.setPathEffect(null)
-    dash.delete()
-    paint.setColor(ck.Color(...CROP))
-    for (const t of trims) canvas.drawRect(t, paint)
+    for (const { ops, x } of overlay?.text ?? []) {
+      const list = decode(ops)
+      c.save()
+      c.translate(x, 0)
+      this.drawOps(c, list, 0, list.length)
+      c.restore()
+    }
+    c.lineWidth = 1 / view.zoom
+    c.strokeStyle = BLEED
+    c.setLineDash([4 / view.zoom, 3 / view.zoom])
+    c.stroke(bleed)
+    c.setLineDash([])
+    c.strokeStyle = CROP
+    for (const s of sheets) c.strokeRect(s.x, 0, s.width, s.height)
     const l = Math.min(...sheets.map((s) => s.x))
     const r = Math.max(...sheets.map((s) => s.x + s.width))
     const b = Math.max(...sheets.map((s) => s.height))
@@ -310,43 +244,106 @@ export class Renderer {
       [l, b, -1, 1],
       [r, b, 1, 1],
     ] as const) {
-      canvas.drawLine(x + dx * off, y, x + dx * (off + len), y, paint)
-      canvas.drawLine(x, y + dy * off, x, y + dy * (off + len), paint)
+      line(x + dx * off, y, x + dx * (off + len), y)
+      line(x, y + dy * off, x, y + dy * (off + len))
     }
-    canvas.restore()
-    if (overlay) this.drawOverlay(canvas, view, dpr, overlay)
+    c.restore()
+    if (overlay) this.drawOverlay(c, view, dpr, overlay)
   }
 
   sweep() {
     if (!this.recorded) return
     this.recorded = false
-    for (const cache of this.caches.flatMap((c) => [c.pictures, c.layers])) {
-      for (const [key, { picture }] of cache) {
-        if (this.live.has(key)) continue
-        picture.delete()
-        cache.delete(key)
-      }
-    }
     for (const id of this.shown) {
       const image = this.images.get(id)
       if (image === undefined) continue
       this.images.delete(id)
       this.images.set(id, image)
     }
-    const size = (i: Image | null) => (i ? i.width() * i.height() * 4 : 0)
+    const size = (i: ImageBitmap | null) => (i ? i.width * i.height * 4 : 0)
     let bytes = 0
     for (const image of this.images.values()) bytes += size(image)
     for (const [id, image] of this.images) {
       if (bytes <= IMAGE_BYTES || this.shown.has(id)) break
       bytes -= size(image)
-      image?.delete()
+      image?.close()
       this.images.delete(id)
+    }
+    for (const [id, { out }] of this.adjusted) {
+      if (this.shown.has(id)) continue
+      out.close()
+      this.adjusted.delete(id)
     }
     for (const id of this.sources.keys()) if (!this.shown.has(id)) this.sources.delete(id)
     for (const key of this.lists.keys()) if (!this.drawn.has(key)) this.lists.delete(key)
-    this.live.clear()
+    for (const [pages, { bitmap }] of this.proofs) {
+      if (this.drawn.has(`proof ${pages}`)) continue
+      bitmap.close()
+      this.proofs.delete(pages)
+    }
     this.shown.clear()
     this.drawn.clear()
+  }
+
+  cached(id: number) {
+    return this.images.has(id)
+  }
+
+  ops(id: string, plate: 0 | 1 | 2) {
+    const version = this.engine.listVersion(id)
+    const key = `${id} ${plate}`
+    this.drawn.add(key)
+    let list = this.lists.get(key)
+    if (list?.version !== version) {
+      list = { version, ops: decode(plate ? this.engine.plate(id, plate === 2) : this.engine.displayList(id)) }
+      this.lists.set(key, list)
+    }
+    return list.ops
+  }
+
+  private bleedOf(sheets: Sheet[]) {
+    const key = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
+    if (this.bleed?.key !== key) {
+      const boxes = sheets.flatMap((s) => {
+        const [l, t, r, b] = [s.x - s.bleed, -s.bleed, s.x + s.width + s.bleed, s.height + s.bleed]
+        return [MOVE, l, t, LINE, r, t, LINE, r, b, LINE, l, b, CLOSE]
+      })
+      const cmds = this.engine.unite(new Float32Array(boxes))
+      this.bleed = { key, cmds, path: path2d(cmds) }
+    }
+    return this.bleed
+  }
+
+  private pages(c: Ctx, lists: Page[], sheets: Sheet[], plate: 0 | 1 | 2, clip: boolean) {
+    this.recorded = true
+    c.fillStyle = 'white'
+    for (const s of sheets) c.fillRect(s.x, 0, s.width, s.height)
+    c.save()
+    if (clip) c.clip(this.bleedOf(sheets).path)
+    for (const { id, x } of lists) {
+      const ops = this.ops(id, plate)
+      for (const op of ops) {
+        if (op.op !== 'image') continue
+        const id = this.source(op.image)[0] ?? op.image
+        if (!this.images.has(id)) this.decode(id)
+        this.shown.add(id).add(op.image)
+      }
+      c.save()
+      c.translate(x, 0)
+      this.drawOps(c, ops, ops[0]?.op === 'page' ? 1 : 0, ops.length)
+      c.restore()
+    }
+    c.restore()
+  }
+
+  proof({ width, height, view, dpr, on, lists, sheets, clip }: Job) {
+    const [cmy, k] = ([1, 2] as const).map((plate, i) => {
+      const p = this.canvas(this.plates, i, width, height)
+      place(p, view, dpr)
+      this.pages(p, lists, sheets, plate, clip)
+      return p.canvas
+    })
+    return inks(cmy!, k!, width, height, (this.lut ??= this.engine.lut()), on)
   }
 
   private source(id: number) {
@@ -355,511 +352,507 @@ export class Renderer {
     return s
   }
 
-  private image(b: ImageBitmap) {
-    const { ck } = this
-    const info = { width: b.width, height: b.height, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Unpremul, colorSpace: ck.ColorSpace.SRGB }
-    if (!SOFTWARE) return ck.MakeLazyImageFromTextureSource(b, info)
-    const c = new OffscreenCanvas(b.width, b.height).getContext('2d')!
-    c.drawImage(b, 0, 0)
-    b.close()
-    return ck.MakeImage(info, c.getImageData(0, 0, info.width, info.height).data, 4 * info.width)
-  }
-
   private decode(id: number) {
     const { images } = this
     images.set(id, null)
-    this.decoding++
+    this.decodes++
     const done = (bitmap: ImageBitmap | null) => {
-      this.decoding--
+      this.decodes--
       if (images.get(id) !== null) return bitmap?.close()
-      images.set(id, bitmap && this.image(bitmap))
-      if (this.scene) this.scene.key = []
-      for (const cache of this.caches.flatMap((c) => [c.pictures, c.layers])) {
-        for (const [key, { picture, images }] of cache) {
-          if (!images.has(id)) continue
-          picture.delete()
-          cache.delete(key)
-        }
-      }
+      images.set(id, bitmap)
+      this.sceneKey = []
       this.loaded()
     }
-    createImageBitmap(new Blob([this.engine.image(id) as Uint8Array<ArrayBuffer>]), { imageOrientation: 'none' })
+    createImageBitmap(new Blob([this.engine.image(id) as Uint8Array<ArrayBuffer>]), { imageOrientation: 'none', premultiplyAlpha: 'premultiply' })
       .then((full) => {
         const f = this.maxImage / Math.max(full.width, full.height)
         if (f >= 1) return full
         const [resizeWidth, resizeHeight] = [Math.ceil(full.width * f), Math.ceil(full.height * f)]
-        return createImageBitmap(full, { resizeWidth, resizeHeight, resizeQuality: 'high' }).finally(() => full.close())
+        return createImageBitmap(full, { resizeWidth, resizeHeight, resizeQuality: 'high', premultiplyAlpha: 'premultiply' }).finally(() => full.close())
       })
       .then(done, () => done(null))
   }
 
-  private drawScene(canvas: Canvas, lists: { id: string; x: number; inks?: Inked | undefined }[], sheets: Sheet[], view: View, dpr: number, cmyk: boolean, on: number, content: (c: Canvas) => void) {
-    const { ck } = this
-    const [, , width, height] = edges(canvas.getDeviceClipBounds())
-    const key = [width, height, dpr, view.x, view.y, view.zoom, cmyk, on, ...sheets.flatMap((s) => [s.x, s.width, s.height, s.bleed]), ...lists.flatMap((l) => [l.id, l.x, l.inks?.image, this.engine.listVersion(l.id)])]
-    let scene = this.scene
-    if (!scene || scene.key.length !== key.length || scene.key.some((v, i) => v !== key[i])) {
-      let surface = scene?.surface
-      if (surface?.width() !== width || surface.height() !== height) {
-        surface?.delete()
-        this.scene = undefined
-        if (!width || !height) return
-        surface = canvas.makeSurface({ width, height, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Premul, colorSpace: ck.ColorSpace.SRGB })!
-      }
-      surface.getCanvas().clear(ck.TRANSPARENT)
-      content(surface.getCanvas())
-      scene = this.scene = { surface, key }
-    }
-    const image = scene.surface.makeImageSnapshot()
-    canvas.drawImage(image, 0, 0, null)
-    image.delete()
+  private canvas(pool: OffscreenCanvas[], i: number, width: number, height: number) {
+    let canvas = pool[i]
+    if (!canvas) pool.push((canvas = new OffscreenCanvas(width, height)))
+    if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height]
+    const c = canvas.getContext('2d')!
+    c.reset()
+    return c
   }
 
-  private drawPlates(canvas: Canvas, on: number, draw: (c: Canvas, plate: 1 | 2) => void) {
-    const { ck } = this
-    const [, , width, height] = edges(canvas.getDeviceClipBounds())
-    if (this.plates[0]?.width() !== width || this.plates[0].height() !== height) {
-      for (const s of this.plates) s.delete()
-      const info = { width, height, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Premul, colorSpace: ck.ColorSpace.SRGB }
-      this.plates = [canvas.makeSurface(info)!, canvas.makeSurface(info)!]
+  private layered(c: Ctx, draw: (layer: Ctx) => void, composite: (c: Ctx, layer: OffscreenCanvas) => void) {
+    const l = this.canvas(this.layers, this.depth++, c.canvas.width, c.canvas.height)
+    l.setTransform(c.getTransform())
+    draw(l)
+    c.save()
+    c.setTransform(IDENTITY)
+    composite(c, l.canvas)
+    c.restore()
+    this.depth--
+  }
+
+  private drawScene(c: Ctx, key: unknown[], content: (c: Ctx) => void) {
+    const { width, height } = c.canvas
+    if (!width || !height) return
+    if (this.sceneKey.length !== key.length || this.sceneKey.some((v, i) => v !== key[i])) {
+      content(this.canvas(this.scene, 0, width, height))
+      this.sceneKey = key
     }
-    const plates = this.plates.map((s, i) => {
-      s.getCanvas().clear(ck.TRANSPARENT)
-      draw(s.getCanvas(), i ? 2 : 1)
-      const image = s.makeImageSnapshot()
-      const shader = image.makeShaderOptions(ck.TileMode.Clamp, ck.TileMode.Clamp, ck.FilterMode.Nearest, ck.MipmapMode.None)
-      image.delete()
-      return shader
+    c.save()
+    c.setTransform(IDENTITY)
+    c.drawImage(this.scene[0]!, 0, 0)
+    c.restore()
+  }
+
+  private drawPlates(c: Ctx, job: Job) {
+    if (!job.width || !job.height) return
+    this.recorded = true
+    this.drawn.add(`proof ${job.pages}`)
+    const p = this.proofs.get(job.pages)
+    if (p?.key !== job.key && this.pending.get(job.pages)?.key !== job.key) {
+      this.pending.set(job.pages, job)
+      this.send()
+    }
+    if (!p) return
+    const s = (job.dpr * job.view.zoom) / (p.dpr * p.view.zoom)
+    c.save()
+    c.setTransform(s, 0, 0, s, job.dpr * job.view.x - s * p.dpr * p.view.x, job.dpr * job.view.y - s * p.dpr * p.view.y)
+    c.drawImage(p.bitmap, 0, 0)
+    c.restore()
+  }
+
+  private send() {
+    const [job] = this.pending.values()
+    if (this.inflight || !job) return
+    this.inflight = job
+    const e = this.engine
+    if (!this.worker) {
+      this.worker = new Worker(new URL('./proofWorker.ts', import.meta.url), { type: 'module' })
+      this.worker.onmessage = ({ data }: MessageEvent<Reply>) => ('want' in data ? this.answer(data.want) : this.received(data.bitmap))
+    }
+    const versions = job.lists.map(({ id }): [string, number] => [id, e.listVersion(id)])
+    const plates = versions.filter(([id, v]) => this.sent.get(id) !== v).map(([id, v]): [string, Uint32Array, Uint32Array] => (this.sent.set(id, v), [id, e.plate(id, false), e.plate(id, true)]))
+    const profile = this.sentProfile === this.profile ? undefined : ((this.sentProfile = this.profile), [this.profile, e.lut(), e.separation()] as [string, Uint8Array, Uint8Array])
+    this.worker.postMessage(
+      { job, versions, plates, bleed: this.bleedOf(job.sheets).cmds, profile } satisfies Post,
+      plates.flatMap(([, cmy, k]) => [cmy.buffer, k.buffer]),
+    )
+  }
+
+  private answer({ glyphs, extents, images }: Want) {
+    const e = this.engine
+    const files = images.map((op): [number, Float64Array, Uint8Array] => {
+      const s = e.imageSource(op)
+      return [op, s, e.image(s[0] ?? op)]
     })
-    if (!this.lut) {
-      const pixels = this.engine.lut()
-      const size = Math.round(Math.sqrt(pixels.length / 4))
-      const info = { width: size, height: size, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Unpremul, colorSpace: ck.ColorSpace.SRGB }
-      this.lut = ck.MakeImage(info, pixels, size * 4)!
-      this.inksEffect = ck.RuntimeEffect.Make(INKS)!
-    }
-    const table = this.lut.makeShaderOptions(ck.TileMode.Clamp, ck.TileMode.Clamp, ck.FilterMode.Linear, ck.MipmapMode.None)
-    const shader = this.inksEffect!.makeShaderWithChildren([Math.round(Math.sqrt(this.lut.width())), ...[0, 1, 2, 3].map((b) => (on >> b) & 1)], [...plates, table])
-    const paint = new ck.Paint()
-    paint.setShader(shader)
-    canvas.drawPaint(paint)
-    paint.delete()
-    shader.delete()
-    table.delete()
-    for (const s of plates) s.delete()
+    const answer: Answer = { glyphs: glyphs.map(([f, g]) => [f, g, e.glyph(f, g)]), extents: extents.map(([f, g]) => [f, g, e.extent(f, g)]), images: files }
+    this.worker?.postMessage(
+      answer,
+      files.map(([, , b]) => b.buffer),
+    )
   }
 
-  private drawOverlay(canvas: Canvas, view: View, dpr: number, { accent: color, bad, selection, editing, hover, marquee, handles, radii, gaps, ends, pen, insert, ports, threads, vector, crop }: Overlay) {
-    const { ck, chrome: paint } = this
-    const screen = (b: Box) => ck.XYWHRect(Math.round(view.x + b.x * view.zoom) + 0.5, Math.round(view.y + b.y * view.zoom) + 0.5, Math.round(b.w * view.zoom), Math.round(b.h * view.zoom))
-    const accent = ck.parseColorString(color)
+  private received(bitmap: ImageBitmap | undefined) {
+    const job = this.inflight!
+    this.inflight = undefined
+    if (this.pending.get(job.pages)?.key === job.key) this.pending.delete(job.pages)
+    if (bitmap) {
+      this.proofs.get(job.pages)?.bitmap.close()
+      this.proofs.set(job.pages, { ...job, bitmap })
+      this.sceneKey = []
+    }
+    this.send()
+    if (bitmap) this.loaded()
+  }
+
+  private drawOverlay(c: Ctx, view: View, dpr: number, { accent, bad, selection, editing, hover, marquee, handles, radii, gaps, ends, pen, insert, ports, threads, vector, crop }: Overlay) {
+    const screen = (b: Box) => [Math.round(view.x + b.x * view.zoom) + 0.5, Math.round(view.y + b.y * view.zoom) + 0.5, Math.round(b.w * view.zoom), Math.round(b.h * view.zoom)] as const
     const at = (x: number, y: number) => [view.x + x * view.zoom, view.y + y * view.zoom] as const
-    const square = (x: number, y: number, size: number) => {
-      const h = ck.XYWHRect(Math.floor(x - size / 2) + 0.5, Math.floor(y - size / 2) + 0.5, size, size)
-      paint.setStyle(ck.PaintStyle.Fill)
-      paint.setColor(ck.WHITE)
-      canvas.drawRect(h, paint)
-      paint.setStyle(ck.PaintStyle.Stroke)
-      paint.setColor(accent)
-      canvas.drawRect(h, paint)
-    }
-    const turned = (b: Box, draw: () => void) => {
-      canvas.save()
-      if (b.rotation) canvas.rotate(-b.rotation, ...at(b.x + b.w / 2, b.y + b.h / 2))
+    const line = (x0: number, y0: number, x1: number, y1: number) => stroke(c, x0, y0, x1, y1)
+    const width = (w: number, draw: () => void) => {
+      c.lineWidth = w
       draw()
-      canvas.restore()
+      c.lineWidth = 1
     }
-    canvas.save()
-    canvas.scale(dpr, dpr)
-    paint.setStyle(ck.PaintStyle.Stroke)
-    paint.setColor(accent)
-    paint.setStrokeWidth(1)
-    const outline = (b: Box | Line) => (Array.isArray(b) ? canvas.drawLine(...at(b[0].x, b[0].y), ...at(b[1].x, b[1].y), paint) : turned(b, () => canvas.drawRect(screen(b), paint)))
-    if (editing) {
-      paint.setStrokeWidth(2)
-      selection.forEach(outline)
-      paint.setStrokeWidth(1)
-    } else selection.forEach(outline)
-    if (hover) {
-      paint.setStrokeWidth(2)
-      outline(hover)
-      paint.setStrokeWidth(1)
+    const framed = (fill: string, shape: () => void) => {
+      c.beginPath()
+      shape()
+      c.fillStyle = fill
+      c.fill()
+      c.stroke()
     }
+    const square = (x: number, y: number, size: number) => framed('white', () => c.rect(Math.floor(x - size / 2) + 0.5, Math.floor(y - size / 2) + 0.5, size, size))
+    const turned = (b: Box, draw: () => void) => {
+      c.save()
+      if (b.rotation) {
+        const [x, y] = at(b.x + b.w / 2, b.y + b.h / 2)
+        c.translate(x, y)
+        c.rotate((-b.rotation * Math.PI) / 180)
+        c.translate(-x, -y)
+      }
+      draw()
+      c.restore()
+    }
+    c.save()
+    c.scale(dpr, dpr)
+    c.strokeStyle = accent
+    c.lineWidth = 1
+    const outline = (b: Box | Line) => (Array.isArray(b) ? line(...at(b[0].x, b[0].y), ...at(b[1].x, b[1].y)) : turned(b, () => c.strokeRect(...screen(b))))
+    width(editing ? 2 : 1, () => selection.forEach(outline))
+    if (hover) width(2, () => outline(hover))
     if (marquee) {
-      const r = ck.XYWHRect(marquee.x + 0.5, marquee.y + 0.5, marquee.w, marquee.h)
-      paint.setStyle(ck.PaintStyle.Fill)
-      paint.setColor(ck.multiplyByAlpha(accent, 0.08))
-      canvas.drawRect(r, paint)
-      paint.setStyle(ck.PaintStyle.Stroke)
-      paint.setColor(accent)
-      canvas.drawRect(r, paint)
+      const r = [marquee.x + 0.5, marquee.y + 0.5, marquee.w, marquee.h] as const
+      c.globalAlpha = 0.08
+      c.fillStyle = accent
+      c.fillRect(...r)
+      c.globalAlpha = 1
+      c.strokeRect(...r)
     }
     const last = pen?.anchors.at(-1)
     if (pen && last) {
-      if (pen.cursor) canvas.drawLine(...at(last.x, last.y), ...at(pen.cursor.x, pen.cursor.y), paint)
-      if (last.hx || last.hy) {
-        canvas.drawLine(...at(last.x - last.hx, last.y - last.hy), ...at(last.x + last.hx, last.y + last.hy), paint)
-      }
+      if (pen.cursor) line(...at(last.x, last.y), ...at(pen.cursor.x, pen.cursor.y))
+      if (last.hx || last.hy) line(...at(last.x - last.hx, last.y - last.hy), ...at(last.x + last.hx, last.y + last.hy))
       for (const a of pen.anchors) square(...at(a.x, a.y), 7)
     }
     if (vector) {
-      const screen = vector.contours.map((c) => ({
-        ...c,
-        knots: c.knots.map((k) => {
+      const screen = vector.contours.map((ct) => ({
+        ...ct,
+        knots: ct.knots.map((k) => {
           const [[x, y], [ix, iy], [ox, oy]] = [at(k.x, k.y), at(k.ix, k.iy), at(k.ox, k.oy)]
           return { x, y, ix, iy, ox, oy }
         }),
       }))
-      const path = ck.Path.MakeFromCmds(toPath(screen))
-      if (path) canvas.drawPath(path, paint)
-      path?.delete()
-      screen.forEach(({ knots }, c) =>
+      c.stroke(path2d(toPath(screen)))
+      screen.forEach(({ knots }, ci) =>
         knots.forEach((k, i) => {
-          const picked = vector.at.some((a) => a[0] === c && a[1] === i)
+          const picked = vector.at.some((a) => a[0] === ci && a[1] === i)
           if (picked) {
             for (const [x, y] of [
               [k.ix, k.iy],
               [k.ox, k.oy],
             ] as const) {
               if (x === k.x && y === k.y) continue
-              paint.setStyle(ck.PaintStyle.Stroke)
-              paint.setColor(accent)
-              canvas.drawLine(k.x, k.y, x, y, paint)
-              canvas.drawCircle(x, y, 3, paint)
+              line(k.x, k.y, x, y)
+              c.beginPath()
+              c.arc(x, y, 3, 0, 2 * Math.PI)
+              c.stroke()
             }
           }
-          const over = vector.hover?.[0] === c && vector.hover[1] === i
+          const over = vector.hover?.[0] === ci && vector.hover[1] === i
           square(k.x, k.y, over ? 9 : 7)
           if (picked || over) {
-            paint.setStyle(ck.PaintStyle.Fill)
-            canvas.drawRect(ck.XYWHRect(Math.floor(k.x - 3.5) + 0.5, Math.floor(k.y - 3.5) + 0.5, 7, 7), paint)
+            c.fillStyle = accent
+            c.fillRect(Math.floor(k.x - 3.5) + 0.5, Math.floor(k.y - 3.5) + 0.5, 7, 7)
           }
         }),
       )
-      paint.setStyle(ck.PaintStyle.Stroke)
     }
     if (ends) {
       const [a, b] = ends
-      canvas.drawLine(...at(a.x, a.y), ...at(b.x, b.y), paint)
+      line(...at(a.x, a.y), ...at(b.x, b.y))
       for (const e of ends) square(...at(e.x, e.y), HANDLE)
     }
-    if (insert) {
-      paint.setStrokeWidth(2)
-      canvas.drawLine(...at(insert[0].x, insert[0].y), ...at(insert[1].x, insert[1].y), paint)
-      paint.setStrokeWidth(1)
-    }
+    if (insert) width(2, () => line(...at(insert[0].x, insert[0].y), ...at(insert[1].x, insert[1].y)))
     if (crop) {
       turned(crop.frame, () => {
-        const [l, t, r, b] = edges(screen(crop.frame))
-        const dim = ck.Path.MakeFromCmds([MOVE, -1e5, -1e5, LINE, 1e5, -1e5, LINE, 1e5, 1e5, LINE, -1e5, 1e5, CLOSE, MOVE, l, t, LINE, r, t, LINE, r, b, LINE, l, b, CLOSE])
-        dim?.setFillType(ck.FillType.EvenOdd)
-        paint.setStyle(ck.PaintStyle.Fill)
-        paint.setColor(ck.Color(0, 0, 0, 0.35))
-        if (dim) canvas.drawPath(dim, paint)
-        dim?.delete()
-        paint.setStyle(ck.PaintStyle.Stroke)
-        paint.setColor(accent)
-        const dash = ck.PathEffect.MakeDash([4, 3])
-        paint.setPathEffect(dash)
-        canvas.drawRect(screen(crop.image), paint)
-        paint.setPathEffect(null)
-        dash.delete()
+        const dim = new Path2D()
+        dim.rect(-FAR, -FAR, 2 * FAR, 2 * FAR)
+        dim.rect(...screen(crop.frame))
+        c.save()
+        c.clip(dim, 'evenodd')
+        c.fillStyle = 'rgb(0 0 0 / 0.35)'
+        c.fillRect(-FAR, -FAR, 2 * FAR, 2 * FAR)
+        c.restore()
+        c.setLineDash([4, 3])
+        c.strokeRect(...screen(crop.image))
+        c.setLineDash([])
       })
     }
     if (handles) {
       turned(handles, () => {
-        const r = screen(handles)
-        const [l, t, rt, b] = edges(r)
-        canvas.drawRect(r, paint)
-        for (const x of [l, rt]) for (const y of [t, b]) square(x, y, HANDLE)
-        if (b - t > 4 * HANDLE) for (const x of [l, rt]) square(x, (t + b) / 2, HANDLE)
-        for (const p of radii ?? []) {
-          paint.setStyle(ck.PaintStyle.Fill)
-          paint.setColor(ck.WHITE)
-          canvas.drawCircle(p.x, p.y, HANDLE / 2, paint)
-          paint.setStyle(ck.PaintStyle.Stroke)
-          paint.setColor(accent)
-          canvas.drawCircle(p.x, p.y, HANDLE / 2, paint)
-        }
+        const [x, y, w, h] = screen(handles)
+        c.strokeRect(x, y, w, h)
+        for (const sx of [x, x + w]) for (const sy of [y, y + h]) square(sx, sy, HANDLE)
+        if (h > 4 * HANDLE) for (const sx of [x, x + w]) square(sx, y + h / 2, HANDLE)
+        for (const p of radii ?? []) framed('white', () => c.arc(p.x, p.y, HANDLE / 2, 0, 2 * Math.PI))
       })
     }
     for (const g of gaps ?? []) {
       const [w, h] = g.axis === 'x' ? [4, 14] : [14, 4]
-      const r = ck.RRectXY(ck.XYWHRect(Math.round(g.x - w / 2) + 0.5, Math.round(g.y - h / 2) + 0.5, w, h), 2, 2)
-      paint.setStyle(ck.PaintStyle.Fill)
-      paint.setColor(ck.WHITE)
-      canvas.drawRRect(r, paint)
-      paint.setStyle(ck.PaintStyle.Stroke)
-      paint.setColor(accent)
-      canvas.drawRRect(r, paint)
+      framed('white', () => c.roundRect(Math.round(g.x - w / 2) + 0.5, Math.round(g.y - h / 2) + 0.5, w, h, 2))
     }
-    for (const [a, b] of threads ?? []) canvas.drawLine(a.x, a.y, b.x, b.y, paint)
+    for (const [a, b] of threads ?? []) line(a.x, a.y, b.x, b.y)
     for (const p of ports ?? []) {
       square(p.x, p.y, PORT)
       const [x, y] = [Math.floor(p.x) + 0.5, Math.floor(p.y) + 0.5]
       if (p.state === 'overset' || p.state === 'open') {
-        if (p.state === 'overset') paint.setColor(ck.parseColorString(bad))
-        paint.setStrokeWidth(p.state === 'overset' ? 2 : 1.5)
-        canvas.drawLine(x - 3, y, x + 3, y, paint)
-        canvas.drawLine(x, y - 3, x, y + 3, paint)
-        paint.setStrokeWidth(1)
-        paint.setColor(accent)
+        if (p.state === 'overset') c.strokeStyle = bad
+        width(p.state === 'overset' ? 2 : 1.5, () => (line(x - 3, y, x + 3, y), line(x, y - 3, x, y + 3)))
+        c.strokeStyle = accent
       } else {
-        const path = ck.Path.MakeFromCmds([MOVE, x - 2, y - 3, LINE, x + 3, y, LINE, x - 2, y + 3, CLOSE])
-        paint.setStyle(ck.PaintStyle.Fill)
-        if (path) canvas.drawPath(path, paint)
-        paint.setStyle(ck.PaintStyle.Stroke)
-        path?.delete()
+        c.beginPath()
+        c.moveTo(x - 2, y - 3)
+        c.lineTo(x + 3, y)
+        c.lineTo(x - 2, y + 3)
+        c.closePath()
+        c.fillStyle = accent
+        c.fill()
       }
     }
-    canvas.restore()
+    c.restore()
   }
 
-  private drawOps(canvas: Canvas, ops: Op[], from: number, to: number, bounds: Rect) {
-    const { ck } = this
+  private drawOps(c: Ctx, ops: Op[], from: number, to: number) {
     for (let i = from; i < to; i++) {
       const op = ops[i]
       if (!op) break
-      if (op.op === 'beginItem') {
+      if (op.op === 'pushClip') {
         const end = close(ops, i)
-        canvas.drawPicture(this.cached(this.cache.pictures, op.item, op.hash, () => this.record(ops, i + 1, end, bounds)))
-        i = end
-      } else if (op.op === 'pushClip') {
-        const end = close(ops, i)
-        const path = ck.Path.MakeFromCmds(op.path)!
-        canvas.save()
-        canvas.clipPath(path, op.invert ? ck.ClipOp.Difference : ck.ClipOp.Intersect, true)
-        path.delete()
-        this.drawOps(canvas, ops, i + 1, end, bounds)
-        canvas.restore()
+        c.save()
+        c.clip(this.clip(op), op.invert ? 'evenodd' : 'nonzero')
+        this.drawOps(c, ops, i + 1, end)
+        c.restore()
         i = end
       } else if (op.op === 'pushTransform') {
         const end = close(ops, i)
-        const [a, b, c, d, e, f] = op.transform
-        canvas.save()
-        canvas.concat([a, c, e, b, d, f, 0, 0, 1])
-        this.drawOps(canvas, ops, i + 1, end, bounds)
-        canvas.restore()
+        c.save()
+        c.transform(...op.transform)
+        this.drawOps(c, ops, i + 1, end)
+        c.restore()
         i = end
       } else if (op.op === 'pushLayer') {
         const end = close(ops, i)
-        const layer = new ck.Paint()
-        layer.setAlphaf(op.opacity)
-        layer.setBlendMode(ck.BlendMode[BLENDS[op.blend] ?? 'SrcOver'])
-        const blur = op.blur > 0 ? ck.ImageFilter.MakeBlur(op.blur, op.blur, ck.TileMode.Decal, null) : null
-        if (!op.shadows.length) {
-          layer.setImageFilter(blur)
-          canvas.saveLayer(layer)
-          this.drawOps(canvas, ops, i + 1, end, bounds)
-        } else {
-          const picture = this.cached(this.cache.layers, op.hash, op.hash, () => this.record(ops, i + 1, end, bounds))
-          canvas.saveLayer(layer)
-          for (const s of op.shadows) {
-            const p = new ck.Paint()
-            const f = ck.ImageFilter.MakeDropShadowOnly(s.offset[0], s.offset[1], s.blur, s.blur, s.color, null)
-            p.setImageFilter(f)
-            canvas.saveLayer(p)
-            canvas.drawPicture(picture)
-            canvas.restore()
-            f.delete()
-            p.delete()
-          }
-          const p = new ck.Paint()
-          p.setImageFilter(blur)
-          canvas.saveLayer(p)
-          canvas.drawPicture(picture)
-          canvas.restore()
-          p.delete()
-        }
-        canvas.restore()
-        blur?.delete()
-        layer.delete()
+        if (op.opacity >= 1 && !op.blend && op.blur <= 0 && !op.shadows.length) this.drawOps(c, ops, i + 1, end)
+        else this.drawLayer(c, op, (l) => this.drawOps(l, ops, i + 1, end))
         i = end
       } else if (op.op === 'beginMask') {
         const mid = close(ops, i)
         const end = close(ops, mid)
-        const mask = new ck.Paint()
-        mask.setBlendMode(ck.BlendMode.DstIn)
-        canvas.saveLayer()
-        this.drawOps(canvas, ops, mid + 1, end, bounds)
-        canvas.saveLayer(mask)
-        this.drawOps(canvas, ops, i + 1, mid, bounds)
-        canvas.restore()
-        canvas.restore()
-        mask.delete()
+        this.layered(
+          c,
+          (l) => {
+            this.drawOps(l, ops, mid + 1, end)
+            this.layered(
+              l,
+              (m) => this.drawOps(m, ops, i + 1, mid),
+              (l, mask) => ((l.globalCompositeOperation = 'destination-in'), l.drawImage(mask, 0, 0)),
+            )
+          },
+          (c, layer) => c.drawImage(layer, 0, 0),
+        )
         i = end
-      } else this.drawOp(canvas, op)
+      } else this.drawOp(c, op)
     }
   }
 
-  private cached(cache: Cache, key: number, hash: number, record: () => SkPicture) {
-    let entry = cache.get(key)
-    if (entry?.hash !== hash) {
-      entry?.picture.delete()
-      const images = new Set<number>()
-      this.recording.push(images)
-      entry = { hash, picture: record(), images }
-      this.recording.pop()
-      cache.set(key, entry)
+  private drawLayer(c: Ctx, op: Extract<Op, { op: 'pushLayer' }>, content: (l: Ctx) => void) {
+    const m = c.getTransform()
+    const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c))
+    const blur = op.blur > 0 ? `blur(${op.blur * scale}px)` : 'none'
+    const finish = (c: Ctx, layer: OffscreenCanvas) => {
+      c.globalAlpha = op.opacity
+      c.globalCompositeOperation = BLENDS[op.blend] ?? 'source-over'
+      c.drawImage(layer, 0, 0)
     }
-    for (const s of this.recording) for (const i of entry.images) s.add(i)
-    return entry.picture
+    if (!op.shadows.length) {
+      return this.layered(c, content, (c, layer) => {
+        c.filter = blur
+        finish(c, layer)
+      })
+    }
+    this.layered(
+      c,
+      (g) =>
+        this.layered(g, content, (g, layer) => {
+          for (const s of op.shadows) {
+            const [dx, dy] = [m.a * s.offset[0] + m.c * s.offset[1], m.b * s.offset[0] + m.d * s.offset[1]]
+            this.layered(
+              g,
+              (t) => {
+                t.setTransform(IDENTITY)
+                t.drawImage(layer, 0, 0)
+                t.globalCompositeOperation = 'source-in'
+                t.fillStyle = css(s.color)
+                t.fillRect(0, 0, t.canvas.width, t.canvas.height)
+              },
+              (g, shadow) => {
+                g.filter = s.blur > 0 ? `blur(${s.blur * scale}px)` : 'none'
+                g.drawImage(shadow, dx, dy)
+              },
+            )
+          }
+          g.filter = blur
+          g.drawImage(layer, 0, 0)
+        }),
+      finish,
+    )
   }
 
-  private record(ops: Op[], from: number, to: number, bounds: Rect) {
-    const recorder = new this.ck.PictureRecorder()
-    this.drawOps(recorder.beginRecording(bounds), ops, from, to, bounds)
-    const picture = recorder.finishRecordingAsPicture()
-    recorder.delete()
-    return picture
+  private path(cmds: Float32Array) {
+    let p = this.paths.get(cmds)
+    if (!p) this.paths.set(cmds, (p = path2d(cmds)))
+    return p
   }
 
-  private drawOp(canvas: Canvas, op: Op) {
-    if (op.op === 'image') return this.drawImage(canvas, op)
-    if (op.op !== 'fillPath' && op.op !== 'strokePath' && op.op !== 'glyphRun') return
-    const { ck, paint } = this
-    if (op.op === 'glyphRun' && op.font >= MISSING) {
-      const font = this.font(op.font, op.size)
-      const widths = font.getGlyphWidths(op.glyphs)
-      const { ascent, descent } = font.getMetrics()
-      const [x = 0, y = 0] = op.positions
-      paint.setStyle(ck.PaintStyle.Fill)
-      paint.setColor(ck.Color(255, 64, 160, 0.6))
-      canvas.drawRect(ck.LTRBRect(x, y + ascent, (op.positions.at(-2) ?? x) + (widths.at(-1) ?? 0), y + descent), paint)
+  private clip(op: Extract<Op, { op: 'pushClip' }>) {
+    if (!op.invert) return this.path(op.path)
+    let p = this.paths.get(op.path)
+    if (!p) {
+      p = new Path2D()
+      p.rect(-FAR, -FAR, 2 * FAR, 2 * FAR)
+      this.paths.set(op.path, path2d(op.path, p))
     }
-    const shader = this.setPaint(op.paint)
-    if (op.op === 'glyphRun' && op.font < MISSING && op.font >= VARIED) {
-      paint.setStyle(ck.PaintStyle.Fill)
-      const path = ck.Path.MakeFromCmds(this.engine.outline(op.font, op.size, op.glyphs, op.positions))
-      if (path) canvas.drawPath(path, paint)
-      path?.delete()
-    } else if (op.op === 'glyphRun') canvas.drawGlyphs(op.glyphs, op.positions, 0, 0, this.font(op.font, op.size), paint)
-    else {
-      const path = ck.Path.MakeFromCmds(op.path)
-      if (op.op === 'strokePath') {
-        paint.setStyle(ck.PaintStyle.Stroke)
-        paint.setStrokeWidth(op.width)
-        paint.setStrokeCap(ck.StrokeCap[CAPS[op.cap] ?? 'Butt'])
-        paint.setStrokeJoin(ck.StrokeJoin[JOINS[op.join] ?? 'Miter'])
-        paint.setStrokeMiter(4)
+    return p
+  }
+
+  private run(op: Run) {
+    let run = this.runs.get(op)
+    if (!run) {
+      const path = new Path2D()
+      const { font, size, glyphs, positions } = op
+      glyphs.forEach((g, i) => path.addPath(this.glyph(font, g), { a: size, d: size, e: positions[2 * i] ?? 0, f: positions[2 * i + 1] ?? 0 }))
+      run = { path }
+      const last = glyphs.at(-1)
+      if (font >= MISSING && last !== undefined) {
+        const [ascent = 0, descent = 0, advance = 0] = this.engine.extent(font, last)
+        const [x = 0, y = 0] = positions
+        run.missing = [x, y + ascent * size, (positions.at(-2) ?? x) + advance * size - x, (descent - ascent) * size]
       }
-      if (path) canvas.drawPath(path, paint)
-      path?.delete()
+      this.runs.set(op, run)
     }
-    paint.setShader(null)
-    shader?.delete()
+    return run
   }
 
-  private drawImage(canvas: Canvas, { image, transform }: Extract<Op, { op: 'image' }>) {
-    const { ck, paint } = this
-    const [id, ...adjust] = this.source(image)
-    for (const s of this.recording) s.add(id ?? image)
-    const img = this.images.get(id ?? image)
-    if (!img) return
-    const [a, b, c, d, e, f] = transform
-    canvas.save()
-    canvas.concat([a, c, e, b, d, f, 0, 0, 1])
-    paint.setStyle(ck.PaintStyle.Fill)
-    paint.setColor(ck.BLACK)
-    const [w, h] = [img.width(), img.height()]
-    if (id === undefined) canvas.drawImageRectOptions(img, ck.XYWHRect(0, 0, w, h), ck.XYWHRect(0, 0, 1, 1), ck.FilterMode.Linear, ck.MipmapMode.Linear, paint)
-    else {
-      if (!this.separation) {
-        const pixels = this.engine.separation()
-        const n = Math.round(Math.cbrt(pixels.length / 8))
-        const info = { width: n * n, height: 2 * n, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Unpremul, colorSpace: ck.ColorSpace.SRGB }
-        this.separation = ck.MakeImage(info, pixels, n * n * 4)!
-        this.imageEffect = ck.RuntimeEffect.Make(IMAGE)!
+  private glyph(font: number, glyph: number) {
+    const key = `${font}/${glyph}`
+    let p = this.glyphs.get(key)
+    if (!p) this.glyphs.set(key, (p = path2d(this.engine.glyph(font, glyph))))
+    return p
+  }
+
+  private style(c: Ctx, p: Fill) {
+    let s = this.styles.get(p)
+    if (s === undefined) {
+      if (p.type === 'solid') s = css(p.color)
+      else if (p.stops.length < 2) s = p.stops[0] ? css(p.stops[0].color) : 'transparent'
+      else {
+        s = p.type === 'linear' ? c.createLinearGradient(0, 0, 1, 0) : c.createRadialGradient(0, 0, 0, 0, 0, 1)
+        for (const { at, color } of p.stops) s.addColorStop(Math.min(1, Math.max(0, at)), css(color))
       }
-      const plate = image & PLATE_CMY ? 1 : image & PLATE_K ? 2 : 0
-      const pixels = img.makeShaderOptions(ck.TileMode.Clamp, ck.TileMode.Clamp, ck.FilterMode.Linear, ck.MipmapMode.Linear, [1 / w, 0, 0, 0, 1 / h, 0, 0, 0, 1])
-      const table = this.separation.makeShaderOptions(ck.TileMode.Clamp, ck.TileMode.Clamp, ck.FilterMode.Nearest, ck.MipmapMode.None)
-      const shader = this.imageEffect!.makeShaderWithChildren([...adjust, this.separation.height() / 2, plate], [pixels, table])
-      paint.setShader(shader)
-      canvas.drawRect(ck.XYWHRect(0, 0, 1, 1), paint)
-      paint.setShader(null)
-      for (const s of [shader, pixels, table]) s.delete()
+      this.styles.set(p, s)
     }
-    canvas.restore()
+    return s
   }
 
-  private setPaint(p: Fill) {
-    const { ck, paint } = this
-    paint.setStyle(ck.PaintStyle.Fill)
-    paint.setShader(null)
-    if (p.type === 'solid' || p.stops.length < 2) {
-      paint.setColor(p.type === 'solid' ? p.color : (p.stops[0]?.color ?? ck.TRANSPARENT))
-      return null
+  private paint(c: Ctx, p: Fill, path: Path2D, stroke?: Stroke) {
+    const style = this.style(c, p)
+    const pen = (c: Ctx) => {
+      if (!stroke) return
+      c.lineWidth = stroke.width
+      c.lineCap = CAPS[stroke.cap] ?? 'butt'
+      c.lineJoin = JOINS[stroke.join] ?? 'miter'
+      c.miterLimit = 4
     }
-    const [a, b, c, d, e, f] = p.transform
-    const matrix = [a, c, e, b, d, f, 0, 0, 1]
-    const colors = p.stops.map((s) => s.color)
-    const pos = p.stops.map((s) => s.at)
-    const shader = p.type === 'linear' ? ck.Shader.MakeLinearGradient([0, 0], [1, 0], colors, pos, ck.TileMode.Clamp, matrix) : ck.Shader.MakeRadialGradient([0, 0], 1, colors, pos, ck.TileMode.Clamp, matrix)
-    paint.setColor(ck.BLACK)
-    paint.setShader(shader)
-    return shader
-  }
-
-  private font(id: number, size: number) {
-    const key = `${id}/${size}`
-    let font = this.fonts.get(key)
-    if (!font) {
-      let typeface = this.typefaces.get(id)
-      if (!typeface) {
-        typeface = this.ck.Typeface.MakeTypefaceFromData(this.engine.font(id).slice().buffer)!
-        this.typefaces.set(id, typeface)
+    if (typeof style === 'string') {
+      pen(c)
+      if (stroke) {
+        c.strokeStyle = style
+        c.stroke(path)
+      } else {
+        c.fillStyle = style
+        c.fill(path)
       }
-      font = new this.ck.Font(typeface, size)
-      font.setHinting(this.ck.FontHinting.None)
-      font.setSubpixel(true)
-      font.setLinearMetrics(true)
-      font.setEdging(this.ck.FontEdging.AntiAlias)
-      this.fonts.set(key, font)
+      return
     }
-    return font
+    const gradient = (c: Ctx) => {
+      if (p.type !== 'solid') c.transform(...p.transform)
+      c.fillStyle = style
+      c.fillRect(-FAR, -FAR, 2 * FAR, 2 * FAR)
+    }
+    if (!stroke) {
+      c.save()
+      c.clip(path)
+      gradient(c)
+      c.restore()
+      return
+    }
+    this.layered(
+      c,
+      (l) => {
+        pen(l)
+        l.stroke(path)
+        l.globalCompositeOperation = 'source-in'
+        gradient(l)
+      },
+      (c, layer) => c.drawImage(layer, 0, 0),
+    )
+  }
+
+  private drawOp(c: Ctx, op: Op) {
+    if (op.op === 'image') this.drawImage(c, op)
+    else if (op.op === 'fillPath') this.paint(c, op.paint, this.path(op.path))
+    else if (op.op === 'strokePath') this.paint(c, op.paint, this.path(op.path), op)
+    else if (op.op === 'glyphRun') {
+      const run = this.run(op)
+      if (run.missing) {
+        c.fillStyle = 'rgb(255 64 160 / 0.6)'
+        c.fillRect(...run.missing)
+      }
+      this.paint(c, op.paint, run.path)
+    }
+  }
+
+  private drawImage(c: Ctx, { image, transform }: Extract<Op, { op: 'image' }>) {
+    const [id, ...values] = this.source(image)
+    const src = this.images.get(id ?? image)
+    if (!src) return
+    let pic = src
+    if (id !== undefined) {
+      let a = this.adjusted.get(image)
+      if (a?.from !== src) {
+        a?.out.close()
+        this.separation ??= this.engine.separation()
+        a = { from: src, out: adjust(src, this.separation, values, image & PLATE_CMY ? 1 : image & PLATE_K ? 2 : 0) }
+        this.adjusted.set(image, a)
+      }
+      pic = a.out
+    }
+    c.save()
+    c.transform(...transform)
+    c.imageSmoothingQuality = 'high'
+    c.drawImage(pic, 0, 0, 1, 1)
+    c.restore()
   }
 
   reprofile(name: string) {
     if (name === this.profile) return
     this.profile = name
-    for (const x of [this.lut, this.inksEffect, this.separation, this.imageEffect]) x?.delete()
-    this.lut = this.inksEffect = this.separation = this.imageEffect = undefined
-    for (const image of this.images.values()) image?.delete()
+    this.lut = this.separation = undefined
+    for (const image of this.images.values()) image?.close()
     this.images.clear()
-    this.clear()
-  }
-
-  private clear() {
-    this.scene?.surface.delete()
-    this.scene = undefined
-    for (const cache of this.caches.flatMap((c) => [c.pictures, c.layers])) {
-      for (const { picture } of cache.values()) picture.delete()
-      cache.clear()
-    }
+    for (const { out } of this.adjusted.values()) out.close()
+    this.adjusted.clear()
+    this.sceneKey = []
   }
 
   private inkImage({ width, height, image }: Inked) {
-    let i = this.inks.get(image)
-    if (!i) {
-      const { ck } = this
-      const info = { width, height, alphaType: ck.AlphaType.Unpremul, colorType: ck.ColorType.RGBA_8888, colorSpace: ck.ColorSpace.SRGB }
-      i = ck.MakeImage(info, image, width * 4) ?? undefined
-      if (i) this.inks.set(image, i)
+    let canvas = this.inks.get(image)
+    if (!canvas) {
+      canvas = new OffscreenCanvas(width, height)
+      canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(image.buffer as ArrayBuffer, image.byteOffset, image.length), width, height), 0, 0)
+      this.inks.set(image, canvas)
     }
-    return i
+    return canvas
   }
 
   delete() {
-    this.clear()
-    for (const s of this.plates) s.delete()
-    for (const x of [this.lut, this.inksEffect, this.separation, this.imageEffect, this.bleed?.path]) x?.delete()
-    for (const image of this.inks.values()) image.delete()
-    for (const font of this.fonts.values()) font.delete()
-    for (const typeface of this.typefaces.values()) typeface.delete()
-    for (const image of this.images.values()) image?.delete()
-    this.images.clear()
-    this.paint.delete()
-    this.chrome.delete()
+    this.reprofile('\0')
+    this.inks.clear()
+    this.worker?.terminate()
+    for (const { bitmap } of this.proofs.values()) bitmap.close()
+    this.proofs.clear()
+    this.pending.clear()
   }
 }

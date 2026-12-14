@@ -17,6 +17,7 @@ use crate::variable::{Collection, Mode, Modes, Palette, Scope, Value, Variable};
 pub use boolean::BooleanOp;
 #[cfg(feature = "io")]
 pub(crate) use boolean::path as path_of;
+pub(crate) use boolean::unite;
 use harfrust::Feature;
 use loro::event::{ContainerDiff, Diff};
 use loro::{

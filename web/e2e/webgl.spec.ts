@@ -1,7 +1,5 @@
 import { expect, test, open } from './util'
 
-test.use({ gpu: true })
-
 test('without webgl 2 a notice replaces the canvas', async ({ page }) => {
   await page.addInitScript(() => {
     const proto = HTMLCanvasElement.prototype as unknown as { getContext: (...args: unknown[]) => unknown }
@@ -71,5 +69,5 @@ test('each wasm file is fetched once and all but the full engine are preloaded',
   await full
   const preloaded = await page.$$eval('link[rel=preload][as=fetch]', (links) => links.map((l) => (l as HTMLLinkElement).href))
   expect(preloaded.sort()).toEqual(wasm.filter((u) => !u.includes('engine_io_bg')).sort())
-  expect(wasm).toHaveLength(3)
+  expect(wasm).toHaveLength(2)
 })

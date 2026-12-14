@@ -721,6 +721,12 @@ fn a_removed_font_hands_out_the_bundled_serif_for_its_old_id() {
 }
 
 #[test]
+fn an_extent_holds_the_ascent_above_and_the_descent_below_the_baseline() {
+    let [ascent, descent, advance] = extent(0, 10);
+    assert!(ascent < -0.5 && descent > 0.1 && advance > 0.1, "{ascent} {descent} {advance}");
+}
+
+#[test]
 fn a_paragraph_breaks_into_as_many_rows_as_its_width_needs() {
     let text = "aa bb cc";
     let spans = [Span { len: text.len(), attrs: Attrs::default() }];

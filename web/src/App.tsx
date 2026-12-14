@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { NARROW, useMedia } from './media'
-import type { CanvasKit } from 'canvaskit-wasm'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, NameInput, Tabs } from './controls'
 import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, type ActionId } from './commands'
@@ -34,7 +33,7 @@ const SHOWS: Partial<Record<ActionId, [label: string, panel: 'rulers' | 'left' |
   showOrHideRightPanel: ['Right panel', 'right'],
 }
 
-export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
+export function App({ editor }: { editor: Editor }) {
   const status = useEditor(editor, (e) => e.status)
   const statusError = useEditor(editor, (e) => e.statusError)
   const statusAction = useEditor(editor, (e) => e.statusAction)
@@ -231,8 +230,8 @@ export function App({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
           </Button>
         </div>
       </header>
-      <Canvas ck={ck} editor={editor} />
-      <Suspense>{overview && <Overview ck={ck} editor={editor} />}</Suspense>
+      <Canvas editor={editor} />
+      <Suspense>{overview && <Overview editor={editor} />}</Suspense>
       <div className="right" inert={off('right')}>
         <Edge side="right" />
         {preflight ? <Preflight editor={editor} exporting={exporting} onExport={(format, pages) => exportAs(editor, format, pages)} /> : <Properties key={picked} editor={editor} />}

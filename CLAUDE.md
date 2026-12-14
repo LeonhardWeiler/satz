@@ -33,7 +33,5 @@ CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files by their secon
 - An arm of `Doc::apply` checks everything before it writes to Loro.
 - `wasm-bindgen` in `engine/Cargo.toml` matches the flake's `wasm-bindgen-cli`,
   `@playwright/test` the nixpkgs `playwright-driver`, skrifa krilla's.
-- `web/canvaskit` is the output of `nix build .#canvaskit` (`canvaskit.nix`), copied by
-  `web/canvaskit/build`; `canvaskit-wasm` in `web/package.json` gives only its types and matches its tag.
 - UI changes follow `docs/design.md`. A UI decision I state goes into it with the change; no later
   change reverses it without asking me. A new feature gets a shot in `web/shots`.

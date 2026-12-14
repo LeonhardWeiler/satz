@@ -1,13 +1,50 @@
 import { readFileSync } from 'node:fs'
-import CanvasKitInit from '../canvaskit/canvaskit.js'
 import { expect, test } from 'vite-plus/test'
 import { Engine, initSync } from './engine/engine'
-import type { Command, Snapshot } from './model'
+import type { Snapshot } from './model'
 import { Renderer } from './renderer'
 
-const ck = await CanvasKitInit()
 initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
 Engine.sample().free()
+
+const fills: unknown[] = []
+const fake = (canvas: { width: number; height: number }): object => {
+  const state: Record<string | symbol, unknown> = {
+    canvas,
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    fillRect: () => fills.push(state.fillStyle),
+  }
+  return new Proxy(state, { get: (t, k) => (k in t ? t[k] : () => {}) })
+}
+const posts: { job: { pages: string; key: string }; plates: unknown[] }[] = []
+let reply = (_: object) => {}
+Object.assign(globalThis, {
+  Worker: class {
+    onmessage = (_: { data: object }) => {}
+    constructor() {
+      reply = (data) => this.onmessage({ data })
+    }
+    postMessage(m: (typeof posts)[number]) {
+      posts.push(m)
+    }
+  },
+  Path2D: function () {
+    return new Proxy({}, { get: () => () => {} })
+  },
+  OffscreenCanvas: class {
+    width: number
+    height: number
+    constructor(width: number, height: number) {
+      ;[this.width, this.height] = [width, height]
+    }
+    getContext() {
+      return fake(this)
+    }
+  },
+})
+const ctx = fake({ width: 300, height: 400 }) as CanvasRenderingContext2D
 
 const firstPage = (engine: Engine) => {
   const [page] = (JSON.parse(engine.snapshot()) as Snapshot).pages
@@ -15,97 +52,35 @@ const firstPage = (engine: Engine) => {
   return page
 }
 
-test('layers with shadows are recorded again only when their content changes', () => {
+test('each glyph outline is fetched once for text in any size', () => {
   const engine = Engine.sample()
-  let recorded = 0
-  const recorder = ck.PictureRecorder
-  Object.assign(ck, {
-    PictureRecorder: new Proxy(ck.PictureRecorder, {
-      construct: (target, args) => {
-        recorded++
-        return Reflect.construct(target, args) as object
-      },
-    }),
-  })
-  const renderer = new Renderer(ck, engine, () => {})
-  const surface = ck.MakeSurface(300, 400)!
-  const draw = () => {
-    recorded = 0
-    const page = firstPage(engine)
-    renderer.draw(surface.getCanvas(), [page], [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
-    return recorded
-  }
-  const shapes = () => {
-    const group = firstPage(engine).children[3]
-    if (group?.kind !== 'group') throw new Error('no group')
-    return group.children
-  }
-  const apply = (cmd: Command) => engine.apply(cmd)
-
-  expect(draw()).toBeGreaterThan(0)
-  expect(draw()).toBe(0)
-  const [sun, star, triangle] = shapes()
-  if (!sun || !star || !triangle) throw new Error('no shapes')
-  apply({ type: 'setFrame', id: sun.id, x: sun.x + 10, y: sun.y, w: sun.w, h: sun.h })
-  expect(draw()).toBe(2)
-  expect(draw()).toBe(0)
-
-  const [group] = apply({ type: 'group', ids: [star.id, triangle.id], frame: false })
-  if (!group) throw new Error('not grouped')
-  apply({ type: 'set', id: group, effects: [{ type: 'dropShadow', x: 0, y: 2, radius: 4, color: 0x00000040, visible: true }] })
-  draw()
-  expect(draw()).toBe(0)
-  apply({ type: 'set', id: triangle.id, opacity: 0.5 })
-  expect(draw()).toBe(1)
-  Object.assign(ck, { PictureRecorder: recorder })
-})
-
-test('text in several sizes shares one typeface per font, freed with the renderer', () => {
-  const engine = Engine.sample()
-  const typefaces: { delete: () => void }[] = []
-  let freed = 0
-  const make = ck.Typeface.MakeTypefaceFromData.bind(ck.Typeface)
-  ck.Typeface.MakeTypefaceFromData = (data) => {
-    const t = make(data)!
-    const free = t.delete.bind(t)
-    t.delete = () => (freed++, free())
-    typefaces.push(t)
-    return t
-  }
-  const renderer = new Renderer(ck, engine, () => {})
-  const surface = ck.MakeSurface(300, 400)!
-  const page = firstPage(engine)
-  const text = page.children.find((n) => n.kind === 'text')!
-  for (const size of [12, 24]) {
+  const fetched: string[] = []
+  const glyph = engine.glyph.bind(engine)
+  engine.glyph = (font, g) => (fetched.push(`${font}/${g}`), glyph(font, g))
+  const renderer = new Renderer(engine, () => {})
+  const text = firstPage(engine).children.find((n) => n.kind === 'text')!
+  for (const size of [12, 24, 12]) {
     engine.apply({ type: 'format', id: text.id, range: null, size })
-    renderer.draw(surface.getCanvas(), [page], [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
+    const page = firstPage(engine)
+    renderer.draw(ctx, [page], [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
   }
-  expect(typefaces).toHaveLength(1)
-  renderer.delete()
-  expect(freed).toBe(1)
-  ck.Typeface.MakeTypefaceFromData = make
+  expect(fetched.length).toBeGreaterThan(0)
+  expect(new Set(fetched).size).toBe(fetched.length)
 })
 
 test('text in a missing font is highlighted pink', () => {
   const engine = Engine.sample()
-  const renderer = new Renderer(ck, engine, () => {})
-  const surface = ck.MakeSurface(300, 400)!
-  const page = firstPage(engine)
-  const text = page.children.find((n) => n.kind === 'text')!
+  const renderer = new Renderer(engine, () => {})
+  const text = firstPage(engine).children.find((n) => n.kind === 'text')!
   const pink = () => {
-    renderer.draw(surface.getCanvas(), [page], [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
-    const px = surface.getCanvas().readPixels(0, 0, { width: 300, height: 400, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Unpremul, colorSpace: ck.ColorSpace.SRGB })!
-    let n = 0
-    for (let i = 0; i < px.length; i += 4) {
-      const [r = 0, g = 0, b = 0] = px.subarray(i, i + 3)
-      if (r > 220 && g < 150 && b > 120) n++
-    }
-    return n
+    fills.length = 0
+    const page = firstPage(engine)
+    renderer.draw(ctx, [page], [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
+    return fills.filter((f) => f === 'rgb(255 64 160 / 0.6)').length
   }
-  const before = pink()
+  expect(pink()).toBe(0)
   engine.apply({ type: 'format', id: text.id, range: null, font: { name: 'Gone Sans', family: '', style: '', hash: '0123456789abcdef' } })
-  expect(pink()).toBeGreaterThan(before + 500)
-  renderer.delete()
+  expect(pink()).toBeGreaterThan(0)
 })
 
 test('a sweep drops the display lists of pages not drawn since the last sweep', () => {
@@ -114,11 +89,10 @@ test('a sweep drops the display lists of pages not drawn since the last sweep', 
   let decoded = 0
   const displayList = engine.displayList.bind(engine)
   engine.displayList = (id) => (decoded++, displayList(id))
-  const renderer = new Renderer(ck, engine, () => {})
-  const canvas = ck.MakeSurface(300, 400)!.getCanvas()
+  const renderer = new Renderer(engine, () => {})
   const draw = (lists: (typeof page)[]) => {
     decoded = 0
-    renderer.draw(canvas, lists, [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
+    renderer.draw(ctx, lists, [page], { x: 0, y: 0, zoom: 0.5 }, 1, null)
     renderer.sweep()
     return decoded
   }
@@ -126,4 +100,34 @@ test('a sweep drops the display lists of pages not drawn since the last sweep', 
   expect(draw([page])).toBe(0)
   draw([])
   expect(draw([page])).toBe(1)
+})
+
+test('cmyk proofs go to the worker one at a time, only the newest per page set, until each set has its own', () => {
+  const engine = Engine.sample()
+  const page = firstPage(engine)
+  const [a, b] = [[page], [page, { ...page, x: 600 }]]
+  let loaded = 0
+  const renderer = new Renderer(engine, () => loaded++)
+  const draw = (lists: (typeof page)[], x: number) => renderer.draw(ctx, lists, [page], { x, y: 0, zoom: 0.5 }, 1, null, true)
+  const bitmaps: { closed: boolean }[] = []
+  const done = () => {
+    const bitmap = { closed: false, close: () => (bitmap.closed = true) }
+    bitmaps.push(bitmap)
+    reply({ bitmap })
+  }
+  draw(a, 0)
+  draw(a, 10)
+  draw(b, 0)
+  expect(posts).toHaveLength(1)
+  expect(renderer.decoding).toBe(2)
+  done()
+  expect(posts.map((p) => p.plates.length)).toEqual([1, 0])
+  done()
+  expect(renderer.decoding).toBe(1)
+  done()
+  expect([renderer.decoding, loaded, posts.length]).toEqual([0, 3, 3])
+  expect(bitmaps.map((b) => b.closed)).toEqual([true, false, false])
+  draw(a, 10)
+  draw(b, 0)
+  expect(posts).toHaveLength(3)
 })

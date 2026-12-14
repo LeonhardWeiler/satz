@@ -880,6 +880,18 @@ fn shading(text: &str, spans: &[Span], placed: &Placed, s: &Scope, overprint: bo
     ops
 }
 
+pub fn extent(id: u32, glyph: u16) -> [f32; 3] {
+    let bytes = font_bytes(id);
+    let font = skrifa::FontRef::new(&bytes).unwrap();
+    let at = located(id).1;
+    let location = font.axes().location(at.iter().map(|(t, v)| (t.as_str(), *v)));
+    let size = skrifa::instance::Size::new(1.0);
+    let m = font.metrics(size, &location);
+    let advance =
+        font.glyph_metrics(size, &location).advance_width(skrifa::GlyphId::new(u32::from(glyph)));
+    [-m.ascent, -m.descent, advance.unwrap_or(0.0)]
+}
+
 pub fn outline(id: u32, size: f32, glyphs: &[u16], positions: &[f32]) -> Vec<f32> {
     let bytes = font_bytes(id);
     let font = skrifa::FontRef::new(&bytes).unwrap();

@@ -1,7 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import CanvasKitInit from '../canvaskit/canvaskit.js'
-import canvaskitWasm from '../canvaskit/canvaskit.wasm?url'
 import init, { Engine } from './engine/engine'
 import { App } from './App'
 import { Button, restorePanels } from './controls'
@@ -24,11 +22,10 @@ const notice = (title: string, text: string, reload = false) =>
   )
 
 if (!document.createElement('canvas').getContext('webgl2')) {
-  notice('WebGL 2 is not available', 'Satz draws the page with WebGL 2. Turn on hardware acceleration in your browser settings, or open Satz in a current Chrome or Firefox.')
+  notice('WebGL 2 is not available', 'Satz needs WebGL 2 for the print colour preview and image adjustments. Turn on hardware acceleration in your browser settings, or open Satz in a current Chrome or Firefox.')
 } else {
   try {
-    const [ck, , fonts, alone] = await Promise.all([
-      CanvasKitInit({ locateFile: () => canvaskitWasm }),
+    const [, fonts, alone] = await Promise.all([
       init(),
       storedFonts().catch(() => []),
       new Promise<boolean>((got) => {
@@ -69,7 +66,7 @@ if (!document.createElement('canvas').getContext('webgl2')) {
     if (!editor.project) show(editor, null)
     root.render(
       <StrictMode>
-        <App ck={ck} editor={editor} />
+        <App editor={editor} />
       </StrictMode>,
     )
     warm()

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { CanvasKit, Surface } from 'canvaskit-wasm'
 import { matches, REDUCED_MOTION } from './media'
 import { CLIP, MM, bounds, ends, insertion, timed, useEditor, type Editor, type Point, type Tool } from './editor'
 import type { Container, NewKind, Node, Page, TextNode } from './model'
@@ -7,7 +6,7 @@ import { radii, rounded } from './model'
 import { penPath } from './pen'
 import { rowOf, setGap, type Row } from './align'
 import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, upright } from './handles'
-import { Renderer, SOFTWARE, fitView, HANDLE, type Box, type View } from './renderer'
+import { Renderer, fitView, HANDLE, type Box, type View } from './renderer'
 import { marqueed, pick, type Entry } from './select'
 import { edgeScroll } from './scroll'
 import { length, settings, subscribeSettings, UNITS } from './settings'
@@ -154,7 +153,7 @@ const onZoom = (f: () => void) => {
 }
 export const useZoom = () => Math.round((useSyncExternalStore(onZoom, () => zoomed) / ONE()) * 100)
 
-export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
+export function Canvas({ editor }: { editor: Editor }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const rulerX = useRef<HTMLCanvasElement>(null)
   const rulerY = useRef<HTMLCanvasElement>(null)
@@ -179,12 +178,11 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
 
   useEffect(() => {
     const canvas = ref.current!
-    const renderer = new Renderer(ck, editor.engine, () => redraw())
+    const renderer = new Renderer(editor.engine, () => redraw())
     const view: View = { x: 0, y: 0, zoom: 1 }
     const spreadKey = () => `${editor.spread.map((p) => p.id).join()}/${editor.sheets.map((s) => `${s.width}x${s.height}`).join()}`
     let shown = spreadKey()
-    const gl = SOFTWARE ? null : ck.MakeWebGLContext(ck.GetWebGLContext(canvas))
-    let surface: Surface | null = null
+    let ctx: CanvasRenderingContext2D | null = null
     let frame = 0
     let fitted = true
     let space = false
@@ -462,7 +460,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
     const paint = () => {
       cancelAnimationFrame(frame)
       frame = 0
-      if (!surface || editor.overview) return
+      if (!ctx || editor.overview) return
       const start = performance.now()
       const [cw, ch] = [canvas.clientWidth / 2, canvas.clientHeight / 2]
       view.x = Math.min(Math.max(view.x, cw - EDGE * view.zoom), cw + EDGE * view.zoom)
@@ -500,7 +498,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       const image = editor.placing[0]
       renderer.reprofile(editor.snapshot.profile ?? '')
       renderer.draw(
-        surface.getCanvas(),
+        ctx,
         lists,
         editor.sheets,
         view,
@@ -531,7 +529,6 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
         editor.preflight ? editor.inks.on : 15,
       )
       renderer.sweep()
-      surface.flush()
       canvas.toggleAttribute('data-decoding', renderer.decoding > 0)
       const left = Math.min(...editor.sheets.map((s) => s.x))
       const sel = editor.selection.length ? bounds(editor.selected().map((n) => upright(editor.shown(n)))) : undefined
@@ -722,8 +719,7 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       const box = 'devicePixelContentBoxSize' in entry ? entry.devicePixelContentBoxSize[0] : undefined
       canvas.width = box ? box.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio)
       canvas.height = box ? box.blockSize : Math.round(entry.contentRect.height * devicePixelRatio)
-      surface?.delete()
-      surface = gl ? ck.MakeOnScreenGLSurface(gl, canvas.width, canvas.height, ck.ColorSpace.SRGB) : ck.MakeSWCanvasSurface(canvas)
+      ctx ??= canvas.getContext('2d')
       if (fitted) fit()
       rulers.delete(rulerX.current!)
       rulers.delete(rulerY.current!)
@@ -1471,10 +1467,8 @@ export function Canvas({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
       window.removeEventListener('keyup', onKey)
       window.removeEventListener('blur', onBlur)
       renderer.delete()
-      surface?.delete()
-      gl?.delete()
     }
-  }, [ck, editor])
+  }, [editor])
 
   return (
     <div className="stage" inert={overview}>

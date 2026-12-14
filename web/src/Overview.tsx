@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import type { CanvasKit, GrDirectContext, Surface } from 'canvaskit-wasm'
 import { createPortal } from 'react-dom'
 import { ACTIONS, addPage } from './commands'
 import { actionItem, ContextMenu } from './ContextMenu'
@@ -7,7 +6,7 @@ import { Button, Field, Listbox, Splitter, type Option } from './controls'
 import { prefix } from './engine/engine'
 import { firstPage, useEditor, type Editor } from './editor'
 import { pageName, type Page, type Snapshot } from './model'
-import { Renderer, SOFTWARE, type Sheet } from './renderer'
+import { Renderer, type Sheet } from './renderer'
 import { edgeScroll } from './scroll'
 import { span } from './select'
 import { setSettings, settings, useSettings } from './settings'
@@ -22,11 +21,10 @@ const resize = (patch: Partial<typeof settings.overview>) => setSettings({ overv
 
 let painter: ReturnType<typeof makePainter> | undefined
 
-function makePainter(ck: CanvasKit, editor: Editor) {
+function makePainter(editor: Editor) {
   let renderer: Renderer | undefined
-  let gpu: GrDirectContext | null = null
-  let surface: Surface | null = null
   const off = new OffscreenCanvas(1, 1)
+  const ctx = off.getContext('2d')!
   const queue = new Map<HTMLCanvasElement, [Lists, Sheet[], Snapshot]>()
   const waiting = new Map<HTMLCanvasElement, [Lists, Sheet[], Snapshot]>()
   const pictures = new Map<string, { bitmap: ImageBitmap; of: string }>()
@@ -47,15 +45,8 @@ function makePainter(ck: CanvasKit, editor: Editor) {
     if (pictures.get(key)?.of === of) return show(c, pictures.get(key)!.bitmap)
     const left = Math.min(...sheets.map((s) => s.x))
     const zoom = width / (Math.max(...sheets.map((s) => s.x + s.width)) - left)
-    if (off.width !== width || off.height !== height || !surface) {
-      ;[off.width, off.height] = [width, height]
-      if (!SOFTWARE) gpu ??= ck.MakeWebGLContext(ck.GetWebGLContext(off))
-      surface?.delete()
-      surface = SOFTWARE ? ck.MakeSWCanvasSurface(off) : gpu && ck.MakeOnScreenGLSurface(gpu, width, height, ck.ColorSpace.SRGB)
-      if (!surface) return
-    }
+    ;[off.width, off.height] = [width, height]
     renderer ??= new Renderer(
-      ck,
       editor.engine,
       () => {
         for (const [c, args] of waiting) if (c.isConnected) queue.set(c, args)
@@ -64,8 +55,7 @@ function makePainter(ck: CanvasKit, editor: Editor) {
       1024,
     )
     renderer.reprofile(profile ?? '')
-    renderer.draw(surface.getCanvas(), lists, sheets, { x: -left * zoom, y: 0, zoom }, 1, null, colorMode === 'cmyk')
-    surface.flush()
+    renderer.draw(ctx, lists, sheets, { x: -left * zoom, y: 0, zoom }, 1, null, colorMode === 'cmyk')
     if (renderer.decoding) waiting.set(c, [lists, sheets, snapshot])
     else waiting.delete(c)
     pictures.get(key)?.bitmap.close()
@@ -105,8 +95,8 @@ function makePainter(ck: CanvasKit, editor: Editor) {
   }
 }
 
-function usePaint(ck: CanvasKit, editor: Editor) {
-  const [p] = useState(() => (painter ??= makePainter(ck, editor)))
+function usePaint(editor: Editor) {
+  const [p] = useState(() => (painter ??= makePainter(editor)))
   useEffect(() => p.stop, [p])
   return p.paint
 }
@@ -155,11 +145,11 @@ function ghost(data: DataTransfer, grabbed: HTMLElement, ids: string[]) {
 
 const sheet = (p: Page, x = 0): Sheet => ({ x, width: p.width, height: p.height, bleed: p.bleed })
 
-export function Overview({ ck, editor }: { ck: CanvasKit; editor: Editor }) {
+export function Overview({ editor }: { editor: Editor }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const selected = useEditor(editor, (e) => e.overview) ?? []
   const current = useEditor(editor, (e) => e.pageId)
-  const paint = usePaint(ck, editor)
+  const paint = usePaint(editor)
   const list = useRef<HTMLDivElement>(null)
   const masterList = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<Menu | null>(null)

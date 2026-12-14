@@ -23,7 +23,7 @@ export default defineConfig({
       name: 'preload-wasm',
       transformIndexHtml: (_, { bundle }) =>
         Object.keys(bundle ?? {})
-          .filter((f) => /\/(engine_bg|canvaskit)-[\w-]+\.wasm$/.test(f))
+          .filter((f) => /\/engine_bg-[\w-]+\.wasm$/.test(f))
           .map((f) => ({
             tag: 'link',
             attrs: { rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: base + f },
@@ -68,17 +68,12 @@ export default defineConfig({
   ],
   build: {
     chunkSizeWarningLimit: CHUNK_BUDGET,
-    rolldownOptions: {
-      onLog: (level, log, handler) => {
-        if (!/^Module "node:fs" has been externalized .*\/canvaskit\.js"/.test(log.message)) handler(level, log)
-      },
-    },
   },
   server: { fs: { allow: ['..'] } },
-  fmt: { printWidth: 250, semi: false, singleQuote: true, ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'src/testdata', 'test-results', 'playwright-report', 'pnpm-lock.yaml'] },
+  fmt: { printWidth: 250, semi: false, singleQuote: true, ignorePatterns: ['dist', 'src/engine', 'src/engine-io', 'src/types.ts', 'src/testdata', 'test-results', 'playwright-report', 'pnpm-lock.yaml'] },
   test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'], execArgv: ['--js-base-64'] },
   lint: {
-    ignorePatterns: ['dist', 'canvaskit', 'src/engine', 'src/engine-io', 'src/types.ts', 'test-results', 'playwright-report'],
+    ignorePatterns: ['dist', 'src/engine', 'src/engine-io', 'src/types.ts', 'test-results', 'playwright-report'],
     plugins: ['eslint', 'oxc', 'react', 'unicorn', 'typescript', 'jsx-a11y'],
     jsPlugins: ['./lint/index.ts'],
     categories: { correctness: 'error', suspicious: 'error', perf: 'error' },

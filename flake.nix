@@ -72,7 +72,6 @@
           OXLINT_TSGOLINT_PATH = "${pkgs.tsgolint}/bin/tsgolint";
         };
       in {
-        packages.canvaskit = pkgs.callPackage ./canvaskit.nix { };
         devShells.default = pkgs.mkShell (e2e // web // {
           packages = e2e.packages ++ native.packages ++ web.packages ++ (with pkgs; [
             python3

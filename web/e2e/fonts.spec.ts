@@ -112,7 +112,7 @@ test('the axes of a variable font are set in the type options and drawn', async 
     .getByRole('button', { name: /^Satz sets type/ })
     .click()
   await choose(panel.getByRole('combobox', { name: 'Font', exact: true }), 'Hanken Grotesk')
-  const [[x0, y0], [x1, y1]] = [await screen(page, 15, 95), await screen(page, 133, 125)]
+  const [[x0, y0], [x1, y1]] = [await screen(page, 15, 95), await screen(page, 108, 125)]
   const ink = async () => (await pixels(page, x0, y0, x1 - x0, y1 - y0)).filter(([r, g, b]) => r + g + b < 384).length
   const light = await ink()
   await panel.getByRole('button', { name: 'Type options' }).click()
