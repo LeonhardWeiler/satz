@@ -12,13 +12,20 @@ PDF of 1 page 31 ms (1075 ms for 32 pages and 47 ms for 1 on 2026-10-07). Inks 1
 36 ppi, 31.1 ms at 72 ppi (86 and 289 ms on 2026-10-07). `Doc::load` of 32 pages 121 ms,
 `finish` 78 ms of it.
 
-Browser (`PERF=1 PAGES=32 ./check e2e e2e/perf.spec.ts`), ms per step on 32 pages:
+Browser (`PERF=1 PAGES=32 ./check e2e e2e/perf.spec.ts`), paint in ms per step on 32 pages in
+an RGB view, 2026-12-14, Canvas 2D (#339) against CanvasKit before it:
 
-| step      | apply | snapshot | paint |
-| --------- | ----- | -------- | ----- |
-| dragStep  | 2.3   | 0.6      | 6.6   |
-| keystroke | 4.1   | 0.7      | 6.9   |
-| pan       | 0     | 0        | 5.0   |
+| step       | Canvas 2D | CanvasKit |
+| ---------- | --------- | --------- |
+| dragStep   | 4.2       | 7.8       |
+| keystroke  | 4.3       | 8.4       |
+| pan        | 1.3       | 6.2       |
+| pageSwitch | 4.5       | 16.8      |
+
+The CMYK preview draws the two plates with Canvas 2D and converts them with a WebGL 2 pass, which
+waits for both contexts. On a GPU (`--use-angle=gl`, 8 pages) a step takes 95–130 ms against
+82–115 ms with CanvasKit, but the main thread waits 70 ms of it against 5. Under SwiftShader, which
+the perf project uses, handing the plates to WebGL rasters them on the CPU: 480–510 ms a step.
 
 Native release bench on 2026-12-12, another machine than the numbers above, after #352, #354
 and #357 (median ms):
@@ -35,16 +42,13 @@ in November because files hold the state only (`ExportMode::state_only`), which 
 the 32-page save against 2 ms for a snapshot. An import of a PDF page with 400 shapes takes
 69 ms (2459 ms before #355).
 
-CanvasKit is an own build (`canvaskit.nix`): 3.93 MB, 1.53 MB gzip, 1.16 MB Brotli; the npm build
-was 7.32 MB, 2.94 MB gzip.
-
-Engine WASM, 2026-12-12: lean 9.59 MB, 3.86 MB gzip; io 6.20 MB, 2.60 MB gzip. The lean one
+Engine WASM, 2026-12-14: lean 9.66 MB, 3.82 MB gzip; io 5.88 MB, 2.25 MB gzip. The lean one
 holds the document and renders first; the io one (`--features worker`) holds no document: the
 lean engine hands it print jobs (`wire::Job`: the print ops of the pages with their fonts'
 instances and images by hash), and it hands back PDF, PNG, inks, packages and imported sheets,
 which the lean engine builds into a file. `warm` and the service worker fetch the io module after
-the lean one, so a first visit moves 8.0 MB gzip with CanvasKit, against 10.5 MB on 2026-11-21,
-when the io module was a full second engine (12.75 MB, 5.06 MB gzip). Hyphenation patterns
+the lean one, so a first visit moves 6.1 MB gzip, against 8.0 MB with CanvasKit on 2026-12-12
+and 10.5 MB on 2026-11-21, when the io module was a full second engine (12.75 MB, 5.06 MB gzip). Hyphenation patterns
 (`web/src/hyph`, 320 KB for six languages) load per language when a paragraph needs them. The
 budgets in `check` are a regression gate, not a target: each is the size measured plus 3 %,
 rounded up to 10 kB. A change that grows past one sets it to the new size plus 3 % and updates
@@ -111,11 +115,6 @@ Measured and not done:
   for the history, and update sync for autosave and the worker; a store with all of that and an
   importer for every `.satz` is a rewrite of the 15,600 lines in `engine/src/doc` for under
   10 % of a first visit and no edit above 5 ms.
-- Canvas 2D instead of CanvasKit (#339): CanvasKit starts in 62–88 ms in headless Chromium on
-  localhost (fetch, compile and init, 4 runs; the first surface and draw 6–7 ms more), alongside
-  the engine, and is 1.53 MB of the 8.0 MB gzip of a first visit. Paint per step is 5–7 ms.
-  Its first step, glyph outlines from the engine and FreeType out of `canvaskit.nix`, needs a
-  machine that can run `nix build .#canvaskit` to measure.
 - `Doc::batch` for the start sample: no change (26–40 ms either way).
 - Earlier: `use_profile` hash, snapshot JSON formatter, `run_text` only for
   the PDF.
