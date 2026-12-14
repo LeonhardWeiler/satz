@@ -22,10 +22,12 @@ an RGB view, 2026-12-14, Canvas 2D (#339) against CanvasKit before it:
 | pan        | 1.3       | 6.2       |
 | pageSwitch | 4.5       | 16.8      |
 
-The CMYK preview draws the two plates with Canvas 2D and converts them with a WebGL 2 pass, which
-waits for both contexts. On a GPU (`--use-angle=gl`, 8 pages) a step takes 95–130 ms against
-82–115 ms with CanvasKit, but the main thread waits 70 ms of it against 5. Under SwiftShader, which
-the perf project uses, handing the plates to WebGL rasters them on the CPU: 480–510 ms a step.
+The CMYK preview draws its two plates and converts them with WebGL 2 in `proofWorker.ts`. The 2D
+and WebGL contexts wait for each other, which blocked the main thread 70 ms per redraw on a GPU.
+The worker gets the plate display lists with each job and asks for the glyphs and images it lacks.
+Until a proof arrives, the last one is shown scaled to the view. On a GPU (`--use-angle=gl`, 8 pages)
+the main thread paints 3–7 ms a step against 5 with CanvasKit, and a proof arrives after 150–165 ms
+against 82–115. Under SwiftShader, which the perf project uses, a proof takes about 500 ms.
 
 Native release bench on 2026-12-12, another machine than the numbers above, after #352, #354
 and #357 (median ms):
