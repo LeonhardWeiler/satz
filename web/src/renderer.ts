@@ -109,6 +109,8 @@ export class Renderer {
   private scene: OffscreenCanvas[] = []
   private sceneKey: unknown[] = []
   private plates: OffscreenCanvas[] = []
+  private proof: { key: string; pages: string; view: View; dpr: number; bitmap: ImageBitmap } | undefined
+  private pending = ''
   private layers: OffscreenCanvas[] = []
   private depth = 0
   private lut: Uint8Array | undefined
@@ -135,13 +137,15 @@ export class Renderer {
       c.translate(view.x, view.y)
       c.scale(view.zoom, view.zoom)
     }
-    const key = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
-    if (this.bleed?.key !== key) {
+    const sheet = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
+    const proof = [c.canvas.width, c.canvas.height, dpr, view.x, view.y, view.zoom, on, sheet, ...lists.flatMap((l) => [l.id, l.x, this.engine.listVersion(l.id)])].join()
+    const key = [proof, cmyk, ...lists.map((l) => l.inks?.image)]
+    if (this.bleed?.key !== sheet) {
       const boxes = sheets.flatMap((s) => {
         const [l, t, r, b] = [s.x - s.bleed, -s.bleed, s.x + s.width + s.bleed, s.height + s.bleed]
         return [MOVE, l, t, LINE, r, t, LINE, r, b, LINE, l, b, CLOSE]
       })
-      this.bleed = { key, path: path2d(this.engine.unite(new Float32Array(boxes))) }
+      this.bleed = { key: sheet, path: path2d(this.engine.unite(new Float32Array(boxes))) }
     }
     const bleed = this.bleed.path
     const { shown } = this
@@ -175,7 +179,7 @@ export class Renderer {
       c.restore()
     }
     const content = (c: Ctx) => {
-      if (cmyk) this.drawPlates(c, on, (p, plate) => (place(p), pages(p, plate), p.restore()))
+      if (cmyk) this.drawPlates(c, proof, view, dpr, lists, on, (p, plate) => (place(p), pages(p, plate), p.restore()))
       place(c)
       if (!cmyk) pages(c, 0)
       c.clip(bleed)
@@ -188,7 +192,7 @@ export class Renderer {
       c.imageSmoothingEnabled = true
       c.restore()
     }
-    if (overlay) this.drawScene(c, lists, sheets, view, dpr, cmyk, on, content)
+    if (overlay) this.drawScene(c, key, content)
     else content(c)
     for (const pixels of this.inks.keys()) if (!lists.some((l) => l.inks?.image === pixels)) this.inks.delete(pixels)
     place(c)
@@ -341,9 +345,8 @@ export class Renderer {
     this.depth--
   }
 
-  private drawScene(c: Ctx, lists: List[], sheets: Sheet[], view: View, dpr: number, cmyk: boolean, on: number, content: (c: Ctx) => void) {
+  private drawScene(c: Ctx, key: unknown[], content: (c: Ctx) => void) {
     const { width, height } = c.canvas
-    const key = [width, height, dpr, view.x, view.y, view.zoom, cmyk, on, ...sheets.flatMap((s) => [s.x, s.width, s.height, s.bleed]), ...lists.flatMap((l) => [l.id, l.x, l.inks?.image, this.engine.listVersion(l.id)])]
     if (!width || !height) return
     if (this.sceneKey.length !== key.length || this.sceneKey.some((v, i) => v !== key[i])) {
       content(this.canvas(this.scene, 0, width, height))
@@ -355,18 +358,43 @@ export class Renderer {
     c.restore()
   }
 
-  private drawPlates(c: Ctx, on: number, draw: (c: Ctx, plate: 1 | 2) => void) {
+  private drawPlates(c: Ctx, key: string, view: View, dpr: number, lists: List[], on: number, draw: (c: Ctx, plate: 1 | 2) => void) {
     const { width, height } = c.canvas
     if (!width || !height) return
-    const [cmy, k] = ([1, 2] as const).map((plate, i) => {
-      const p = this.canvas(this.plates, i, width, height)
-      draw(p, plate)
-      return p.canvas
-    })
-    this.lut ??= this.engine.lut()
+    const pages = lists.map((l) => l.id).join()
+    if (this.proof?.key !== key && this.pending !== key) {
+      this.pending = key
+      this.decoding++
+      const plates = ([1, 2] as const).map((plate, i) => {
+        const p = this.canvas(this.plates, i, width, height)
+        draw(p, plate)
+        return createImageBitmap(p.canvas)
+      })
+      const lut = (this.lut ??= this.engine.lut())
+      void Promise.all(plates)
+        .then(([cmy, k]) => {
+          const out = this.pending === key ? createImageBitmap(inks(cmy!, k!, width, height, lut, on)) : undefined
+          cmy!.close()
+          k!.close()
+          return out
+        })
+        .catch(() => undefined)
+        .then((bitmap) => {
+          this.decoding--
+          if (!bitmap || this.pending !== key) return bitmap?.close()
+          this.proof?.bitmap.close()
+          this.proof = { key, pages, view: { ...view }, dpr, bitmap }
+          this.pending = ''
+          this.sceneKey = []
+          this.loaded()
+        })
+    }
+    const p = this.proof
+    if (p?.pages !== pages) return
+    const s = (dpr * view.zoom) / (p.dpr * p.view.zoom)
     c.save()
-    c.setTransform(IDENTITY)
-    c.drawImage(inks(cmy!, k!, width, height, this.lut, on), 0, 0)
+    c.setTransform(s, 0, 0, s, dpr * view.x - s * p.dpr * p.view.x, dpr * view.y - s * p.dpr * p.view.y)
+    c.drawImage(p.bitmap, 0, 0)
     c.restore()
   }
 
@@ -737,6 +765,9 @@ export class Renderer {
     this.images.clear()
     for (const { out } of this.adjusted.values()) out.close()
     this.adjusted.clear()
+    this.proof?.bitmap.close()
+    this.proof = undefined
+    this.pending = ''
     this.sceneKey = []
   }
 

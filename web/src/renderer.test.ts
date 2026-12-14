@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from 'vite-plus/test'
+import { expect, test, vi } from 'vite-plus/test'
 import { Engine, initSync } from './engine/engine'
 import type { Snapshot } from './model'
 import { Renderer } from './renderer'
+
+vi.mock('./shade', () => ({ inks: () => ({}) }))
 
 initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
 Engine.sample().free()
@@ -18,7 +20,13 @@ const fake = (canvas: { width: number; height: number }): object => {
   }
   return new Proxy(state, { get: (t, k) => (k in t ? t[k] : () => {}) })
 }
+const bitmaps: { closed: boolean }[] = []
 Object.assign(globalThis, {
+  createImageBitmap: () => {
+    const b = { closed: false, close: () => (b.closed = true) }
+    bitmaps.push(b)
+    return Promise.resolve(b)
+  },
   Path2D: function () {
     return new Proxy({}, { get: () => () => {} })
   },
@@ -89,4 +97,23 @@ test('a sweep drops the display lists of pages not drawn since the last sweep', 
   expect(draw([page])).toBe(0)
   draw([])
   expect(draw([page])).toBe(1)
+})
+
+test('the cmyk proof of the last drawn view is kept and stops decoding once it is done', async () => {
+  const engine = Engine.sample()
+  const page = firstPage(engine)
+  let loaded = 0
+  let done = () => {}
+  const proof = new Promise<void>((r) => (done = r))
+  const renderer = new Renderer(engine, () => (loaded++, done()))
+  const draw = (x: number) => renderer.draw(ctx, [page], [page], { x, y: 0, zoom: 0.5 }, 1, null, true)
+  draw(0)
+  draw(10)
+  expect(renderer.decoding).toBe(2)
+  await proof
+  expect(renderer.decoding).toBe(0)
+  expect(loaded).toBe(1)
+  expect(bitmaps.filter((b) => !b.closed)).toHaveLength(1)
+  draw(10)
+  expect(renderer.decoding).toBe(0)
 })
