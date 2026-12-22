@@ -194,9 +194,10 @@ export function Picker({
     e.preventDefault()
     set([h, clamp(s + move[0]), clamp(v + move[1])])
   }
-  const commitHex = (text: string) => {
-    const v = parseHex(text)
-    if (v !== null) set(toHsv(v))
+  const commitHex = (input: HTMLInputElement) => {
+    const v = parseHex(input.value)
+    input.value = input.defaultValue
+    if (v !== null && v !== rgb) set(toHsv(v))
   }
 
   return (
@@ -359,9 +360,10 @@ export function Picker({
                 spellCheck={false}
                 defaultValue={`#${hex(rgb)}`}
                 onFocus={(e) => e.currentTarget.select()}
-                onBlur={(e) => commitHex(e.currentTarget.value)}
+                onBlur={(e) => commitHex(e.currentTarget)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') commitHex(e.currentTarget.value)
+                  if (e.key === 'Enter') commitHex(e.currentTarget)
+                  if (e.key === 'Escape') e.currentTarget.value = e.currentTarget.defaultValue
                 }}
               />
             </label>
