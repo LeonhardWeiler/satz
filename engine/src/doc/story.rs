@@ -916,6 +916,10 @@ impl Doc {
                 indent_right: Some(s.attrs.indent_right * by),
                 space_before: Some(s.attrs.space_before * by),
                 baseline_shift: Some(s.attrs.baseline_shift * by),
+                tabs: (!s.attrs.tabs.is_empty()).then(|| {
+                    let scaled = |t: &text::Tab| text::Tab { at: t.at * by, ..t.clone() };
+                    s.attrs.tabs.iter().map(scaled).collect()
+                }),
                 ..TextProps::default()
             };
             props.check()?;

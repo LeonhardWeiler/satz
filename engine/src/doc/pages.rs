@@ -446,20 +446,31 @@ impl Doc {
             let frames: Vec<_> = all.iter().map(|&n| (n, self.bounds(n))).collect();
             for (n, [x, y, w, h]) in frames {
                 self.resize(n, [x * sx, y * sy, w * sx, h * sy], false)?;
-                let m = self.meta(n);
-                let gap = if self.layout(n).direction == Direction::Horizontal { sx } else { sy };
-                for (k, by) in [
-                    ("gap", gap),
-                    ("paddingTop", sy),
-                    ("paddingRight", sx),
-                    ("paddingBottom", sy),
-                    ("paddingLeft", sx),
-                ] {
-                    let v = num(&m, k);
-                    if v != 0.0 {
-                        m.insert(k, (v * by).clamp(-MAX_LENGTH, MAX_LENGTH))?;
-                    }
+                self.scale_table(n, (w * sx).min(MAX_LENGTH), (h * sy).min(MAX_LENGTH))?;
+                self.scale_lengths(n, sx, sy)?;
+            }
+            let mut grids: Vec<Grid> = self.json(page, GRIDS);
+            for g in &mut grids {
+                let by = match g.kind {
+                    GridKind::Columns => sx,
+                    GridKind::Rows => sy,
+                    GridKind::Grid => (sx * sy).sqrt(),
+                };
+                g.gutter = (g.gutter * by).min(MAX_LENGTH);
+                g.margin = (g.margin * by).min(MAX_LENGTH);
+                g.size = (g.size * by).clamp(1.0, MAX_LENGTH);
+            }
+            if !grids.is_empty() {
+                m.insert(GRIDS, loro(grids)?)?;
+            }
+            let mut guides: Guides = self.json(page, GUIDES);
+            for (all, by) in [(&mut guides.x, sx), (&mut guides.y, sy)] {
+                for v in all {
+                    *v = (*v * by).clamp(-MAX_LENGTH, MAX_LENGTH);
                 }
+            }
+            if guides != Guides::default() {
+                m.insert(GUIDES, loro(guides)?)?;
             }
             for &n in heads {
                 self.scale_text(n, (sx * sy).sqrt())?;
@@ -471,6 +482,58 @@ impl Doc {
             }
         }
         Ok(vec![])
+    }
+
+    fn scale_lengths(&self, n: TreeID, sx: f64, sy: f64) -> Res<()> {
+        let m = self.meta(n);
+        let both = (sx * sy).sqrt();
+        let gap = if self.layout(n).direction == Direction::Horizontal { sx } else { sy };
+        for (k, unset, by) in [
+            ("gap", 0.0, gap),
+            ("paddingTop", 0.0, sy),
+            ("paddingRight", 0.0, sx),
+            ("paddingBottom", 0.0, sy),
+            ("paddingLeft", 0.0, sx),
+            ("insetTop", 0.0, sy),
+            ("insetRight", 0.0, sx),
+            ("insetBottom", 0.0, sy),
+            ("insetLeft", 0.0, sx),
+            ("gutter", 0.0, sx),
+            ("minHeight", 0.0, sy),
+            ("baselineStart", 0.0, sy),
+            ("wrapOffsetX", 0.0, sx),
+            ("wrapOffsetY", 0.0, sy),
+            ("radius", 0.0, both),
+            ("strokeWeight", 1.0, both),
+        ] {
+            let v = value(&m, k).map_or(unset, |_| num(&m, k));
+            if v != 0.0 {
+                m.insert(k, (v * by).clamp(-MAX_LENGTH, MAX_LENGTH))?;
+            }
+        }
+        let grid = num(&m, "baselineGrid");
+        if grid != 0.0 {
+            m.insert("baselineGrid", (grid * both).clamp(1.0, MAX_LENGTH))?;
+        }
+        let scaled = |v: f32, by: f64| (f64::from(v) * by).clamp(-MAX_LENGTH, MAX_LENGTH) as f32;
+        for k in ["corners", "strokeSides"] {
+            let v: Vec<f32> = self.json(n, k);
+            if !v.is_empty() {
+                m.insert(k, loro(v.iter().map(|&v| scaled(v, both)).collect::<Vec<_>>())?)?;
+            }
+        }
+        let mut effects: Vec<Effect> = self.json(n, "effects");
+        for e in &mut effects {
+            (e.x, e.y, e.radius) = (scaled(e.x, sx), scaled(e.y, sy), scaled(e.radius, both));
+        }
+        if !effects.is_empty() {
+            m.insert("effects", loro(effects)?)?;
+        }
+        if let Some(rule) = self.json::<Option<text::Rule>>(n, "columnRule") {
+            let weight = scaled(rule.weight, both);
+            m.insert("columnRule", loro(text::Rule { weight, ..rule })?)?;
+        }
+        Ok(())
     }
 
     pub(super) fn set_section(&self, id: &str, section: Option<Section>) -> Res<Vec<String>> {
@@ -876,7 +939,9 @@ mod tests {
         let r = create(&mut d, &p, NewKind::Rect, [10.0, 20.0, 30.0, 40.0]);
         let t = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 100.0, 100.0]);
         d.apply(Command::SetText { id: t.clone(), text: "Hi".into() }).unwrap();
-        format(&mut d, &t, None, sized(20.0)).unwrap();
+        let tab = text::Tab { at: 30.0, align: text::TabAlign::Left, leader: ".".into() };
+        let tabs = TextProps { tabs: Some(vec![tab.clone()]), ..sized(20.0) };
+        format(&mut d, &t, None, tabs).unwrap();
         let [w, h] = [page(&d).width, page(&d).height];
         d.apply(Command::SetPage {
             id: p,
@@ -889,9 +954,96 @@ mod tests {
         let s = page(&d);
         assert_eq!(frame(&s.children[0]), [20.0, 40.0, 60.0, 80.0]);
         assert_eq!(lens_and(&d, |a| a.size), [(2, 40.0)]);
+        assert_eq!(lens_and(&d, |a| a.tabs.clone()), [(2, vec![text::Tab { at: 60.0, ..tab }])]);
         d.apply(Command::ScaleText { id: t, by: 0.5 }).unwrap();
         assert_eq!(lens_and(&d, |a| a.size), [(2, 20.0)]);
         assert_eq!(ids(&s.children[..1]), [r]);
+    }
+
+    #[test]
+    fn a_scaled_page_scales_every_length_on_it() {
+        let (mut d, p) = empty();
+        let page_grid = |kind, by: f64| Grid {
+            kind,
+            count: 3,
+            gutter: 4.0 * by,
+            margin: 5.0 * by,
+            size: 6.0 * by,
+        };
+        let grids = |x, y, both| {
+            vec![
+                page_grid(GridKind::Columns, x),
+                page_grid(GridKind::Rows, y),
+                page_grid(GridKind::Grid, both),
+            ]
+        };
+        let props = |x: f64, y: f64, both: f64| {
+            let of = |v: f64| Some(v as f32);
+            let effect = Effect {
+                x: 2.0 * x as f32,
+                y: 3.0 * y as f32,
+                radius: 4.0 * both as f32,
+                ..Effect::default()
+            };
+            Props {
+                radius: of(3.0 * both),
+                corners: Some([1.0, 2.0, 3.0, 4.0].map(|v| v * both as f32).to_vec()),
+                stroke_weight: of(2.0 * both),
+                stroke_sides: Some([1.0, 2.0, 3.0, 4.0].map(|v| v * both as f32).to_vec()),
+                effects: Some(vec![effect]),
+                wrap_offset_x: Some(5.0 * x),
+                wrap_offset_y: Some(6.0 * y),
+                ..Props::default()
+            }
+        };
+        let r = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 30.0, 40.0]);
+        set(&mut d, &r, props(1.0, 1.0, 1.0));
+        let same = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 30.0, 40.0]);
+        set(&mut d, &same, props(4.0, 1.0, 2.0));
+        let expected = page(&d).children[1].clone();
+        d.apply(Command::Delete { ids: vec![same] }).unwrap();
+        let plain = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 30.0, 40.0]);
+        let t = fixed_text(&mut d, &p, [0.0, 0.0, 100.0, 100.0]);
+        let inset = |x: f64, y: f64, both: f64| Props {
+            inset_top: Some(y),
+            inset_right: Some(2.0 * x),
+            inset_bottom: Some(3.0 * y),
+            inset_left: Some(4.0 * x),
+            gutter: Some(5.0 * x),
+            baseline_grid: Some(6.0 * both),
+            baseline_start: Some(7.0 * y),
+            column_rule: Some(text::Rule { weight: 2.0 * both as f32, color: Color::Rgb(0) }),
+            ..Props::default()
+        };
+        set(&mut d, &t, inset(1.0, 1.0, 1.0));
+        let table = create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
+        let was = page(&d).children[3].table.clone().unwrap();
+        d.apply(Command::SetGrids { id: p.clone(), grids: grids(1.0, 1.0, 1.0) }).unwrap();
+        let guides = Guides { x: vec![10.0], y: vec![20.0, 30.0] };
+        d.apply(Command::SetGuides { id: p.clone(), guides }).unwrap();
+        d.apply(Command::SetPage {
+            id: p.clone(),
+            width: Some(page(&d).width * 4.0),
+            height: None,
+            bleed: None,
+            scale: true,
+        })
+        .unwrap();
+        let s = page(&d);
+        assert_eq!(s.children[0].style, expected.style);
+        assert_eq!(s.children[0].kind, expected.kind);
+        assert_eq!([&s.children[0].wrap_offset_x, &s.children[0].wrap_offset_y], [&20.0, &6.0]);
+        assert_eq!((s.children[1].id.as_str(), s.children[1].style.stroke_weight), (&*plain, 2.0));
+        let Kind::Text { frame: tf, .. } = &s.children[2].kind else { panic!() };
+        let tf = tf.clone();
+        assert_eq!(s.children[3].id, table);
+        let now = s.children[3].table.clone().unwrap();
+        assert!(was.columns.iter().zip(&now.columns).all(|(a, b)| close(a * 4.0, *b)));
+        assert_eq!(s.grids, grids(4.0, 1.0, 2.0));
+        assert_eq!(s.guides, Guides { x: vec![40.0], y: vec![20.0, 30.0] });
+        set(&mut d, &t, inset(4.0, 1.0, 2.0));
+        let Kind::Text { frame, .. } = &page(&d).children[2].kind else { panic!() };
+        assert_eq!(&tf, frame);
     }
 
     #[test]
