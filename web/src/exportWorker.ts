@@ -74,10 +74,10 @@ onmessage = async ({ data }: MessageEvent<Request>) => {
     if (data.profile !== undefined) setProfile(data.profile ?? undefined)
     const date = new Date().toISOString().slice(0, 19) + 'Z'
     if (data.kind === 'source') {
-      const parts = importFile(data.source.bytes, data.source.name)
+      const [lost, ...parts] = importFile(data.source.bytes, data.source.name)
       return send(
         'source',
-        { parts },
+        { parts, lost: JSON.parse(new TextDecoder().decode(lost)) as string[] },
         parts.map((p) => p.buffer),
       )
     }

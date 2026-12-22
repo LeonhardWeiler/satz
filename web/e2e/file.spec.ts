@@ -294,12 +294,15 @@ test('an svg opens as a project of its layers and places into a document', async
   const svg = {
     name: 'logo.svg',
     mimeType: 'image/svg+xml',
-    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect x="10" y="10" width="80" height="80" fill="#f00"/><circle cx="150" cy="50" r="40" fill="#00f"/></svg>'),
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect x="10" y="10" width="80" height="80" fill="#f00"/><filter id="f"><feTurbulence/></filter><circle cx="150" cy="50" r="40" fill="#00f" filter="url(#f)"/></svg>',
+    ),
   }
   await choose(page, svg)
   await expect(page).toHaveTitle(/logo\.satz - Satz/)
   const layers = page.getByRole('tree', { name: 'Layers' })
   await expect(layers.getByRole('treeitem', { name: 'logo' })).toHaveCount(1)
+  await expect(page.locator('.status')).toHaveText('Not kept from logo.svg: filters.')
   const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Control+Shift+K')
   await (await chooser).setFiles(svg)

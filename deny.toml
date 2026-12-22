@@ -20,7 +20,9 @@ skip = [
   { crate = "font-types@0.11.3", reason = "krilla 0.8.2" },
   { crate = "read-fonts@0.39.2", reason = "krilla 0.8.2" },
   { crate = "skrifa@0.42.1", reason = "krilla 0.8.2" },
+  { crate = "base64@0.22.1", reason = "krilla 0.8.2" },
   { crate = "imagesize@0.14.0", reason = "krilla 0.8.2" },
   { crate = "miniz_oxide@0.8.9", reason = "png 0.18.1" },
+  { crate = "harfrust@0.13.3", reason = "the engine; usvg uses 0.15, which adds 200 kB to engine_bg.wasm" },
   { crate = "read-fonts@0.43.3", reason = "harfrust 0.13.3; 0.15 adds 200 kB to engine_bg.wasm" },
 ]
