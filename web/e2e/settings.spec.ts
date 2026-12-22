@@ -86,6 +86,33 @@ test('a shortcut that another command has swaps the keys of both and says so', a
   await expect(tool.getByRole('button', { name: 'Move', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('keys that Satz, the browser or the clipboard need are refused and the next ones are taken', async ({ page }) => {
+  await open(page)
+  await page.keyboard.press('?')
+  const help = page.getByRole('dialog', { name: 'Settings' })
+  const keys = help.getByRole('button', { name: 'Shortcut for Rectangle tool' })
+  const note = help.getByRole('status')
+  await keys.click()
+  for (const [combo, keeper] of [
+    ['ArrowUp', 'Satz'],
+    ['Tab', 'Satz'],
+    ['Shift+Enter', 'Satz'],
+    ['Space', 'Satz'],
+    ['F5', 'the browser'],
+    ['Control+w', 'the browser'],
+    ['Control+c', 'Copy'],
+  ] as const) {
+    await page.keyboard.press(combo)
+    await expect(note).toHaveText(`Those keys stay with ${keeper}. Press others.`)
+    await expect(note).toBeInViewport()
+    await expect(keys).toContainText('Press a key')
+  }
+  await page.keyboard.press('Control+a')
+  await expect(note).toHaveText('Select all takes R')
+  await expect(keys).toHaveText('Ctrl+A')
+  await expect(help.getByRole('button', { name: 'Shortcut for Copy' })).toHaveCount(0)
+})
+
 test('the layers of the spread are listed under a heading for each page', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'Add page' }).click()

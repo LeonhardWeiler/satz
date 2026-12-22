@@ -28,6 +28,8 @@ const KEYS: Record<string, [key: string, code: string]> = {
   '+': ['+', 'Equal'],
   '-': ['-', 'Minus'],
 }
+const FIXED = /^((Shift |Alt )?Arrow\w+|(Shift )?(Tab|Space|Enter))$/
+const BROWSER = /^(Ctrl (Shift )?([NQRTW]|Tab)|(Ctrl |Shift )?F5|F11|F12|Alt F4)$/
 const SYMBOLS: Record<string, string> = { Ctrl: '⌘', Alt: '⌥', Shift: '⇧' }
 
 export const byId = (keys: Record<string, string>) =>
@@ -45,6 +47,7 @@ export const keysFor = (id: string) => {
   const a = actionOf(id)
   return a ? keysOf(a) : ''
 }
+export const keeperOf = (combo: string) => (FIXED.test(combo) ? 'Satz' : BROWSER.test(combo) ? 'the browser' : ACTION_LIST.find((a) => a.native && a.keys === combo)?.title)
 const keyOf = (e: KeyboardEvent) => (e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase()
 
 export const keyWatchers = new Set<(e: KeyboardEvent) => void>()
