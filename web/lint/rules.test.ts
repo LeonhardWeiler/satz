@@ -31,7 +31,7 @@ run(
 run(
   'no-hex-color',
   ['const c = getComputedStyle(el).getPropertyValue("--bad")', 'location.hash = "#add-page"', 'const s = `#${id}`'],
-  ['const OVERSET = "#ff6b5e"', 'const c = "#fff"', 'const svg = `<path stroke="#000"/>`', '<path fill="#1d1d1b" />'],
+  ['const OVERSET = "#ff6b5e"', 'const c = "#fff"', 'const svg = `<path stroke="#000"/>`', '<path fill="#1d1d1b" />', 'const c = "#f008"', 'const c = "#ff000080"'],
 )
 
 run(
@@ -103,6 +103,7 @@ run(
   ],
   [
     '<b title="Add page (Ctrl Alt P)" />',
+    '<Button tip="Add page (Ctrl Alt P)" />',
     '<b title="Settings (Ctrl+,)" />',
     '<b title="Page overview (.)" />',
     '<b title={`${on ? "Unlock" : "Lock"} (Ctrl+Shift+L)`} />',

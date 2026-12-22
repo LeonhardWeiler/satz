@@ -88,6 +88,36 @@ test('add page goes after the last page selected in the overview, else after the
   expect(applied).toEqual(['p1', 'p2', 'p1', 'p3'].map((after) => ({ type: 'addPage', after })))
 })
 
+test('order, frame, auto layout and swatch commands change the selected layer', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  const editor = new Editor(Engine.blank(100, 100, 1, false))
+  const ids = [0, 20, 40].map((x) => editor.apply({ type: 'create', parent: editor.pageId, kind: 'rect', x, y: 0, w: 10, h: 10 })[0]!)
+  const order = () => editor.page.children.map((n) => ids.indexOf(n.id))
+  editor.set({ selection: [ids[0]!] })
+  ACTIONS.bringToFront.run(editor)
+  expect(order()).toEqual([1, 2, 0])
+  ACTIONS.sendBackward.run(editor)
+  expect(order()).toEqual([1, 0, 2])
+  ACTIONS.sendToBack.run(editor)
+  expect(order()).toEqual([0, 1, 2])
+
+  editor.apply({ type: 'set', id: ids[0]!, fills: [{ ...editor.selected()[0]!.fills[0]!, color: { cmyk: [0, 1, 1, 0], alpha: 0.5 } }] })
+  ACTIONS.addFillToSwatches.run(editor)
+  const [swatch] = editor.snapshot.swatches
+  expect(swatch!.color).toEqual({ cmyk: [0, 1, 1, 0], alpha: 1 })
+  expect(editor.selected()[0]!.fills[0]!.color).toEqual({ swatch: swatch!.id, tint: 1, alpha: 0.5 })
+  expect(ACTIONS.addFillToSwatches.can!(editor)).toBe(false)
+
+  ACTIONS.frameSelection.run(editor)
+  const [frame] = editor.selected()
+  expect(frame).toMatchObject({ kind: 'frame', children: [{ id: ids[0] }] })
+  editor.apply({ type: 'set', id: frame!.id, direction: 'vertical' })
+  ACTIONS.removeAutoLayout.run(editor)
+  expect(editor.selected()[0]!.direction).toBe('none')
+  ACTIONS.selectNone.run(editor)
+  expect(editor.selection).toEqual([])
+})
+
 test('custom shortcuts stored under a title move to the action id', async () => {
   const { byId } = await import('./keys')
   expect(byId({ 'Zoom to 100%': 'Ctrl 1', zoomIn: 'Ctrl =', Gone: 'X' })).toEqual({ zoomTo100: 'Ctrl 1', zoomIn: 'Ctrl =' })

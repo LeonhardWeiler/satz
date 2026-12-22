@@ -166,7 +166,7 @@ test('layout grids are saved as a preset, added again after a reload and deleted
   await expect(page.getByRole('menu', { name: 'Add layout grid' })).toBeVisible()
 })
 
-test('the layers panel, the overview and the export range use the numbers a section gives its pages', async ({ page }) => {
+test('the overview and the export range use the numbers a section gives its pages', async ({ page }) => {
   await open(page)
   await addPage(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })

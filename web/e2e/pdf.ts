@@ -7,11 +7,12 @@ import { PNG } from 'pngjs'
 import { fitView } from '../src/renderer'
 import { drawn, exportButton, expect } from './util'
 const EDGE = 4
-const BLOCK = 4
+const DETAIL = 4
+const AREA = 32
 const BACKGROUND = [0x0a, 0x0a, 0x0a]
 const MAX_DIFF = 48
-const MAX_SHARE = 0.0005
-export const MAX_SHARE_DARK = 0.005
+const PLAIN = { share: 0.0005, area: 10 }
+export const RICH = { share: 0.005, area: 30 }
 
 export function pageBox(xml: string, name: string) {
   const m = new RegExp(`<${name} l="([\\d.]+)" b="([\\d.]+)" r="([\\d.]+)" t="([\\d.]+)"`).exec(xml)!
@@ -36,7 +37,7 @@ export async function exportPdf(page: Page) {
   return pdf
 }
 
-export async function expectCanvasMatchesPdf(page: Page, n = 1, spread: readonly number[] = [n], pdf?: string, maxShare = MAX_SHARE) {
+export async function expectCanvasMatchesPdf(page: Page, n = 1, spread: readonly number[] = [n], pdf?: string, max = PLAIN) {
   const canvas = (await page.getByLabel('Page canvas').boundingBox())!
   pdf ??= await exportPdf(page)
   const dir = mkdtempSync(join(tmpdir(), 'satz-'))
@@ -64,32 +65,34 @@ export async function expectCanvasMatchesPdf(page: Page, n = 1, spread: readonly
   const cw = Math.min(w, ref.width)
   const ch = Math.min(h, ref.height)
 
-  const edge = (v: number, a: number, b: number) => Math.abs(v - a) <= EDGE || Math.abs(v - b) <= EDGE
   const t = bleed * view.zoom
-  const sample = (img: PNG, px: number, py: number, c: number, pasteboard: boolean) => {
+  const mean = (img: PNG, px: number, py: number, size: number, c: number, pasteboard: boolean) => {
     let sum = 0
-    for (let dy = 0; dy < BLOCK; dy++) {
-      for (let dx = 0; dx < BLOCK; dx++) {
-        const i = ((py + dy) * img.width + px + dx) * 4 + c
-        const v = img.data.readUInt8(i)
+    for (let dy = 0; dy < size; dy++) {
+      for (let dx = 0; dx < size; dx++) {
+        const v = img.data.readUInt8(((py + dy) * img.width + px + dx) * 4 + c)
         sum += pasteboard && v === BACKGROUND[c] ? 255 : v
       }
     }
-    return sum / (BLOCK * BLOCK)
+    return sum / (size * size)
   }
-  let compared = 0
-  let differing = 0
-  for (let py = 0; py + BLOCK <= ch; py += BLOCK) {
-    for (let px = 0; px + BLOCK <= cw; px += BLOCK) {
-      const cx = px + BLOCK / 2
-      const cy = py + BLOCK / 2
-      if (edge(cx, 0, w - 1) || edge(cy, 0, h - 1) || edge(cx, t, w - 1 - t) || edge(cy, t, h - 1 - t)) continue
-      const inBleed = cx < t || cy < t || cx > w - 1 - t || cy > h - 1 - t
-      const d = Math.max(...[0, 1, 2].map((c) => Math.abs(sample(shot, px, py, c, inBleed) - sample(ref, px, py, c, false))))
-      compared++
-      if (d > MAX_DIFF) differing++
+  const differences = (size: number) => {
+    const near = EDGE + (size - DETAIL) / 2
+    const edge = (v: number, a: number, b: number) => Math.abs(v - a) <= near || Math.abs(v - b) <= near
+    const all: number[] = []
+    for (let py = 0; py + size <= ch; py += size) {
+      for (let px = 0; px + size <= cw; px += size) {
+        const cx = px + size / 2
+        const cy = py + size / 2
+        if (edge(cx, 0, w - 1) || edge(cy, 0, h - 1) || edge(cx, t, w - 1 - t) || edge(cy, t, h - 1 - t)) continue
+        const inBleed = cx < t || cy < t || cx > w - 1 - t || cy > h - 1 - t
+        all.push(Math.max(...[0, 1, 2].map((c) => Math.abs(mean(shot, px, py, size, c, inBleed) - mean(ref, px, py, size, c, false)))))
+      }
     }
+    return all
   }
-  expect(differing / compared).toBeLessThan(maxShare)
+  const detail = differences(DETAIL)
+  expect(detail.filter((d) => d > MAX_DIFF).length / detail.length).toBeLessThan(max.share)
+  expect(Math.max(...differences(AREA))).toBeLessThan(max.area)
   return pdf
 }
