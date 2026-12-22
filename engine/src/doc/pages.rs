@@ -980,6 +980,39 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_that_only_crosses_the_spine_turned_or_by_its_children_prints_on_both_pages() {
+        let (mut d, _) = empty();
+        let p2 = add_page(&mut d, None);
+        let p3 = add_page(&mut d, None);
+        set_width(&mut d, &p2, 100.0);
+        let turn = |d: &mut Doc, id: &str| {
+            set(d, id, Props { rotation: Some(90.0), ..Props::default() });
+        };
+        let bar = [70.0, 0.0, 10.0, 100.0];
+        let turned = create(&mut d, &p2, NewKind::Rect, bar);
+        turn(&mut d, &turned);
+        let grouped = create(&mut d, &p2, NewKind::Rect, bar);
+        d.apply(Command::Group { ids: vec![grouped.clone()], frame: false }).unwrap();
+        turn(&mut d, &grouped);
+        let frame = |d: &mut Doc, clip| {
+            let f = create(d, &p2, NewKind::Frame, [70.0, 0.0, 10.0, 10.0]);
+            set(d, &f, Props { clip: Some(clip), fills: Some(vec![]), ..Props::default() });
+            create(d, &f, NewKind::Rect, [75.0, 0.0, 30.0, 10.0]);
+        };
+        frame(&mut d, false);
+        frame(&mut d, true);
+        let snap = d.snapshot();
+        let print = |i: usize| filled_x(&d.print(&snap, &snap.pages[i])).len();
+        assert_eq!([print(1), print(2)], [4, 3]);
+        let m = add_master(&mut d);
+        set_width(&mut d, &m, 100.0);
+        use_master(&mut d, &p3, Some(&m)).unwrap();
+        let on_master = create(&mut d, &m, NewKind::Rect, [-20.0, 0.0, 10.0, 100.0]);
+        turn(&mut d, &on_master);
+        assert_eq!(filled_x(&d.render(&p3)).len(), 1);
+    }
+
+    #[test]
     fn a_layer_moved_onto_the_other_page_of_its_spread_keeps_its_place_on_the_spread() {
         let (mut d, p1) = empty();
         let p2 = add_page(&mut d, None);
