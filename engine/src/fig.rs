@@ -8,11 +8,12 @@
 
 use crate::color::{Color, byte};
 use crate::display_list::{CLOSE, CUBIC, LINE, MOVE};
+use crate::doc::path_of;
 use crate::geom::bounds;
-use crate::import::{gradient, quad, rgba, then};
+use crate::import::{Lost, gradient, quad, rgba, then};
 use crate::sheets::{Item, Shape, Sheet};
 use crate::style::{Blend, Fill, FillKind, FillStop};
-use kurbo::Affine;
+use kurbo::{Affine, Rect, Shape as _};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -382,7 +383,59 @@ impl Fig<'_> {
             .collect()
     }
 
-    fn draw(&self, n: &Value, t: [f32; 6], opacity: f32, out: &mut Vec<Item>) {
+    fn text<'n>(
+        &self,
+        n: &'n Value,
+        t: [f32; 6],
+        lost: &mut Lost,
+    ) -> Vec<(Vec<f32>, Option<&'n Value>)> {
+        let text = &n["textData"];
+        let list = |v: &'n Value, key| v[key].as_array().into_iter().flatten();
+        let set = [&n["derivedTextData"], text]
+            .into_iter()
+            .find(|v| list(v, "glyphs").next().is_some())
+            .unwrap_or(&Value::Null);
+        let paints = |style: &Value| {
+            let own = list(text, "styleOverrideTable").find(|s| s["styleID"] == *style)?;
+            own.get("fillPaints")
+        };
+        let mut out: Vec<(Vec<f32>, Option<&Value>)> = vec![];
+        let mut add = |path: Vec<f32>, own| match out.last_mut() {
+            _ if path.is_empty() => {}
+            Some((p, o)) if *o == own => p.extend(path),
+            _ => out.push((path, own)),
+        };
+        for g in list(set, "glyphs") {
+            let s = num(&g["fontSize"]);
+            let at = [s, 0.0, 0.0, -s, num(at(g, "/position/x")), num(at(g, "/position/y"))];
+            let char = g["firstCharacter"].as_u64().unwrap_or(0) as usize;
+            add(
+                self.path(&g["commandsBlob"], then(t, at)),
+                text["characterStyleIDs"].get(char).and_then(paints),
+            );
+            if num(&g["rotation"]) != 0.0 {
+                lost.insert("turned letters".into());
+            }
+            if list(g, "emojiCodePoints").next().is_some() {
+                lost.insert("emoji".into());
+            }
+        }
+        for d in list(set, "decorations") {
+            for r in list(d, "rects") {
+                let [x, y, w, h] = ["x", "y", "w", "h"].map(|k| num(&r[k]).into());
+                let rect = Affine::new(t.map(f64::from))
+                    * Rect::from_origin_size((x, y), (w, h)).to_path(0.1);
+                add(path_of(&rect), paints(&d["styleID"]));
+            }
+        }
+        let chars = text["characters"].as_str().unwrap_or("");
+        if out.is_empty() && !chars.trim().is_empty() {
+            lost.insert("text".into());
+        }
+        out
+    }
+
+    fn draw(&self, n: &Value, t: [f32; 6], opacity: f32, out: &mut Vec<Item>, lost: &mut Lost) {
         if n["visible"] == false {
             return;
         }
@@ -401,10 +454,8 @@ impl Fig<'_> {
         for g in n["fillGeometry"].as_array().into_iter().flatten() {
             shape(self.path(&g["commandsBlob"], t), fills.clone());
         }
-        for g in at(n, "/textData/glyphs").as_array().into_iter().flatten() {
-            let s = num(&g["fontSize"]);
-            let at = [s, 0.0, 0.0, -s, num(at(g, "/position/x")), num(at(g, "/position/y"))];
-            shape(self.path(&g["commandsBlob"], then(t, at)), fills.clone());
+        for (path, own) in self.text(n, t, lost) {
+            shape(path, own.map_or_else(|| fills.clone(), |p| Self::paints(p, size, t)));
         }
         let strokes = Self::paints(&n["strokePaints"], size, t);
         for g in n["strokeGeometry"].as_array().into_iter().flatten() {
@@ -431,14 +482,17 @@ impl Fig<'_> {
             id(&n["guid"])
         };
         for k in self.kids.get(&key).into_iter().flatten() {
-            self.draw(k, then(t, affine(&k["transform"])), opacity, out);
+            self.draw(k, then(t, affine(&k["transform"])), opacity, out, lost);
         }
     }
 }
 
-pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
+pub fn sheets(file: &[u8], lost: &mut Lost) -> Res<Vec<Sheet>> {
     let (msg, images) = read(file)?;
-    let msg = &msg;
+    drawn(&msg, images, lost)
+}
+
+fn drawn(msg: &Value, images: Files, lost: &mut Lost) -> Res<Vec<Sheet>> {
     let all = msg["nodeChanges"].as_array().ok_or(Error::NotFigma)?;
     let mut fig = Fig {
         blobs: msg["blobs"].as_array().into_iter().flatten().map(|b| bytes(&b["bytes"])).collect(),
@@ -463,7 +517,7 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
     {
         for n in kids(canvas).filter(|n| n["type"] == "FRAME") {
             let mut items = Vec::new();
-            fig.draw(n, IDENTITY, 1.0, &mut items);
+            fig.draw(n, IDENTITY, 1.0, &mut items, lost);
             let name = n["name"].as_str().map(String::from);
             out.push(Sheet {
                 name,
@@ -472,7 +526,7 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
                 items,
             });
         }
-        let loose = |dx: f32, dy: f32| {
+        let mut loose = |dx: f32, dy: f32| {
             let mut items = Vec::new();
             for n in kids(canvas).filter(|n| n["type"] != "FRAME") {
                 fig.draw(
@@ -480,6 +534,7 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
                     then([1.0, 0.0, 0.0, 1.0, dx, dy], affine(&n["transform"])),
                     1.0,
                     &mut items,
+                    lost,
                 );
             }
             items
@@ -516,6 +571,7 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
 )]
 pub(crate) mod tests {
     use super::*;
+    use serde_json::json;
 
     pub(crate) fn renamed(fig: &[u8], from: &str, to: &str) -> Vec<u8> {
         let files = unzip(fig).unwrap();
@@ -546,6 +602,87 @@ pub(crate) mod tests {
             panic!()
         };
         assert!(children.iter().any(|c| c.style.fills.iter().any(|f| f.kind == FillKind::Image)));
-        assert!(children.len() > 20, "{}", children.len());
+        assert!(children.len() > 15, "{}", children.len());
+    }
+
+    fn blob(cmds: &[(u8, &[f32])]) -> Value {
+        let bytes: Vec<u8> = cmds
+            .iter()
+            .flat_map(|(c, p)| {
+                [*c].into_iter().chain(p.iter().flat_map(|v| v.to_le_bytes())).collect::<Vec<_>>()
+            })
+            .collect();
+        json!({ "bytes": bytes })
+    }
+
+    fn guid(i: u32) -> Value {
+        json!({ "sessionID": 0, "localID": i })
+    }
+
+    fn under(i: u32, position: &str) -> Value {
+        json!({ "guid": guid(i), "position": position })
+    }
+
+    fn solid(r: f32) -> Value {
+        json!([{ "type": "SOLID", "color": { "r": r, "g": 0.0, "b": 0.0, "a": 1.0 } }])
+    }
+
+    fn page(nodes: Vec<Value>, blobs: &[Value]) -> (Vec<Sheet>, Vec<String>) {
+        let mut all = vec![
+            json!({ "guid": guid(0), "type": "DOCUMENT" }),
+            json!({ "guid": guid(1), "type": "CANVAS", "parentIndex": under(0, "a") }),
+            json!({
+                "guid": guid(2), "type": "FRAME", "parentIndex": under(1, "a"),
+                "size": { "x": 100.0, "y": 100.0 },
+            }),
+        ];
+        all.extend(nodes);
+        let mut lost = Lost::new();
+        let msg = json!({ "nodeChanges": all, "blobs": blobs });
+        (drawn(&msg, vec![], &mut lost).unwrap(), lost.into_iter().collect())
+    }
+
+    #[test]
+    fn text_draws_its_glyphs_wherever_the_file_keeps_them_and_says_when_it_has_none() {
+        let dot = blob(&[(1, &[0.0, 0.0]), (2, &[1.0, 0.0]), (2, &[1.0, 1.0]), (0, &[])]);
+        let glyph = |i: u32| {
+            json!({
+                "commandsBlob": 0, "fontSize": 10.0, "firstCharacter": i,
+                "position": { "x": f64::from(i) * 10.0, "y": 20.0 },
+            })
+        };
+        let line = json!({ "x": 20.0, "y": 21.0, "w": 10.0, "h": 1.0 });
+        let glyphs = json!({
+            "glyphs": [glyph(0), glyph(1), glyph(2)],
+            "decorations": [{ "styleID": 7, "rects": [line] }],
+        });
+        let words = json!({
+            "characters": "abc", "characterStyleIDs": [0, 0, 7],
+            "styleOverrideTable": [{ "styleID": 7, "fillPaints": solid(1.0) }],
+        });
+        let mut old = words.clone();
+        old.as_object_mut().unwrap().extend(glyphs.as_object().unwrap().clone());
+        let shown = |text: &Value, derived: &Value| {
+            let node = json!({
+                "guid": guid(3), "type": "TEXT", "parentIndex": under(2, "a"),
+                "fillPaints": solid(0.0), "textData": text, "derivedTextData": derived,
+            });
+            let (sheets, lost) = page(vec![node], std::slice::from_ref(&dot));
+            let shapes: Vec<_> = sheets[0]
+                .items
+                .iter()
+                .map(|i| match i {
+                    Item::Shape(s) => (bounds(&s.path), s.fills.clone()),
+                    Item::Group(_) => panic!(),
+                })
+                .collect();
+            (shapes, lost)
+        };
+        let red = |r| vec![Fill::solid(rgba([r, 0, 0, 255]))];
+        let want = vec![([0.0, 10.0, 20.0, 10.0], red(0)), ([20.0, 10.0, 10.0, 12.0], red(255))];
+        assert_eq!(shown(&words, &glyphs), (want.clone(), vec![]));
+        assert_eq!(shown(&old, &Value::Null), (want, vec![]));
+        assert_eq!(shown(&words, &Value::Null), (vec![], vec!["text".to_string()]));
+        assert_eq!(shown(&json!({ "characters": " " }), &Value::Null), (vec![], vec![]));
     }
 }
