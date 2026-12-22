@@ -42,6 +42,12 @@ pub fn rasterize(ops: &[Op], [x, y, w, h]: [f32; 4], ppi: f32, images: Images) -
     Some(px)
 }
 
+pub fn turned([a, b, c, d, e, f]: [f32; 6], [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let at = |u, v| [a * u + c * v + e, b * u + d * v + f];
+    let [[p, q], [r, s], [t, u], [v, w]] = [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)];
+    geom::bounds(&[MOVE, p, q, LINE, r, s, LINE, t, u, LINE, v, w])
+}
+
 pub fn extent(ops: &[Op]) -> Option<[f32; 4]> {
     let mut b = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     let mut add = |[x, y, w, h]: [f32; 4], pad: f32| {
@@ -57,33 +63,11 @@ pub fn extent(ops: &[Op]) -> Option<[f32; 4]> {
                     add([p[0], p[1], 0.0, 0.0], *size);
                 }
             }
-            Op::Image { transform: [a, b, c, d, e, f], .. } => {
-                let corners = [
-                    MOVE,
-                    *e,
-                    *f,
-                    LINE,
-                    e + a,
-                    f + b,
-                    LINE,
-                    e + a + c,
-                    f + b + d,
-                    LINE,
-                    e + c,
-                    f + d,
-                ];
-                add(geom::bounds(&corners), 0.0);
-            }
-            Op::PushTransform { transform: [a, b, c, d, e, f] } => {
+            Op::Image { transform, .. } => add(turned(*transform, [0.0, 0.0, 1.0, 1.0]), 0.0),
+            Op::PushTransform { transform } => {
                 let end = close(ops, i);
-                if let Some([x, y, w, h]) = extent(&ops[i + 1..end]) {
-                    let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
-                        .into_iter()
-                        .enumerate()
-                        .flat_map(|(k, [u, v])| {
-                            [[MOVE, LINE][k.min(1)], a * u + c * v + e, b * u + d * v + f]
-                        });
-                    add(geom::bounds(&corners.collect::<Vec<_>>()), 0.0);
+                if let Some(inner) = extent(&ops[i + 1..end]) {
+                    add(turned(*transform, inner), 0.0);
                 }
                 i = end;
             }
