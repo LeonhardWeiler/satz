@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, assets, exportButton, open, place, png, choose, addVariable } from './util'
-import { MAX_SHARE_DARK, expectCanvasMatchesPdf, pageBox } from './pdf'
+import { RICH, expectCanvasMatchesPdf, pageBox } from './pdf'
 
 test('canvas matches the exported pdf, whose text is the text of every line', async ({ page }) => {
   await open(page)
@@ -159,7 +159,7 @@ test('a cmyk document exports cmyk and spot colors and matches the canvas', asyn
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Document')
   await page.mouse.move(1, 1)
 
-  const pdf = await expectCanvasMatchesPdf(page, 1, [1], undefined, MAX_SHARE_DARK)
+  const pdf = await expectCanvasMatchesPdf(page, 1, [1], undefined, RICH)
   const trace = execFileSync('mutool', ['draw', '-F', 'trace', '-o', '-', pdf]).toString()
   expect(trace).toContain('colorspace="DeviceCMYK" color="0 1 1 0"')
   expect(trace).toContain('colorspace="Separation(DeviceCMYK,HKS 43)" color="1"')

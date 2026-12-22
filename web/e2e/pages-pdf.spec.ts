@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test, STORY, addMaster, addPage, drag, exportButton, frameOnNewPage, near, open, openExample, pixels, port, screen, showPage, choose } from './util'
-import { MAX_SHARE_DARK, exportPdf, expectCanvasMatchesPdf } from './pdf'
+import { RICH, exportPdf, expectCanvasMatchesPdf } from './pdf'
 
 test('every page is exported and the second one matches the canvas', async ({ page }) => {
   await open(page)
@@ -94,7 +94,7 @@ test('the pages of a spread show their sides of a master spread and match the ca
 
 test('the example poster exports as the canvas shows it', async ({ page }) => {
   await openExample(page, 'poster.satz')
-  await expectCanvasMatchesPdf(page, 1, [1], undefined, MAX_SHARE_DARK)
+  await expectCanvasMatchesPdf(page, 1, [1], undefined, RICH)
 })
 
 test('every page of the example booklet exports as the canvas shows it', async ({ page }) => {
@@ -108,7 +108,7 @@ test('every page of the example booklet exports as the canvas shows it', async (
   for (const spread of [[1], [2, 3], [4, 5], [6, 7], [8]] as const) {
     await showPage(page, spread[0])
     await page.mouse.move(1, 1)
-    for (const n of spread) await expectCanvasMatchesPdf(page, n, spread, pdf, MAX_SHARE_DARK)
+    for (const n of spread) await expectCanvasMatchesPdf(page, n, spread, pdf, RICH)
   }
 })
 

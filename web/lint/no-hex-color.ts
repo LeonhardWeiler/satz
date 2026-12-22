@@ -1,7 +1,7 @@
 import { defineRule, type ESTree } from 'vite-plus/lint/plugins'
 
 const message = 'Read the color from a CSS variable, as the theme sets it.'
-const HEX = /#(?:[\da-f]{3}){1,2}(?![\w-])/i
+const HEX = /#(?:[\da-f]{3,4}){1,2}(?![\w-])/i
 
 export default defineRule({
   create: (context) => {
