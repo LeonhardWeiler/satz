@@ -52,9 +52,11 @@ let shared: Gl | undefined
 function context() {
   if (shared && !shared.gl.isContextLost()) return shared
   const gl = new OffscreenCanvas(1, 1).getContext('webgl2', { premultipliedAlpha: true, antialias: false, depth: false })
-  if (!gl) throw new Error('WebGL 2 is not available')
-  return (shared = { gl, programs: new Map() })
+  return (shared = gl ? { gl, programs: new Map() } : undefined)
 }
+
+let works: boolean | undefined
+export const shades = () => (works ??= !!context())
 
 function program({ gl, programs }: Gl, fragment: string) {
   let p = programs.get(fragment)
@@ -77,6 +79,7 @@ function program({ gl, programs }: Gl, fragment: string) {
 
 function run(fragment: string, width: number, height: number, textures: Record<string, [Source, 'linear' | 'nearest']>, uniforms: Record<string, number[]>) {
   const g = context()
+  if (!g) throw new Error('WebGL 2 is not available')
   const { gl } = g
   const p = program(g, fragment)
   ;[gl.canvas.width, gl.canvas.height] = [width, height]

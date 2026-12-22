@@ -5,6 +5,7 @@ import { Button, Field, NameInput, RowActions, Section, Segmented, Select, useRo
 import { Icon } from './icons'
 import type { Editor } from './editor'
 import { Dialog } from './Popover'
+import { shades } from './shade'
 import type { Effect, Fill, Scope, Snapshot } from './model'
 import './Paints.css'
 
@@ -395,6 +396,7 @@ function ImageTools({ editor, id, paint: p, set, at, onClose }: { editor: Editor
           Reset
         </Button>
       </div>
+      {!shades() && <p className="settings-note">The canvas shows adjustments only in a browser with WebGL 2.</p>}
     </Dialog>
   )
 }

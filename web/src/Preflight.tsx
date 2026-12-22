@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Check, FOCUSABLE, Field, Section, Select, useMore } from './controls'
 import { useEditor, type Editor } from './editor'
 import { length, useSettings } from './settings'
+import { shades } from './shade'
 import { preview } from './file'
 import { Icon } from './icons'
 import { pageName, type Issue, type Preset } from './model'
@@ -192,7 +193,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
         {colorMode === 'cmyk' && (
           <>
             <Section title="Proof">
-              <p className="pf-note">Simulates print, {profile}</p>
+              <p className="pf-note">{shades() ? `Simulates print, ${profile}` : 'The canvas shows print colors only in a browser with WebGL 2.'}</p>
               <Check label="Mark colors outside the gamut" value={inks.gamut} set={(gamut) => set({ gamut })} />
             </Section>
             <Section title="Separations">

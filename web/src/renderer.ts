@@ -1,7 +1,7 @@
 import type { Engine } from './engine/engine'
 import { close, decode, type Op, type Paint as Fill } from './displayList'
 import type { Grid, Guides } from './model'
-import { adjust, inks } from './shade'
+import { adjust, inks, shades } from './shade'
 import { gridSpans } from './snap'
 import { toPath, type At, type Contour } from './vector'
 
@@ -151,6 +151,7 @@ export class Renderer {
   }
 
   draw(c: Ctx, lists: List[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
+    cmyk &&= shades()
     c.setTransform(IDENTITY)
     c.clearRect(0, 0, c.canvas.width, c.canvas.height)
     const sheet = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
@@ -809,7 +810,7 @@ export class Renderer {
     const src = this.images.get(id ?? image)
     if (!src) return
     let pic = src
-    if (id !== undefined) {
+    if (id !== undefined && shades()) {
       let a = this.adjusted.get(image)
       if (a?.from !== src) {
         a?.out.close()
