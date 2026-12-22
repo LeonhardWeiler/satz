@@ -5,6 +5,6 @@ pkg/
 .direnv/
 web/src/engine/
 web/src/engine-io/
-web/test-results/
+test-results/
 web/playwright-report/
 web/tsconfig.tsbuildinfo

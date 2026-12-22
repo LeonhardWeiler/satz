@@ -84,6 +84,9 @@ test('document and page selects', async ({ page }) => {
     await shot(page, C, '33 variable context menu', 'Variable row context menu', [vars, page.getByRole('menu')], 16)
     await page.keyboard.press('Escape')
   }
+  await vars.getByRole('button', { name: 'Add variable' }).click()
+  await page.getByRole('menu', { name: 'Create variable' }).getByRole('menuitem', { name: 'Number' }).click()
+  await page.keyboard.press('Escape')
   await select(page, 'Rectangle')
   const bind = props(page).locator('.bind-button').first()
   await opened(page, C, '34 apply variable', 'Apply variable listbox', bind, page.getByRole('listbox', { name: / variables$/ }))

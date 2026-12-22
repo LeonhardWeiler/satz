@@ -57,13 +57,19 @@ jobs:
           path: web/dist
 
   e2e:
+    name: ${{ matrix.stage }} (${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        stage: [e2e]
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        of: [12]
+        include:
+          - { stage: shots, shard: 1, of: 2 }
+          - { stage: shots, shard: 2, of: 2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
@@ -71,14 +77,16 @@ jobs:
         with:
           name: dist
           path: web/dist
-      - run: nix develop .#e2e -c ./check e2e
+      - run: nix develop .#e2e -c ./check ${{ matrix.stage }}
         env:
-          SHARD: ${{ matrix.shard }}/12
+          SHARD: ${{ matrix.shard }}/${{ matrix.of }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: test-results-${{ matrix.shard }}
-          path: web/test-results
+          name: test-results-${{ matrix.stage }}-${{ matrix.shard }}
+          path: |
+            web/test-results
+            web/shots/test-results
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

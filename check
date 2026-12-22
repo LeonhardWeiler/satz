@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 stage=${1-all}
-case $stage in all|build|rust|web|e2e) ;; *) echo "unknown stage: $stage (all, build, rust, web or e2e)" >&2; exit 2 ;; esac
-run() { [ "$stage" = all ] || [ "$stage" = "$1" ] || { [ "$stage" = build ] && [ "$1" != e2e ]; }; }
+case $stage in all|build|rust|web|e2e|shots) ;; *) echo "unknown stage: $stage (all, build, rust, web, e2e or shots)" >&2; exit 2 ;; esac
+run() { [ "$stage" = all ] || [ "$stage" = "$1" ] || { [ "$stage" = build ] && [ "$1" != e2e ] && [ "$1" != shots ]; }; }
 if run rust; then
   ! grep -rnE '(^|\s)(//|/\*)(\s|$)' engine/src web/src web/e2e web/lint web/shots web/*.ts web/*.js --include=*.rs --include=*.ts --include=*.tsx --include=*.js --include=*.css --exclude-dir=engine --exclude-dir=engine-io || { echo "comments are not allowed" >&2; exit 1; }
   ! grep -nE '(^|\s)#(\s|$)' check flake.nix Cargo.toml engine/Cargo.toml .github/workflows/*.yml || { echo "comments are not allowed" >&2; exit 1; }
@@ -51,12 +51,13 @@ if run web; then
   pnpm test
   pnpm build
 fi
-if run e2e; then
+if run e2e || run shots; then
   [ -f dist/index.html ] || { echo "web/dist is missing; run ./check build first" >&2; exit 1; }
   if [ -z "${CI-}" ] && [ -n "$(find src index.html public sw.js vite.config.ts package.json -newer dist/index.html -type f -print -quit)" ]; then
     [ "$(cat src/engine/key 2>/dev/null)" = "$(cd .. && wasm_key)" ] || { echo "web/dist is older than the sources and the engine changed since its wasm was built; run ./check build first" >&2; exit 1; }
     pnpm build
   fi
   export PORT=${PORT:-$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})")}
-  pnpm e2e "${@:2}"
+  if run e2e; then pnpm e2e "${@:2}"; fi
+  if run shots; then pnpm e2e -c shots --project=light --project='light audit' ${SHARD:+--shard="$SHARD"} "${@:2}"; fi
 fi

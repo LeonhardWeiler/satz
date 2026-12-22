@@ -103,8 +103,9 @@ export async function place(page: Page, file: { name: string; mimeType: string; 
 export async function drawn(page: Page) {
   const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   await frames()
-  if (await page.locator('canvas[data-decoding]').count()) {
-    await page.waitForFunction(() => !document.querySelector('canvas[data-decoding]'))
+  const decoding = page.locator('.stage:not([inert]) canvas[data-decoding]')
+  if (await decoding.count()) {
+    await expect(decoding).toHaveCount(0)
     await frames()
   }
 }
