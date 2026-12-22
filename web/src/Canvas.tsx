@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { matches, REDUCED_MOTION } from './media'
-import { CLIP, MM, bounds, ends, insertion, timed, useEditor, type Editor, type Point, type Tool } from './editor'
+import { CLIP, MM, RUNS, bounds, ends, insertion, timed, useEditor, type Editor, type Point, type Tool } from './editor'
 import type { Container, NewKind, Node, Page, TextNode } from './model'
 import { radii, rounded } from './model'
 import { penPath } from './pen'
@@ -13,6 +13,7 @@ import { length, settings, subscribeSettings, UNITS } from './settings'
 import { guides, measure, snap, targets, type Guide, type Lines, type Measure } from './snap'
 import { curved, nearest as nearestSegment, remove, shift, smooth, split, type At, type Contour, type Knot } from './vector'
 import { handleTextKey, insert, select, wordAt } from './textEdit'
+import type { Run } from './types'
 import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
 import { isCell, selectedCells } from './cells'
@@ -1515,17 +1516,19 @@ export function Canvas({ editor }: { editor: Editor }) {
               insert(editor, e.data)
             }}
             onCopy={(e) => {
-              e.clipboardData.setData('text/plain', editor.selectedText())
+              editor.copyText(e.clipboardData)
               e.preventDefault()
             }}
             onCut={(e) => {
-              e.clipboardData.setData('text/plain', editor.selectedText())
+              editor.copyText(e.clipboardData)
               insert(editor, '')
               e.preventDefault()
             }}
             onPaste={(e) => {
               const clip = e.clipboardData.getData(CLIP)
+              const runs = e.clipboardData.getData(RUNS)
               if (clip) editor.paste(clip)
+              else if (runs) insert(editor, JSON.parse(runs) as Run[])
               else insert(editor, e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'))
               e.preventDefault()
             }}

@@ -1,7 +1,7 @@
 import type { Editor } from './editor'
 import type { Span, TextNode, TextProps, Typeface } from './model'
 import { tab } from './cells'
-import type { Restyle, TextAlign, TextDecoration } from './types'
+import type { Restyle, Run, TextAlign, TextDecoration } from './types'
 
 export const PAGE_NUMBER = '\u0018'
 export const DATE = '\u0019'
@@ -44,15 +44,15 @@ export function wordAt(text: string, i: number): [number, number] {
   return [i, i]
 }
 
-export function insert(editor: Editor, text: string) {
+export function insert(editor: Editor, text: string | Run[]) {
   const e = editor.editing
   if (!e) return
   const [a, b] = range(e)
-  if (!text && a === b) return
+  if (!text.length && a === b) return
   editor.beginTyping()
   const length = () => editor.storyOf(editor.nodes.get(e.id)!.node as TextNode).text.length
   const before = length()
-  editor.apply({ type: 'editText', id: e.id, range: [a, b], text })
+  editor.apply(typeof text === 'string' ? { type: 'editText', id: e.id, range: [a, b], text } : { type: 'pasteText', id: e.id, range: [a, b], runs: text })
   const at = b + length() - before
   editor.set({ editing: { id: e.id, anchor: at, focus: at } })
 }

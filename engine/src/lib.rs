@@ -62,7 +62,7 @@ impl From<error::Error> for JsValue {
 }
 
 #[wasm_bindgen(typescript_custom_section)]
-const TYPES: &str = r#"import type { Changes, Color, ColorMode, Command, ImageInfo, Lang, Process, Scope, Typeface, Version } from "../types";"#;
+const TYPES: &str = r#"import type { Changes, Color, ColorMode, Command, ImageInfo, Lang, Process, Run, Scope, Typeface, Version } from "../types";"#;
 
 #[cfg(not(feature = "worker"))]
 #[wasm_bindgen]
@@ -284,6 +284,11 @@ impl Engine {
 
     pub fn clip(&self) -> Vec<u8> {
         self.settled().clip_out()
+    }
+
+    #[wasm_bindgen(js_name = copyText, unchecked_return_type = "Run[]")]
+    pub fn copy_text(&self, id: &str, a: u32, b: u32) -> Result<JsValue, JsValue> {
+        js(&self.settled().copy_text(id, [a, b].map(|i| i as usize))?)
     }
 
     #[wasm_bindgen(js_name = takeClip)]

@@ -177,8 +177,8 @@ impl Fuzz {
             "text" if cmd == "anchor" => "text",
             "parent" => self.pick(&["pages", "masters", "children"]),
             "id" | "ids" | "above" => match cmd {
-                "setText" | "editText" | "format" | "toc" | "thread" | "threadBefore"
-                | "unthread" | "replaceAll" | "restyle" => "text",
+                "setText" | "editText" | "pasteText" | "format" | "toc" | "thread"
+                | "threadBefore" | "unthread" | "replaceAll" | "restyle" => "text",
                 "tableInsert" | "tableDelete" | "mergeCells" | "splitCell" => "cell",
                 "sizeTable" => self.pick(&["cell", "table"]),
                 "fitImage" => "ppi",

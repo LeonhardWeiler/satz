@@ -63,8 +63,8 @@ pub use align::Alignment;
 pub use anchor::Anchoring;
 use anchor::*;
 pub use changes::changes;
-pub use clipboard::Caret;
 use clipboard::*;
+pub use clipboard::{Caret, Run};
 pub use draw::*;
 pub use names::Name;
 use pages::*;
@@ -158,6 +158,11 @@ pub enum Command {
         id: String,
         range: [usize; 2],
         text: String,
+    },
+    PasteText {
+        id: String,
+        range: [usize; 2],
+        runs: Vec<Run>,
     },
     ReplaceAll {
         ranges: Vec<Caret>,
@@ -1861,6 +1866,9 @@ impl Doc {
             Command::EditText { id, range, text } => {
                 self.edit_text(&id, range, &story::clean(&text))
             }
+            Command::PasteText { id, range, runs } => {
+                self.paste_text(&id, range, runs).map(|()| vec![])
+            }
             Command::ReplaceAll { ranges, text } => self.replace_all(&ranges, &story::clean(&text)),
             Command::Format { id, range, props } => self.format(&id, range, &props),
             Command::Restyle { ids, range, change } => self.restyle(&ids, range, &change),
@@ -2110,6 +2118,9 @@ impl Doc {
             }
             self.place_anchored(&self.heads())?;
             assert_eq!(self.doc.get_pending_txn_len(), 0, "a page left out lays out otherwise");
+        }
+        if history || !self.pending.borrow().is_empty() {
+            self.tocs.take();
         }
         self.palette.replace(Some(palette));
         let flows = self.flow_all(reach.as_ref());
