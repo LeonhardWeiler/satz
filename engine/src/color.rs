@@ -355,6 +355,9 @@ fn cms() -> Rc<Cms> {
 }
 
 pub fn check_profile(icc: &[u8]) -> Res<()> {
+    if cms().icc == icc {
+        return Ok(());
+    }
     Cms::new(icc).map(|_| ())
 }
 

@@ -37,6 +37,8 @@ pub enum Error {
     NothingToMask,
     #[error("not a Satz document")]
     NotSatz,
+    #[error("it has a {what} this version of Satz cannot read")]
+    Unreadable { what: &'static str },
     #[error("a version is previewed")]
     Previewing,
     #[error("props are not a map")]

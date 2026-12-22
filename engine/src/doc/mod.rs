@@ -98,6 +98,24 @@ pub struct Settings {
     pub link_images: Option<bool>,
 }
 
+impl Settings {
+    fn check(&self) -> Res<()> {
+        if self.raster_ppi.is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi)) {
+            return Err(Error::RasterPpi);
+        }
+        if self.image_ppi.is_some_and(|ppi| ppi != 0.0 && !(72.0..=2400.0).contains(&ppi)) {
+            return Err(Error::ImagePpi);
+        }
+        if self.jpeg_quality.is_some_and(|q| q > 100) {
+            return Err(Error::JpegQuality);
+        }
+        if self.ink_limit.is_some_and(|l| !(200.0..=400.0).contains(&l)) {
+            return Err(Error::InkLimit);
+        }
+        Ok(())
+    }
+}
+
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -1625,10 +1643,38 @@ impl Doc {
                 }
             }
         }
-        match self.doc.get_list("textStyles").get_deep_value() {
-            LoroValue::List(l) => l.iter().try_for_each(text),
-            _ => Ok(()),
+        self.check_list("swatches", Swatch::check)?;
+        self.check_list("collections", |c: &Collection| {
+            let what = singular("collections");
+            (!c.modes.is_empty()).then_some(()).ok_or(Error::Unreadable { what })
+        })?;
+        self.check_list("variables", |v: &Variable| {
+            v.values.values().try_for_each(palette::check_value)
+        })?;
+        self.check_list("textStyles", |_: &TextStyle| Ok(()))?;
+        if let LoroValue::List(l) = self.doc.get_list("textStyles").get_deep_value() {
+            l.iter().try_for_each(text)?;
         }
+        let settings = self.doc.get_map("document");
+        typed::<Settings>(settings.get_deep_value())
+            .map_err(|_| Error::Unreadable { what: "setting" })?
+            .check()?;
+        match value(&settings, "profile") {
+            Some(LoroValue::Binary(b)) => color::check_profile(&b).ok(),
+            Some(_) => None,
+            None => Some(()),
+        }
+        .ok_or(Error::Unreadable { what: "profile" })
+    }
+
+    fn check_list<T: DeserializeOwned>(
+        &self,
+        name: &'static str,
+        check: impl Fn(&T) -> Res<()>,
+    ) -> Res<()> {
+        let unreadable = |_| Error::Unreadable { what: singular(name) };
+        let all: Vec<T> = typed(self.doc.get_list(name).get_deep_value()).map_err(unreadable)?;
+        all.iter().try_for_each(check)
     }
 
     #[cfg(test)]
