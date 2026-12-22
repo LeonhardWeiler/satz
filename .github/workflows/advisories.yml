@@ -1,0 +1,22 @@
+name: advisories
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  pull_request:
+    paths: [Cargo.lock, web/pnpm-lock.yaml, .github/workflows/advisories.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
+      - run: nix develop .#rust -c cargo deny check -D warnings advisories
+      - if: always()
+        run: nix develop .#web -c pnpm -C web audit

@@ -1034,6 +1034,8 @@ fn typed<T: DeserializeOwned>(v: LoroValue) -> Res<T> {
     T::deserialize(De(v)).map_err(err)
 }
 
+const RAW_JSON: &str = "$serde_json::private::RawValue";
+
 struct De(LoroValue);
 
 impl IntoDeserializer<'_, DeError> for De {
@@ -1058,7 +1060,7 @@ impl<'de> Deserializer<'de> for De {
             LoroValue::String(s) => v.visit_str(&s),
             LoroValue::List(l) => v.visit_seq(SeqDeserializer::new(l.iter().cloned().map(De))),
             LoroValue::Map(m) => v.visit_map(MapDeserializer::new(
-                m.iter().map(|(k, x)| (k.as_str(), De(x.clone()))),
+                m.iter().filter(|(k, _)| *k != RAW_JSON).map(|(k, x)| (k.as_str(), De(x.clone()))),
             )),
         }
     }

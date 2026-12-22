@@ -15,6 +15,7 @@ Its wrapper moves a build script's `OUT_DIR` to `~/.cache/satz/out/<hash>`, so t
 cache keys match across worktrees. `./check web` takes the wasm from `~/.cache/satz` while the
 files hashed by its key in `check` are unchanged; a file the engine includes from elsewhere
 belongs in that key.
+Advisories and yanked crates are checked weekly and when a lockfile changes, in a workflow of its own, so a new advisory blocks no other PR.
 CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files by their seconds in `web/e2e/seconds.json`;
 `tools/e2e-seconds [run]` measures them again from a CI run, worth it when a spec file is added or grows.
 `cargo test --profile fuzz --lib fuzz` sends random commands without debug assertions, as the released engine runs;

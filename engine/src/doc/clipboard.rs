@@ -251,6 +251,23 @@ mod tests {
     }
 
     #[test]
+    fn copying_beside_a_swatch_with_deeply_nested_json_does_not_panic() {
+        use serde_json::{Value as J, json};
+        let raw = |v: &J| json!({ "$serde_json::private::RawValue": v.to_string() });
+        let deep = |v: J| (0..100).fold(v, |v, _| json!([v]));
+        let half = raw(&deep(json!(1)));
+        for nested in [half.clone(), raw(&deep(half.clone())), deep(half)] {
+            let (mut d, p) = empty();
+            let r = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+            let m = d.doc.get_list("swatches").insert_container(0, LoroMap::new()).unwrap();
+            m.insert("x", loro(nested).unwrap()).unwrap();
+            let Ok(mut d) = Doc::load(&d.save()) else { continue };
+            d.apply(Command::Copy { ids: vec![r] }).unwrap();
+            d.clip_out();
+        }
+    }
+
+    #[test]
     fn layers_pasted_into_text_replace_the_selected_range_in_order() {
         let (mut d, p) = empty();
         let t = fixed_text(&mut d, &p, [0.0, 0.0, 300.0, 300.0]);
