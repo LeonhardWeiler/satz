@@ -120,17 +120,20 @@ impl Inks {
         self.totals().collect()
     }
 
-    pub fn image(&self, on: u32, limit: f32, over: bool, gamut: bool) -> Vec<u8> {
+    #[expect(clippy::needless_pass_by_value, reason = "wasm-bindgen exports take owned arguments")]
+    pub fn image(&self, on: u32, off: Vec<String>, limit: f32, over: bool, gamut: bool) -> Vec<u8> {
         let n = self.gamut.len();
-        let spots = (4..self.plates.len()).all(|p| on & 1 << p != 0);
+        let shown: Vec<bool> = (0..4)
+            .map(|p| on & 1 << p != 0)
+            .chain(self.spots.iter().map(|s| !off.contains(&s.0)))
+            .collect();
+        let spots = shown.iter().skip(4).all(|&s| s);
         let mut out = vec![0u8; n * 4];
         if !spots {
             let cmyk: Vec<u8> = (0..n)
                 .flat_map(|i| {
                     let mut c = [0.0f32; 4];
-                    for (p, plate) in
-                        self.plates.iter().enumerate().filter(|(p, _)| on & 1 << p != 0)
-                    {
+                    for (p, plate) in self.plates.iter().enumerate().filter(|(p, _)| shown[*p]) {
                         let v = unit(plate[i]);
                         let alt = if p < 4 {
                             std::array::from_fn(|k| if k == p { 1.0 } else { 0.0 })

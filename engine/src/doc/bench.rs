@@ -71,7 +71,7 @@ fn bench() {
         });
         let i = d.inks(&page, ppi).unwrap();
         let image = median(5, || {
-            i.image(0b0101, 300.0, true, true);
+            i.image(0b0101, vec![], 300.0, true, true);
         });
         let [a, b] = [inks, image].map(|t| t.as_secs_f64() * 1e3);
         println!("inks at {ppi} ppi {a:.1} ms, image {b:.1} ms");

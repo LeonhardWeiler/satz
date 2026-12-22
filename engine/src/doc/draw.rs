@@ -2010,14 +2010,16 @@ mod tests {
         let coverage = inks.coverage();
         assert!((coverage[at(0.0, 0.0)] - 150.0).abs() < 1.0);
         assert!((coverage[at(0.0, 144.0)] - 50.0).abs() < 1.0);
-        let image = inks.image(0b11111, 120.0, true, true);
+        let image = inks.image(0b1111, vec![], 120.0, true, true);
         assert_eq!(image[at(0.0, 0.0) * 4..][..4], [204, 47, 131, 255]);
         assert_ne!(image[at(144.0, 0.0) * 4 + 3], 0);
         assert_eq!(image[at(0.0, 144.0) * 4 + 3], 0);
-        let black = inks.image(0b01000, 400.0, false, false);
+        let black = inks.image(0b1000, vec!["Orange".into()], 400.0, false, false);
         let [r, g, b, _] = black[at(0.0, 0.0) * 4..][..4] else { unreachable!() };
         assert!(r < 80 && g < 80 && b < 80);
         assert!(black[at(0.0, 144.0) * 4] > 240);
+        let orange = inks.image(0b1000, vec!["Other".into()], 400.0, false, false);
+        assert_eq!(orange[at(0.0, 144.0) * 4 + 3], 0);
     }
 
     #[test]

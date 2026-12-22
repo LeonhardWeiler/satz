@@ -42,7 +42,7 @@ async function exported(out: Out, jobs: Uint8Array[], names: string[], files: Ui
   return only && !rest.length ? only : zip(names, images, date)
 }
 
-function previewed({ pages: shown, ppi, on, limit, over, gamut }: Preview, printed: Printed[]): Previewed {
+function previewed({ pages: shown, ppi, on, off, limit, over, gamut }: Preview, printed: Printed[]): Previewed {
   const max = new Map<string, number>()
   let highest = 0
   for (const p of printed.map((p) => pageOf(p, ppi))) {
@@ -55,14 +55,12 @@ function previewed({ pages: shown, ppi, on, limit, over, gamut }: Preview, print
     p.inks = undefined
     if (!printed.some((q) => q.id === id)) pages.delete(id)
   }
-  const spots = [...max.keys()].slice(4)
   const sheets = shown.map((id): Sheet => {
     const p = pages.get(id)!
     const i = (p.inks ??= inks(p.job, ppi)!)
-    const mask = [0, 1, 2, 3, ...p.names.slice(4).map((n) => 4 + spots.indexOf(n))].reduce((m, b, k) => (on & (1 << b) ? m | (1 << k) : m), 0)
-    return { page: id, width: i.width, height: i.height, image: i.image(mask, limit, over, gamut), coverage: i.coverage() }
+    return { page: id, width: i.width, height: i.height, image: i.image(on, off, limit, over, gamut), coverage: i.coverage() }
   })
-  return { ppi, sheets, spots, max: [...max.values()], highest }
+  return { ppi, sheets, spots: [...max.keys()].slice(4), max: [...max.values()], highest }
 }
 
 onmessage = async ({ data }: MessageEvent<Request>) => {
