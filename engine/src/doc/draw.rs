@@ -326,7 +326,14 @@ pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
         } else {
             let was = (was.get(p.id.as_str()))
                 .filter(|&&(q, t)| t == trim && (q.height, q.bleed) == (p.height, p.bleed));
-            for (i, n) in p.children.iter().enumerate() {
+            let was =
+                was.filter(|(q, _)| !p.children.iter().chain(&q.children).any(|n| n.style.mask));
+            let area = Area {
+                trim,
+                seen: [f64::NEG_INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::INFINITY],
+                turn: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            };
+            for (i, (n, area)) in areas(&p.children, Some(area)).enumerate() {
                 match was.and_then(|(q, _)| same_layer(&q.children, i, &n.id)) {
                     Some(o) if Rc::ptr_eq(o, n) || o == n => {
                         let mut ids = HashSet::new();
@@ -336,7 +343,7 @@ pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
                             old.filter(|i| ids.contains(i.layer.as_str())).copied().cloned(),
                         );
                     }
-                    _ => visit(n, p, Some(trim), snap, &mut out),
+                    _ => visit(n, p, area, snap, &mut out),
                 }
             }
         }
@@ -381,13 +388,57 @@ fn trims(snap: &Snapshot) -> Vec<(&Rc<Page>, [f64; 2])> {
     pages.chain(masters).collect()
 }
 
-pub(super) fn visit(
-    n: &Node,
-    p: &Page,
-    trim: Option<[f64; 2]>,
-    snap: &Snapshot,
-    out: &mut Vec<Issue>,
-) {
+#[derive(Clone, Copy)]
+struct Area {
+    trim: [f64; 2],
+    seen: [f64; 4],
+    turn: [f64; 6],
+}
+
+fn cut([a, b, c, d]: [f64; 4], [x, y, w, h]: [f64; 4]) -> [f64; 4] {
+    [a.max(x), b.max(y), c.min(x + w), d.min(y + h)]
+}
+
+fn areas(
+    nodes: &[Rc<Node>],
+    area: Option<Area>,
+) -> impl Iterator<Item = (&Rc<Node>, Option<Area>)> {
+    let masks: Vec<(usize, [f64; 4])> = (nodes.iter().enumerate())
+        .filter(|(_, n)| n.style.mask && !n.hidden)
+        .map(|(i, n)| (i, n.bounds))
+        .collect();
+    nodes.iter().enumerate().map(move |(i, n)| {
+        let area = area.filter(|_| !n.style.mask).map(|a| Area {
+            seen: masks.iter().filter(|m| m.0 > i).fold(a.seen, |s, m| cut(s, m.1)),
+            ..a
+        });
+        (n, area)
+    })
+}
+
+fn printed(n: &Node, turn: [f64; 6]) -> Option<[f64; 4]> {
+    let boxes: Vec<[f64; 4]> = match &n.kind {
+        Kind::Text { placed, .. } => (placed.geometry.iter())
+            .map(|l| {
+                let (x0, x1) =
+                    (l.stops.iter()).fold((l.right, l.left), |(a, b), s| (a.min(s.1), b.max(s.1)));
+                [x0, l.top, x1.min(l.right), l.bottom].map(f64::from)
+            })
+            .filter(|l| l[2] > l[0])
+            .collect(),
+        Kind::Shape(_) | Kind::Frame { .. }
+            if n.style.fills.iter().chain(&n.style.strokes).any(|f| f.visible) =>
+        {
+            vec![[n.x, n.y, n.x + n.w, n.y + n.h]]
+        }
+        _ => vec![],
+    };
+    let corners = boxes.iter().flat_map(|&[l, t, r, b]| [[l, t], [r, t], [l, b], [r, b]]);
+    let points = corners.map(|p| geom::apply(turn, p)).map(|[x, y]| [x, y, 0.0, 0.0]);
+    (!boxes.is_empty()).then(|| union(points))
+}
+
+fn visit(n: &Node, p: &Page, area: Option<Area>, snap: &Snapshot, out: &mut Vec<Issue>) {
     if n.hidden {
         return;
     }
@@ -433,15 +484,21 @@ pub(super) fn visit(
         Kind::Group { children: c } | Kind::Frame { children: c, .. } => children = c,
         Kind::Shape(_) => {}
     }
-    let [x, y, w, h] = n.bounds;
-    if let Some([x0, x1]) = trim
-        && !matches!(n.kind, Kind::Text { .. })
-        && x < x1
-        && x + w > x0
-        && y < p.height
-        && y + h > 0.0
+    let area = area.map(|a| Area {
+        turn: geom::then(geom::rotation(n.rotation, [n.x, n.y, n.w, n.h]), a.turn),
+        ..a
+    });
+    if let Some(Area { trim: [x0, x1], seen, turn }) = area
+        && let Some(own) = printed(n, turn)
+        && let [left, top, right, bottom] = cut(seen, own)
+        && left <= right
+        && top <= bottom
+        && left < x1
+        && right > x0
+        && top < p.height
+        && bottom > 0.0
     {
-        let insets = [x - x0, x1 - x - w, y, p.height - y - h];
+        let insets = [left - x0, x1 - right, top, p.height - bottom];
         let near = insets.iter().copied().filter(|d| (0.01..SAFE - 0.01).contains(d));
         if insets.iter().any(|&d| d < 0.01 && d > 0.01 - p.bleed) {
             problems.push(Problem::ShortOfBleed);
@@ -487,8 +544,12 @@ pub(super) fn visit(
         name: n.name.clone(),
         problem,
     }));
-    for c in children {
-        visit(c, p, None, snap, out);
+    let inside = area.map(|a| match n.kind {
+        Kind::Frame { clip: true, .. } => Area { seen: cut(a.seen, n.bounds), ..a },
+        _ => a,
+    });
+    for (c, area) in areas(children, inside) {
+        visit(c, p, area, snap, out);
     }
 }
 
@@ -1891,7 +1952,7 @@ mod tests {
         let short = create(&mut d, &p, NewKind::Rect, [0.0, 50.0, 20.0, 20.0]);
         let inside = create(&mut d, &p, NewKind::Rect, [20.0, 100.0, 20.0, 20.0]);
         create(&mut d, &p, NewKind::Rect, [w + 50.0, h - 20.0, 20.0, 20.0]);
-        let t = fixed_text(&mut d, &p, [0.0, 200.0, 40.0, 12.0]);
+        let t = fixed_text(&mut d, &p, [20.0, 200.0, 40.0, 12.0]);
         set_text(&mut d, &t, SAMPLE);
         let gone = Typeface {
             name: "Gone Sans".into(),
@@ -1935,7 +1996,7 @@ mod tests {
     #[test]
     fn pasted_line_breaks_break_lines_and_glyphs_the_font_lacks_are_a_problem() {
         let (mut d, p) = empty();
-        let t = fixed_text(&mut d, &p, [0.0, 0.0, 400.0, 400.0]);
+        let t = fixed_text(&mut d, &p, [20.0, 20.0, 400.0, 400.0]);
         set_text(&mut d, &t, "a\r\nb\u{2028}c\u{b}d\u{0}\te\u{18}");
         let content = |d: &Doc| match &page(d).children[0].kind {
             Kind::Text { content, .. } => content.text.clone(),
@@ -2152,5 +2213,51 @@ mod tests {
         create(&mut d, &left, NewKind::Rect, [-b, -b, w + b, h + 2.0 * b]);
         let top = create(&mut d, &left, NewKind::Rect, [w - 10.0, 0.0, 20.0, 10.0]);
         assert_eq!(problems(&d), [(top, Problem::ShortOfBleed)]);
+    }
+
+    #[test]
+    fn preflight_checks_the_bleed_of_what_prints_in_groups_frames_masks_and_texts() {
+        let (mut d, p) = empty();
+        facing(&mut d, false);
+        let Page { width: w, height: h, bleed: b, .. } = *page(&d);
+        let full = [-b, -b, w + 2.0 * b, h + 2.0 * b];
+        let near = |id: &String| (id.clone(), Problem::NearTrim { distance: 3.0 });
+        let short = |id: &String| (id.clone(), Problem::ShortOfBleed);
+
+        let back = create(&mut d, &p, NewKind::Rect, full);
+        let ends = create(&mut d, &p, NewKind::Rect, [0.0, 50.0, 20.0, 20.0]);
+        let close = create(&mut d, &p, NewKind::Rect, [3.0, 100.0, 20.0, 20.0]);
+        let loose = problems(&d);
+        assert_eq!(loose, [short(&ends), near(&close)]);
+        let ids = vec![back, ends, close];
+        let g = d.apply(Command::Group { ids, frame: false }).unwrap().remove(0);
+        assert_eq!(problems(&d), loose);
+        d.apply(Command::Delete { ids: vec![g] }).unwrap();
+
+        let f = create(&mut d, &p, NewKind::Frame, [3.0, 50.0, 60.0, 60.0]);
+        set(&mut d, &f, Props { fills: Some(vec![]), clip: Some(true), ..Props::default() });
+        let inner = create(&mut d, &f, NewKind::Rect, [-b, 60.0, 40.0, 20.0]);
+        assert_eq!(problems(&d), [near(&inner)]);
+        set(&mut d, &f, Props { clip: Some(false), ..Props::default() });
+        assert_eq!(problems(&d), []);
+        d.apply(Command::Delete { ids: vec![f] }).unwrap();
+
+        let art = create(&mut d, &p, NewKind::Rect, [0.0, 50.0, 60.0, 20.0]);
+        let m = create(&mut d, &p, NewKind::Rect, [20.0, 50.0, 20.0, 20.0]);
+        assert_eq!(problems(&d), [short(&art)]);
+        d.apply(Command::Mask { ids: vec![m.clone()] }).unwrap();
+        assert_eq!(problems(&d), []);
+        set_frame(&mut d, &m, [3.0, 50.0, 20.0, 20.0]);
+        assert_eq!(problems(&d), [near(&art)]);
+        d.apply(Command::Delete { ids: vec![art, m] }).unwrap();
+
+        let t = fixed_text(&mut d, &p, [3.0, 200.0, 100.0, 40.0]);
+        assert_eq!(problems(&d), []);
+        set_text(&mut d, &t, "word");
+        assert_eq!(problems(&d), [near(&t)]);
+        set_frame(&mut d, &t, [-1.0, 200.0, 100.0, 40.0]);
+        assert_eq!(problems(&d), [short(&t)]);
+        set_frame(&mut d, &t, [w - 90.0, 200.0, 100.0, 40.0]);
+        assert_eq!(problems(&d), []);
     }
 }
