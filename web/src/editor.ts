@@ -250,6 +250,11 @@ export class Editor {
     this.layOutRest()
   }
 
+  merge(bytes: Uint8Array, updates: Uint8Array[], file: Editor['file'], dirty: boolean) {
+    if (this.version) this.preview(null)
+    if (!this.change(() => this.engine.merge(bytes, updates))) this.saved(file, dirty ? '' : this.engine.version())
+  }
+
   private resting: ReturnType<typeof setTimeout> | undefined
 
   private layOutAll() {

@@ -103,6 +103,25 @@ test('a second tab does not autosave, warns before it closes with edits and auto
   await autosaved(other)
 })
 
+test('a tab that takes over autosave keeps what the first tab saved after it opened the project, and its own edits', async ({ page, context }) => {
+  await addPage(page)
+  await autosaved(page)
+  const other = await context.newPage()
+  await other.setViewportSize({ width: 1448, height: 1160 })
+  await other.goto(page.url())
+  await pageCount(other, 2)
+  await page.bringToFront()
+  await addPage(page)
+  await autosaved(page)
+  await other.bringToFront()
+  await addPage(other)
+  await page.close()
+  await pageCount(other, 4)
+  await autosaved(other)
+  await other.reload()
+  await pageCount(other, 4)
+})
+
 test('a reloaded document has nothing to undo', async ({ page }) => {
   await addPage(page)
   await autosaved(page)

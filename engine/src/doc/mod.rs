@@ -1529,6 +1529,59 @@ impl Doc {
             return Ok(());
         }
         self.doc.import(bytes)?;
+        self.imported()
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "updates come from this document's own autosave, opened by Doc::open"
+    )]
+    pub fn merge(&mut self, bytes: &[u8], updates: &[Vec<u8>]) -> Res<bool> {
+        let theirs = Doc::open(bytes, updates)?;
+        let (vv, saved) = (self.doc.oplog_vv(), theirs.doc.oplog_vv());
+        let mut entries = theirs.palette_entries();
+        entries.extend(self.palette_entries());
+        self.doc.import(&theirs.doc.export(ExportMode::updates_owned(vv.clone())).map_err(err)?)?;
+        self.keep_used(entries)?;
+        self.imported()?;
+        Ok(!saved.includes_vv(&vv))
+    }
+
+    fn palette_entries(&self) -> BTreeMap<String, (&'static str, serde_json::Value)> {
+        ["swatches", "collections", "variables", "textStyles"]
+            .into_iter()
+            .flat_map(|name| {
+                self.list::<serde_json::Value>(name).into_iter().map(move |v| (name, v))
+            })
+            .map(|(name, v)| (v["id"].to_string(), (name, v)))
+            .collect()
+    }
+
+    fn keep_used(&self, mut lost: BTreeMap<String, (&'static str, serde_json::Value)>) -> Res<()> {
+        let now = self.palette_entries();
+        lost.retain(|id, _| !now.contains_key(id));
+        let mut used: String = now.values().map(|(_, v)| v.to_string()).collect();
+        self.each(|n, _| {
+            if value(&self.meta(n), MASTER).is_some() && self.master_of(n).is_none() {
+                self.leave_master(n)?;
+                self.meta(n).delete(MASTER)?;
+            }
+            used += &serde_json::to_string(&self.meta(n).get_deep_value())?;
+            if let Ok(t) = self.own_text(n) {
+                used += &serde_json::to_string(&t.get_richtext_value())?;
+            }
+            Ok(())
+        })?;
+        while let Some(id) = lost.keys().find(|id| used.contains(*id)).cloned() {
+            let (name, v) = lost.remove(&id).unwrap();
+            used += &v.to_string();
+            self.put(name, None, v)?;
+        }
+        Ok(())
+    }
+
+    fn imported(&mut self) -> Res<()> {
+        self.spares.take();
         self.register_images()?;
         self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
         self.finish(vec![], false)?;
@@ -2391,6 +2444,7 @@ impl Doc {
                     .and_then(|t| self.tree.children(t))
                     .unwrap_or_default()
                     .into_iter()
+                    .filter(|c| c.peer == self.doc.peer_id())
                     .filter(|&c| self.meta(c).is_empty() && self.tree.children_num(c) == Some(0))
                     .collect(),
             );
