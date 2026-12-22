@@ -4,7 +4,7 @@ import init, { Engine } from './engine/engine'
 import { App } from './App'
 import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
-import { openProject, show, storedFonts, takeOver, warm } from './file'
+import { openProject, show, storedFonts, takeOver, upgrade, warm } from './file'
 import { followBrowser } from './settings'
 
 followBrowser()
@@ -24,6 +24,7 @@ const notice = (title: string, text: string, reload = false) =>
 if (!document.createElement('canvas').getContext('webgl2')) {
   notice('WebGL 2 is not available', 'Satz needs WebGL 2 for the print colour preview and image adjustments. Turn on hardware acceleration in your browser settings, or open Satz in a current Chrome or Firefox.')
 } else {
+  upgrade.waits = () => notice('Satz was updated', 'Another tab still uses the version before. Close the other Satz tabs to go on; save documents marked "Not autosaving" first.')
   try {
     const [, fonts, alone] = await Promise.all([
       init(),
@@ -44,6 +45,10 @@ if (!document.createElement('canvas').getContext('webgl2')) {
       editor.set({ autosaves: false })
     }
     onTrap(() => queueMicrotask(stop))
+    upgrade.wanted = () => {
+      editor.set({ autosaves: false })
+      editor.fail('Satz was updated in another tab. This tab no longer autosaves; save the file with Ctrl+S or reload the page.')
+    }
     let midnight: ReturnType<typeof setTimeout> | undefined
     const day = () => {
       const now = new Date()

@@ -143,6 +143,40 @@ test('the first autosave asks the browser to keep the projects, and the projects
   await expect(note).toHaveCount(0)
 })
 
+const openDb = (page: Page, version: number) =>
+  page.evaluate(
+    (version) =>
+      new Promise<void>((done, fail) => {
+        const r = indexedDB.open('satz', version)
+        r.onsuccess = () => done()
+        r.onerror = () => fail(r.error!)
+      }),
+    version,
+  )
+
+test('a tab lets a newer version upgrade the database, saves its edits before and says it no longer autosaves', async ({ page, context }) => {
+  await autosaved(page, false)
+  const newer = await context.newPage()
+  await newer.goto('/favicon.svg')
+  await addPage(page)
+  await openDb(newer, 5)
+  await expect(page.getByText('Satz was updated in another tab')).toBeVisible()
+  await expect(page.getByText('Not autosaving')).toBeVisible()
+  await autosaved(page)
+})
+
+test('a start that waits for a tab with an older database says so and goes on once that tab closes', async ({ page, context }) => {
+  const older = await context.newPage()
+  await older.goto('/favicon.svg')
+  await page.goto('about:blank')
+  await older.evaluate(() => void indexedDB.deleteDatabase('satz'))
+  await openDb(older, 3)
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Close the other Satz tabs')
+  await older.close()
+  await expect(page.getByRole('dialog', { name: 'Projects' })).toBeVisible()
+})
+
 test('a reloaded document has nothing to undo', async ({ page }) => {
   await addPage(page)
   await autosaved(page)
