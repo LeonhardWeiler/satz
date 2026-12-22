@@ -23,13 +23,17 @@ test('a field takes expressions with units, steps with the arrow keys, reverts o
   await x.press('Alt+ArrowDown')
   await expect(x).toHaveValue('30.9')
 
+  await x.fill('50')
+  await x.press('ArrowUp')
+  await expect(x).toHaveValue('51')
+
   await x.fill('77')
   await x.press('Escape')
-  await expect(x).toHaveValue('30.9')
+  await expect(x).toHaveValue('51')
 
   await x.fill('2 +')
   await x.press('Enter')
-  await expect(x).toHaveValue('30.9')
+  await expect(x).toHaveValue('51')
   await expect(x).toHaveAttribute('aria-invalid', 'true')
   await expect(panel.locator('.field.bad')).toHaveAttribute('title', /not a number/)
 })

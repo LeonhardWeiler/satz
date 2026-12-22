@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { marqueed, pick, span } from './select'
+import { marqueed, pick, span, step } from './select'
 import { rect as box } from './handles'
 import type { Layout, Node, Style } from './model'
 
@@ -93,6 +93,16 @@ test('shift click fills up to a layer before or after the selection and drops th
   expect(sorted(span(list, ['x', '1', '3'], '5'))).toEqual(['1', '3', '4', '5', 'x'])
   expect(span(list, ['3'], '5')?.at(-1)).toBe('5')
   expect(span(list, ['x'], '5')).toBeNull()
+})
+
+test('a step grows the selection away from its start and shrinks it back', () => {
+  const list = ['0', '1', '2', '3', '4']
+  expect(step(list, ['2'], '2', '3')).toEqual(['2', '3'])
+  expect(step(list, ['2', '3'], '3', '2')).toEqual(['2'])
+  expect(step(list, ['2', '1', '0'], '0', '1')).toEqual(['2', '1'])
+  expect(step(list, ['0'], '2', '3')).toEqual(['0', '1', '2', '3'])
+  expect(step(list, ['0'], '0', '0')).toEqual(['0'])
+  expect(step(list, [], '0', '1')).toEqual(['1'])
 })
 
 test('a marquee picks by the rotated outline and inside the parent it starts in', () => {

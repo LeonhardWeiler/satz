@@ -1,4 +1,4 @@
-import { expect, test, addMaster, addPage, open, option, overview, choose } from './util'
+import { expect, test, addMaster, addPage, open, option, overview, choose, drag, screen } from './util'
 
 test('the page section sets the format and orientation', async ({ page }) => {
   await open(page)
@@ -132,6 +132,28 @@ test('properties the selected layers share are edited together', async ({ page }
     await layers.getByRole('button', { name, exact: true }).click()
     await expect(panel.getByRole('textbox', { name: 'Opacity in %', exact: true })).toHaveValue('12.5')
     await expect(fill.getByRole('button', { name: 'Fill color' })).toHaveCount(1)
+  }
+})
+
+test('strokes of each side keep the weight each layer had', async ({ page }) => {
+  await open(page)
+  const stroke = page.getByRole('complementary', { name: 'Properties' }).getByRole('region', { name: 'Stroke' })
+  const weight = stroke.getByRole('textbox', { name: 'Stroke weight in pt' })
+  const weights = [8, 3]
+  for (const [i, w] of weights.entries()) {
+    await page.keyboard.press('r')
+    await drag(page, await screen(page, 20 + 60 * i, 20), await screen(page, 60 + 60 * i, 50))
+    await stroke.getByRole('button', { name: 'Add stroke' }).click()
+    await weight.fill(String(w))
+    await weight.press('Enter')
+  }
+  const rects = page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle' })
+  await rects.first().click()
+  await rects.nth(1).click({ modifiers: ['Control'] })
+  await stroke.getByRole('button', { name: 'Stroke of each side' }).click()
+  for (const [i, w] of weights.toReversed().entries()) {
+    await rects.nth(i).click()
+    await expect(stroke.getByRole('textbox', { name: 'Top stroke in pt' })).toHaveValue(String(w))
   }
 })
 

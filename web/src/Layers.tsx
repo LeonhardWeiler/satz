@@ -4,8 +4,8 @@ import { isCell } from './cells'
 import { useEditor, type Editor } from './editor'
 import { enter } from './keys'
 import { Icon, KindIcon } from './icons'
-import type { Node } from './model'
-import { span } from './select'
+import { pageName, type Node } from './model'
+import { span, step } from './select'
 import { useSettings } from './settings'
 import './Layers.css'
 
@@ -18,7 +18,7 @@ export function Layers({ editor }: { editor: Editor }) {
   const page = useEditor(editor, (e) => e.page)
   const selection = useEditor(editor, (e) => e.selection)
   const renaming = useEditor(editor, (e) => e.renaming)
-  const all = useEditor(editor, (e) => e.snapshot.pages)
+  const snapshot = useEditor(editor, (e) => e.snapshot)
   const spread = useSettings().layers === 'spread'
   const looked = useEditor(editor, (e) => e.overview && (e.overview.length === 1 ? [...e.snapshot.pages, ...e.snapshot.masters].find((p) => p.id === e.overview![0]) : undefined))
   const pages = looked !== null ? (looked ? [looked] : []) : spread ? editor.spread : [page]
@@ -34,13 +34,7 @@ export function Layers({ editor }: { editor: Editor }) {
     })
 
   const select = (id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
-    const range =
-      e.shiftKey &&
-      span(
-        pages.flatMap((p) => shown(p.children)).map((n) => n.id),
-        selection,
-        id,
-      )
+    const range = e.shiftKey && span(order(), selection, id)
     editor.set({
       selection: range || (e.ctrlKey || e.metaKey ? (selection.includes(id) ? selection.filter((s) => s !== id) : [...selection, id]) : [id]),
     })
@@ -52,6 +46,7 @@ export function Layers({ editor }: { editor: Editor }) {
   }
 
   const shown = (nodes: Node[], flow = false): Node[] => inOrder(nodes, flow).flatMap((n) => [n, ...('children' in n && !collapsed.has(n.id) ? shown(n.children, flows(n)) : [])])
+  const order = () => pages.flatMap((p) => shown(p.children)).map((n) => n.id)
   const stop = pages.flatMap((p) => shown(p.children)).find((n) => selection.includes(n.id))?.id ?? pages[0]?.children.at(-1)?.id
 
   const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
@@ -59,7 +54,7 @@ export function Layers({ editor }: { editor: Editor }) {
     const item = (e.target as HTMLElement).closest<HTMLElement>('[role=treeitem]')
     if (rove(e, items, LINE)) {
       const to = document.activeElement?.closest<HTMLElement>('[role=treeitem]')
-      if (e.shiftKey && to && to !== item) select(to.dataset.id!, e)
+      if (e.shiftKey && item && to && to !== item) editor.set({ selection: step(order(), selection, item.dataset.id!, to.dataset.id!) })
       return
     }
     if (!item || !items.includes(e.target as Element)) return
@@ -217,7 +212,7 @@ export function Layers({ editor }: { editor: Editor }) {
                   <span className="chevron" data-open={!collapsed.has(p.id) || undefined}>
                     <Icon name="chevron" />
                   </span>
-                  Page {all.indexOf(p) + 1}
+                  {pageName(snapshot, p.id)}
                 </Button>
                 {!collapsed.has(p.id) && <ul role="group">{rows(p.children, 2)}</ul>}
               </li>
