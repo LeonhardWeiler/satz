@@ -232,10 +232,10 @@ export function download(bytes: Uint8Array, name: string, type: string) {
   URL.revokeObjectURL(url)
 }
 
-type Job = { worker?: Worker; fonts: number; images: Set<string>; profile: string; printed: Map<string, bigint>; queue: Promise<unknown> }
-const fresh = () => ({ fonts: 0, images: new Set<string>(), profile: '', printed: new Map<string, bigint>(), queue: Promise.resolve() })
-const exporter: Job = fresh()
-const previewer: Job = fresh()
+type Job = { worker?: Worker; stale: boolean; fonts: number; images: Set<string>; profile: string; printed: Map<string, bigint>; queue: Promise<unknown> }
+const fresh = () => ({ stale: false, fonts: 0, images: new Set<string>(), profile: '', printed: new Map<string, bigint>() })
+const exporter: Job = { ...fresh(), queue: Promise.resolve() }
+const previewer: Job = { ...fresh(), queue: Promise.resolve() }
 
 function reset(job: Job) {
   job.worker?.terminate()
@@ -244,8 +244,7 @@ function reset(job: Job) {
 
 export async function removeFont(editor: Editor, hash: string) {
   editor.removeFont(hash)
-  reset(exporter)
-  reset(previewer)
+  exporter.stale = previewer.stale = true
   await result((await store('fonts')).delete(hash))
 }
 
@@ -265,6 +264,7 @@ const buffers = (task: Task) => {
 
 function run<K extends Task['kind']>(job: Job, editor: Editor, make: () => Extract<Task, { kind: K }>): Promise<Replies[K]> {
   const next = job.queue.then(() => {
+    if (job.stale) reset(job)
     const w = (job.worker ??= spawn(job))
     const { engine } = editor
     const n = engine.fontsAdded()
@@ -481,9 +481,10 @@ export async function placeImages(editor: Editor) {
 export async function drop(editor: Editor, files: File[], handles: Promise<Handle | null>[] = []) {
   for (const [i, file] of files.entries()) {
     const ext = file.name.split('.').pop()!.toLowerCase()
-    if (ext === 'satz' || (editor.home && imports(file.name))) await load(editor, file, null)
+    const handle = (await handles[i]?.catch(() => null)) ?? null
+    if (ext === 'satz' || (editor.home && imports(file.name))) await load(editor, file, handle)
     else if (['ttf', 'otf', 'woff', 'woff2'].includes(ext)) await addFont(editor, file)
-    else if (!editor.home && ['png', 'jpg', 'jpeg', 'svg', 'pdf', 'fig'].includes(ext)) await placeImage(editor, file, await handles[i]?.catch(() => null))
+    else if (!editor.home && ['png', 'jpg', 'jpeg', 'svg', 'pdf', 'fig'].includes(ext)) await placeImage(editor, file, handle)
     else editor.fail(`Could not use ${file.name}. Drop a .satz document, ${editor.home ? 'an SVG, PDF' : 'a PNG, JPEG, SVG, PDF'} or Figma file or a .ttf, .otf, .woff or .woff2 font.`)
   }
 }

@@ -45,6 +45,28 @@ test('a file picked to open replaces the document with it', async ({ page }) => 
   await expect(page).toHaveTitle('Untitled.satz - Satz')
 })
 
+test('a dropped file is saved back to where it came from', async ({ page }) => {
+  await pickers(page)
+  await open(page)
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => asked(page)).toBe(1)
+  await expect(page).toHaveTitle('Untitled.satz - Satz')
+  await addPage(page)
+  await page.evaluate(async () => {
+    const handle = await (await navigator.storage.getDirectory()).getFileHandle('Untitled.satz')
+    Object.assign(DataTransferItem.prototype, { getAsFileSystemHandle: () => Promise.resolve(handle) })
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(await handle.getFile())
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+  })
+  await pageCount(page, 1)
+  await expect(page).toHaveTitle('Untitled.satz - Satz')
+  await addPage(page)
+  await page.keyboard.press('Control+s')
+  await expect(page).toHaveTitle('Untitled.satz - Satz')
+  expect(await asked(page)).toBe(1)
+})
+
 test('missing fonts are found among the fonts of this computer, past one that cannot be read', async ({ page }) => {
   const font = readFileSync(new URL('../../engine/fonts/DMMono-Regular.ttf', import.meta.url)).toString('base64')
   await page.addInitScript((font) => {
