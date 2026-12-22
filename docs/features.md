@@ -4,7 +4,7 @@ What each major feature does, how to start it and what is hard to find. The full
 
 ## Documents and autosave
 
-Satz keeps every document in the browser and autosaves it while you work.
+Satz keeps every document in the browser and autosaves it while you work. It asks the browser never to delete them; while the browser refuses, the projects screen says so, and only a saved file is safe.
 
 - **Start:** Ctrl Alt N or the projects screen opens the start screen with page formats, the example poster and booklet. Ctrl O opens a `.satz`, SVG, PDF or Figma file; dropping a file on the window does the same.
 - **Hard to find:** only 1 Satz tab autosaves, whichever documents are open. Another tab shows "Not autosaving" until the first one closes, then it takes over and merges what the first tab saved in the same document with its own edits. Ctrl Alt Z opens the version history, and restoring a version is one undo step.

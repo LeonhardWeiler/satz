@@ -90,6 +90,9 @@ export async function removeProject(editor: Editor, id: string) {
   if (editor.project === id) editor.set({ project: null })
 }
 
+const persist = once(() => navigator.storage.persist())
+export const evictable = async () => !(await navigator.storage.persisted())
+
 export const storedFonts = async () => result<Uint8Array[]>((await store('fonts')).getAll())
 
 export let flush = () => Promise.resolve()
@@ -176,6 +179,7 @@ export function autosave(editor: Editor) {
       seen = vv
       last = now
       if (editor.autosaveFailed) editor.set({ autosaveFailed: false })
+      void persist().catch(console.error)
     } catch (e) {
       if (!editor.autosaveFailed) {
         editor.fail(`Autosave failed: ${(e as Error).message}. Save the file with Ctrl+S.`)

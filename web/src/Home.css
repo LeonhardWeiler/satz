@@ -50,6 +50,11 @@
   font-weight: 600;
 }
 
+.home-main p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
 .home-grid + h3 {
   margin-top: 32px;
 }

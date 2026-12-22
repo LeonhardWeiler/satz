@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from './controls'
 import { Engine } from './engine/engine'
 import { type Editor } from './editor'
-import { ask, begin, cover, findGranted, open, openProject, projects, removeProject, show, type Project } from './file'
+import { ask, begin, cover, evictable, findGranted, open, openProject, projects, removeProject, show, type Project } from './file'
 import { Icon } from './icons'
 import { Modal } from './Popover'
 import type { Snapshot } from './types'
@@ -31,10 +31,12 @@ const Thumb = ({ bytes }: { bytes?: Uint8Array | undefined }) => <span className
 export function Home({ editor, onNew, children }: { editor: Editor; onNew: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [list, setList] = useState<Project[]>([])
+  const [atRisk, setAtRisk] = useState(false)
   const [thumbs, setThumbs] = useState<(Uint8Array | undefined)[]>([])
   useEffect(() => {
     ref.current!.focus()
     void load(setList)
+    void evictable().then(setAtRisk, console.error)
     void Promise.all(
       EXAMPLES.map(async ([, , url]) => {
         const e = url ? new Engine() : Engine.sample()
@@ -88,6 +90,7 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
       <section className="home-main">
         <h2>Projects</h2>
         <h3>Recent</h3>
+        {atRisk && list.length > 0 && <p>The browser may delete these projects when it runs low on space. Save the ones you need as files.</p>}
         <ul className="home-grid" aria-label="Recent">
           {list.map((p) => (
             <li key={p.id} className="home-card">
