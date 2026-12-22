@@ -832,6 +832,11 @@ fn order_changes_z_order_within_the_parent() {
     assert_eq!(order(&mut d, &[&c, &b], Order::Front), [&a, &c, &b].map(String::clone));
     assert_eq!(order(&mut d, &[&b], Order::Backward), [&a, &b, &c].map(String::clone));
     assert_eq!(order(&mut d, &[&a], Order::Backward), [&a, &b, &c].map(String::clone));
+    assert_eq!(order(&mut d, &[&b, &c], Order::Forward), [&a, &b, &c].map(String::clone));
+    assert_eq!(order(&mut d, &[&a, &b], Order::Backward), [&a, &b, &c].map(String::clone));
+    assert_eq!(order(&mut d, &[&a, &b], Order::Forward), [&c, &a, &b].map(String::clone));
+    assert_eq!(order(&mut d, &[&a, &b], Order::Backward), [&a, &b, &c].map(String::clone));
+    assert_eq!(order(&mut d, &[&a, &c], Order::Front), [&b, &a, &c].map(String::clone));
 }
 
 #[test]
