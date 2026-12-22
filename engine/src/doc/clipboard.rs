@@ -1,5 +1,7 @@
 use super::*;
 
+const PAGE_GAP: f64 = 10.0 * MM;
+
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct Caret {
@@ -116,7 +118,6 @@ impl Doc {
 
     pub fn take_clip(&mut self, bytes: &[u8]) -> Res<()> {
         let d = Doc::read(bytes)?;
-        let page = d.pages()[0];
         d.convert(self.color_mode())?;
         let images = d.doc.get_map("images").get_value().into_map().unwrap_or_default();
         for (h, v) in images.iter() {
@@ -125,7 +126,24 @@ impl Doc {
                 v => self.keep_image(h, v.clone())?,
             }
         }
-        self.clipboard = d.children(page).into_iter().map(|c| (d.clip(c), None)).collect();
+        let mut clips = Vec::new();
+        let [mut right, mut down, mut row] = [0.0_f64; 3];
+        for page in d.pages() {
+            let [width, height] = ["width", "height"].map(|k| num(&d.meta(page), k));
+            if right + width > MAX_PAGE {
+                (right, down, row) = (0.0, down + row, 0.0);
+            }
+            for c in d.children(page) {
+                let [x, y, w, h] = d.bounds(c);
+                if right + down > 0.0 {
+                    d.reframe(&c.to_string(), x + right, y + down, w, h, false)?;
+                }
+                clips.push((d.clip(c), None));
+            }
+            right += width + PAGE_GAP;
+            row = row.max(height + PAGE_GAP);
+        }
+        self.clipboard = clips;
         Ok(())
     }
 
@@ -352,6 +370,27 @@ mod tests {
             c.meta(n).insert(k, v).unwrap();
             assert_eq!(b.take_clip(&c.save()).err(), Some(e), "{k}");
         }
+    }
+
+    #[test]
+    fn a_file_with_several_pages_is_placed_with_its_pages_in_rows() {
+        let mut a = Doc::blank(6000.0, 100.0, 3, false, ColorMode::Rgb);
+        for (i, p) in a.build_snapshot().pages.iter().enumerate() {
+            create(&mut a, &p.id, NewKind::Rect, [i as f64, 2.0, 9.0, 9.0]);
+        }
+        let (mut b, _) = empty();
+        b.take_clip(&a.save()).unwrap();
+        b.apply(Command::Paste { above: vec![], page: None, at: None, into: None }).unwrap();
+        let first = &page(&b).children[0];
+        let placed: Vec<_> =
+            page(&b).children.iter().map(|n| (n.x - first.x, n.y - first.y)).collect();
+        let near = |a: f64, b: f64| (a - b).abs() < 0.01;
+        let want = [(0.0, 0.0), (6001.0 + PAGE_GAP, 0.0), (2.0, 100.0 + PAGE_GAP)];
+        assert!(
+            placed.len() == 3
+                && placed.iter().zip(want).all(|(a, b)| near(a.0, b.0) && near(a.1, b.1)),
+            "{placed:?}"
+        );
     }
 
     #[test]
