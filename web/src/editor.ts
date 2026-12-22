@@ -836,7 +836,7 @@ export function onTrap(f: () => void) {
         try {
           return m.apply(this, a) as unknown
         } catch (e) {
-          if (e instanceof WebAssembly.RuntimeError) f()
+          if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) f()
           throw e
         }
       }

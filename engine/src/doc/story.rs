@@ -75,10 +75,7 @@ impl<'a> Tail<'a> {
         {
             return None;
         }
-        let (a, b) = (o.text.as_bytes(), text.as_bytes());
-        let p = a.iter().zip(b).take_while(|(x, y)| x == y).count();
-        let most = a.len().min(b.len()) - p;
-        let q = (a.iter().rev().zip(b.iter().rev())).take(most).take_while(|(x, y)| x == y).count();
+        let [p, q] = changes::common(&o.text, text);
         let head = o.text[..p].rfind('\n').and_then(|h| {
             let h16 = utf16_of(text, h);
             let (mut end, mut kept) = (0, 0);
@@ -103,7 +100,7 @@ impl<'a> Tail<'a> {
             head,
             same: frames.iter().zip(&old.frames).take_while(|(x, y)| x == y).count(),
             q,
-            bytes: b.len() as isize - a.len() as isize,
+            bytes: text.len() as isize - o.text.len() as isize,
             frames: frames.len() - same.take_while(|(x, y)| x == y).count(),
         })
     }
@@ -155,6 +152,7 @@ pub(super) fn span_at(spans: &[Span], at: usize) -> usize {
             end <= at
         })
         .count()
+        .min(spans.len() - 1)
 }
 
 pub(super) fn set_from(
@@ -1529,6 +1527,49 @@ mod tests {
         assert_eq!(page(&d).children[0].name, "Hi there you");
         format(&mut d, &t, None, when("")).unwrap();
         assert!(close(x(&d, 12), full));
+    }
+
+    #[test]
+    fn a_character_is_replaced_by_one_with_the_same_first_byte() {
+        for (from, to) in [
+            ("Grüße", "Größe"),
+            ("a – b", "a — b"),
+            ("„a“", "‚a‘"),
+            ("а", "б"),
+            ("a\nü\nb", "a\nö\nb"),
+            ("aé", "a©"),
+            ("\u{FFFC}", "\u{FB01}"),
+        ] {
+            let (mut d, _) = empty();
+            let t = text(&mut d, from);
+            d.apply(Command::SetText { id: t.clone(), text: to.into() }).unwrap();
+            assert_eq!(d.text(d.node(&t).unwrap()).unwrap().to_string(), to);
+        }
+    }
+
+    #[test]
+    fn an_empty_text_with_a_list_is_drawn() {
+        for list in [text::List::Bullet, text::List::Number] {
+            let (mut d, p) = empty();
+            let t = text(&mut d, "Milk");
+            format(&mut d, &t, None, TextProps { list: Some(list), ..TextProps::default() })
+                .unwrap();
+            d.apply(Command::SetText { id: t, text: String::new() }).unwrap();
+            assert!(d.render(&p).iter().any(|o| matches!(o, Op::GlyphRun { .. })));
+        }
+    }
+
+    #[test]
+    fn a_condition_hides_a_whole_text_that_grows_with_its_bullet() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Text, [0.0; 4]);
+        d.apply(Command::SetText { id: t.clone(), text: "Draft".into() }).unwrap();
+        let (c, _) = collection(&mut d, "Edition");
+        let off = variable(&mut d, &c, "Draft", Value::Boolean(false)).unwrap();
+        let list = Some(text::List::Bullet);
+        format(&mut d, &t, None, TextProps { condition: Some(off), list, ..TextProps::default() })
+            .unwrap();
+        assert!(!d.render(&p).iter().any(|o| matches!(o, Op::GlyphRun { .. })));
     }
 
     #[test]

@@ -66,14 +66,20 @@ test('a failing command throws its text with the error as cause', () => {
   expect(() => new Engine().apply({ type: 'setText', id: '9@9', text: '' })).toThrow(expect.objectContaining({ message: 'no node 9@9', cause }))
 })
 
-test('a trap in the engine calls the trap hook once and an engine error does not', () => {
+test('a trap in the engine or a stack overflow calls the trap hook once and an engine error does not', () => {
   initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
   let calls = 0
+  vi.spyOn(Engine.prototype, 'trap').mockImplementationOnce(() => {
+    throw new RangeError('Maximum call stack size exceeded')
+  })
   onTrap(() => calls++)
   expect(() => new Engine().apply({ type: 'setText', id: '9@9', text: '' })).toThrow('no node 9@9')
   expect(calls).toBe(0)
-  expect(() => new Engine().trap()).toThrow(WebAssembly.RuntimeError)
+  expect(() => new Engine().trap()).toThrow(RangeError)
   expect(calls).toBe(1)
+  expect(() => new Engine().trap()).toThrow(WebAssembly.RuntimeError)
+  expect(calls).toBe(2)
+  vi.restoreAllMocks()
 })
 
 test('an image that leaves placing revokes its object URL', () => {

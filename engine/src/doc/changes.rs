@@ -46,17 +46,17 @@ struct Splice<'a> {
     spans: &'a [text::Span],
 }
 
-fn splice<'a>(o: &Story, s: &'a Story) -> Splice<'a> {
-    let (a, b) = (o.text.as_bytes(), s.text.as_bytes());
-    let mut p = a.iter().zip(b).take_while(|(x, y)| x == y).count();
-    while !o.text.is_char_boundary(p) {
-        p -= 1;
-    }
+pub(super) fn common(old: &str, new: &str) -> [usize; 2] {
+    let (a, b) = (old.as_bytes(), new.as_bytes());
+    let p = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let p = old.floor_char_boundary(p);
     let most = a.len().min(b.len()) - p;
-    let mut q = (a.iter().rev().zip(b.iter().rev())).take(most).take_while(|(x, y)| x == y).count();
-    while !o.text.is_char_boundary(a.len() - q) {
-        q -= 1;
-    }
+    let q = (a.iter().rev().zip(b.iter().rev())).take(most).take_while(|(x, y)| x == y).count();
+    [p, a.len() - old.ceil_char_boundary(a.len() - q)]
+}
+
+fn splice<'a>(o: &Story, s: &'a Story) -> Splice<'a> {
+    let [p, q] = common(&o.text, &s.text);
     let ps = o.spans.iter().zip(&s.spans).take_while(|(a, b)| a == b).count();
     let qs = (o.spans[ps..].iter().rev().zip(s.spans[ps..].iter().rev()))
         .take_while(|(a, b)| a == b)
