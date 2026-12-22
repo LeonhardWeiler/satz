@@ -337,18 +337,7 @@ impl Doc {
     }
 
     pub(super) fn set_document(&self, mut s: Settings) -> Res<Vec<String>> {
-        if s.raster_ppi.is_some_and(|ppi| !(72.0..=1200.0).contains(&ppi)) {
-            return Err(Error::RasterPpi);
-        }
-        if s.image_ppi.is_some_and(|ppi| ppi != 0.0 && !(72.0..=2400.0).contains(&ppi)) {
-            return Err(Error::ImagePpi);
-        }
-        if s.jpeg_quality.is_some_and(|q| q > 100) {
-            return Err(Error::JpegQuality);
-        }
-        if s.ink_limit.is_some_and(|l| !(200.0..=400.0).contains(&l)) {
-            return Err(Error::InkLimit);
-        }
+        s.check()?;
         if s.preset == Some(Preset::X1a)
             && s.color_mode.unwrap_or(self.color_mode()) == ColorMode::Rgb
         {

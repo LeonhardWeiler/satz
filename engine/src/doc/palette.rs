@@ -419,8 +419,10 @@ impl Doc {
         c.modes.push(Mode { id: id.clone(), name });
         self.put("collections", Some(i), c)?;
         for (i, mut v) in self.variables(collection) {
-            v.values.insert(id.clone(), v.values[&first].clone());
-            self.put("variables", Some(i), v)?;
+            if let Some(value) = v.values.get(&first).cloned() {
+                v.values.insert(id.clone(), value);
+                self.put("variables", Some(i), v)?;
+            }
         }
         Ok(vec![id])
     }

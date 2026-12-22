@@ -1863,6 +1863,67 @@ fn a_file_that_is_not_a_satz_document_does_not_load() {
 }
 
 #[test]
+fn a_file_with_an_entry_or_setting_satz_cannot_read_does_not_load() {
+    use serde_json::{Value as J, json};
+    let bad = |name: &str, change: &dyn Fn(&mut J)| {
+        let mut d = Doc::default();
+        let color = Color::Cmyk { cmyk: [0.0; 4], alpha: 1.0 };
+        let var = Value::Color(color.clone());
+        d.apply(Command::AddSwatch { name: "S".into(), color, spot: false }).unwrap();
+        d.apply(Command::AddVariable { collection: None, name: "V".into(), value: var }).unwrap();
+        let mut v = d.list::<J>(name).remove(0);
+        change(&mut v);
+        d.put(name, Some(0), v).unwrap();
+        Doc::load(&d.save()).err()
+    };
+    let unreadable = |what| Some(Error::Unreadable { what });
+    let cmyk = |c: f64, alpha: f64| json!({ "cmyk": [c, 0, 0, 0], "alpha": alpha });
+    let range = Some(Error::ColorRange);
+    assert_eq!(bad("swatches", &|_| {}), None);
+    assert_eq!(
+        bad("swatches", &|v| v["color"] = json!({ "lab": [1, 2, 3] })),
+        unreadable("swatch")
+    );
+    assert_eq!(bad("swatches", &|v| v["name"] = json!(1)), unreadable("swatch"));
+    assert_eq!(bad("swatches", &|v| v["color"] = cmyk(5e30, 1.0)), range);
+    assert_eq!(bad("swatches", &|v| v["color"] = cmyk(0.0, 9.0)), range);
+    assert_eq!(bad("collections", &|v| v["modes"] = json!(1)), unreadable("collection"));
+    assert_eq!(bad("collections", &|v| v["modes"] = json!([])), unreadable("collection"));
+    assert_eq!(bad("variables", &|v| v["name"] = json!(1)), unreadable("variable"));
+    let first =
+        |v: &mut J, to| *v["values"].as_object_mut().unwrap().values_mut().next().unwrap() = to;
+    assert_eq!(bad("variables", &|v| first(v, json!({ "color": cmyk(5e30, 1.0) }))), range);
+
+    let setting = |key: &str, v: LoroValue| {
+        let d = Doc::default();
+        d.doc.get_map("document").insert(key, v).unwrap();
+        Doc::load(&d.save()).err()
+    };
+    assert_eq!(setting("colorMode", 1.into()), unreadable("setting"));
+    assert_eq!(setting("colorMode", "lab".into()), unreadable("setting"));
+    assert_eq!(setting("inkLimit", 9e9.into()), Some(Error::InkLimit));
+    assert_eq!(setting("fromTheFuture", 1.into()), None);
+    let icc = include_bytes!("../../icc/FOGRA51.icc");
+    assert_eq!(setting("profile", icc[..icc.len() / 2].to_vec().into()), unreadable("profile"));
+    assert_eq!(setting("profile", b"no".to_vec().into()), unreadable("profile"));
+    assert_eq!(setting("profile", 1.into()), unreadable("profile"));
+}
+
+#[test]
+fn a_mode_is_added_beside_a_variable_without_a_value_for_the_first() {
+    let mut d = Doc::default();
+    let value = Value::Number(1.0);
+    d.apply(Command::AddVariable { collection: None, name: "V".into(), value }).unwrap();
+    let mut v = d.list::<serde_json::Value>("variables").remove(0);
+    let collection = v["collection"].as_str().unwrap().to_string();
+    v["values"] = serde_json::json!({});
+    d.put("variables", Some(0), v).unwrap();
+    let mut d = Doc::load(&d.save()).unwrap();
+    d.apply(Command::AddMode { collection, name: "Dark".into() }).unwrap();
+    assert_eq!(d.snapshot().palette.collections[0].modes.len(), 2);
+}
+
+#[test]
 fn cropping_a_turned_image_keeps_it_where_it_is_on_the_page() {
     let (mut d, p) = empty();
     let (id, _) = place(&mut d, &p, 600, 300);
