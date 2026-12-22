@@ -1,4 +1,4 @@
-use crate::color::{preview_pixels, separate_pixels};
+use crate::color::{preview_pixels, separate_pixels, separate_profiled, srgb_pixels};
 use crate::content_hash;
 use crate::error::{Error, Res};
 use krilla::Data;
@@ -178,7 +178,11 @@ pub fn upright(bytes: &[u8]) -> Option<Vec<u8>> {
     if !(2..=8).contains(&o) || space(Format::Jpeg, bytes) == Space::Cmyk {
         return None;
     }
-    let (rgba, w, h) = decode(Format::Jpeg, bytes)?;
+    let icc = profile(Format::Jpeg, bytes, Space::Rgb);
+    let (rgba, w, h) = match icc {
+        Some(_) => decode(Format::Jpeg, bytes)?,
+        None => srgb(Format::Jpeg, bytes, Space::Gray)?,
+    };
     let (ow, oh) = if o >= 5 { (h, w) } else { (w, h) };
     let mut out = Vec::with_capacity(rgba.len());
     for y in 0..oh {
@@ -191,7 +195,11 @@ pub fn upright(bytes: &[u8]) -> Option<Vec<u8>> {
         }
     }
     let mut file = Vec::new();
-    jpeg_encoder::Encoder::new(&mut file, 95)
+    let mut encoder = jpeg_encoder::Encoder::new(&mut file, 95);
+    if let Some(icc) = icc {
+        encoder.add_icc_profile(&icc).ok()?;
+    }
+    encoder
         .encode(&out, ow.try_into().ok()?, oh.try_into().ok()?, jpeg_encoder::ColorType::Rgba)
         .ok()?;
     Some(file)
@@ -397,7 +405,10 @@ pub fn pdf(
 #[cfg(feature = "io")]
 fn build(e: &Entry, id: u32, cmyk: bool, f: u32, quality: u8) -> Option<krilla::image::Image> {
     let file = e.source.is_none() && id & PROOF == 0 && (!cmyk || e.info.space == Space::Cmyk);
-    if file && f == 1 && (quality == 0 || e.format == Format::Jpeg) {
+    let kept = || {
+        profile(e.format, &e.bytes, e.info.space).is_none_or(|icc| icc[8] <= 4 && icc[9] >> 4 <= 1)
+    };
+    if file && f == 1 && (quality == 0 || e.format == Format::Jpeg) && kept() {
         return pdf_image(e.format, &e.bytes).ok();
     }
     let px = if cmyk {
@@ -457,9 +468,17 @@ pub fn cmyk(id: u32) -> Option<Pixels> {
                 size: (w, h),
             });
         }
-        let (rgba, w, h) = rgba(&e)?;
+        let icc = profile(e.format, &e.bytes, e.info.space);
+        let own = icc.and_then(|icc| {
+            let (rgba, w, h) = decode(e.format, &e.bytes)?;
+            Some((separate_profiled(&icc, &rgba)?, rgba, w, h))
+        });
+        let (color, rgba, w, h) = own.or_else(|| {
+            let (rgba, w, h) = rgba(&e)?;
+            Some((separate_pixels(&rgba), rgba, w, h))
+        })?;
         Some(Pixels {
-            color: separate_pixels(&rgba).into(),
+            color: color.into(),
             alpha: rgba.chunks(4).map(|p| p[3]).collect(),
             size: (w, h),
         })
@@ -482,7 +501,7 @@ pub fn source(id: u32) -> Option<(u32, [f32; 3])> {
 
 fn rgba(e: &Entry) -> Option<(Vec<u8>, u32, u32)> {
     let Some((source, adjust)) = &e.source else {
-        return decode(e.format, &e.bytes);
+        return srgb(e.format, &e.bytes, e.info.space);
     };
     let (mut rgba, w, h) = rgba(source)?;
     let [k, m, o] = factors(*adjust);
@@ -492,6 +511,36 @@ fn rgba(e: &Entry) -> Option<(Vec<u8>, u32, u32)> {
             m * (0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2]));
         for v in &mut p[..3] {
             *v = (k * f32::from(*v) - l + o) as u8;
+        }
+    }
+    Some((rgba, w, h))
+}
+
+fn profile(format: Format, bytes: &[u8], space: Space) -> Option<Vec<u8>> {
+    let icc = match format {
+        Format::Png => {
+            let reader = png::Decoder::new(Cursor::new(bytes)).read_info().ok()?;
+            reader.info().icc_profile.clone()?.into_owned()
+        }
+        Format::Jpeg => {
+            let mut decoder = JpegDecoder::new(Cursor::new(bytes));
+            decoder.decode_headers().ok()?;
+            decoder.icc_profile()?
+        }
+    };
+    let of = match space {
+        Space::Gray => b"GRAY",
+        Space::Rgb => b"RGB ",
+        Space::Cmyk => return None,
+    };
+    (icc.get(16..20)? == of).then_some(icc)
+}
+
+fn srgb(format: Format, bytes: &[u8], space: Space) -> Option<(Vec<u8>, u32, u32)> {
+    let (mut rgba, w, h) = decode(format, bytes)?;
+    if let Some(rgb) = profile(format, bytes, space).and_then(|icc| srgb_pixels(&icc, &rgba)) {
+        for (p, c) in rgba.chunks_mut(4).zip(rgb.chunks(3)) {
+            p[..3].copy_from_slice(c);
         }
     }
     Some((rgba, w, h))
@@ -613,6 +662,7 @@ fn shrink(c: &Pixels, f: u32) -> Pixels {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use moxcms::ColorProfile;
 
     pub fn png(w: u32, h: u32) -> Vec<u8> {
         let mut out = Vec::new();
@@ -662,6 +712,44 @@ pub mod tests {
                 c.color[..4].iter().zip(want).all(|(&a, b)| a.abs_diff(b) <= 2),
                 "{:?}",
                 &c.color[..4]
+            );
+        }
+    }
+
+    pub fn photo(icc: &[u8], px: &[u8], kind: jpeg_encoder::ColorType) -> Vec<u8> {
+        let mut jpeg = Vec::new();
+        let mut encoder = jpeg_encoder::Encoder::new(&mut jpeg, 100);
+        encoder.add_icc_profile(icc).unwrap();
+        encoder.encode(&px.repeat(256), 16, 16, kind).unwrap();
+        jpeg
+    }
+
+    fn near(got: &[u8], want: &[u8], by: u8) {
+        assert!(got.iter().zip(want).all(|(a, &b)| a.abs_diff(b) <= by), "{got:?} {want:?}");
+    }
+
+    #[test]
+    fn the_embedded_profile_of_an_image_gives_its_colors() {
+        use jpeg_encoder::ColorType::{Luma, Rgb};
+        let gray = ColorProfile::new_gray_with_gamma(1.0);
+        for (profile, px, kind, srgb, inks) in [
+            (ColorProfile::new_srgb(), &[200, 60, 50][..], Rgb, [200, 60, 50], [0, 87, 84, 19]),
+            (ColorProfile::new_adobe_rgb(), &[200, 60, 50], Rgb, [233, 57, 46], [0, 90, 91, 4]),
+            (ColorProfile::new_display_p3(), &[200, 60, 50], Rgb, [217, 44, 38], [0, 94, 95, 9]),
+            (ColorProfile::new_display_p3(), &[60, 160, 60], Rgb, [0, 163, 42], [76, 0, 100, 4]),
+            (gray, &[55], Luma, [128; 3], [44, 36, 33, 25]),
+        ] {
+            let hash = register(photo(&profile.encode().unwrap(), px, kind).into()).unwrap().hash;
+            let id = id(&hash).unwrap();
+            let p = pixmap(id).unwrap().pixel(0, 0).unwrap();
+            near(&[p.red(), p.green(), p.blue()], &srgb, 3);
+            near(
+                &cmyk(id).unwrap().color[..4]
+                    .iter()
+                    .map(|&v| (u32::from(v) * 100 / 255) as u8)
+                    .collect::<Vec<_>>(),
+                &inks,
+                3,
             );
         }
     }
@@ -718,10 +806,11 @@ pub mod tests {
         let rgba: Vec<u8> = (0..16 * 32)
             .flat_map(|i| if i % 32 < 16 { [255, 0, 0, 255] } else { [0, 0, 255, 255] })
             .collect();
+        let icc = ColorProfile::new_display_p3().encode().unwrap();
         let mut jpeg = Vec::new();
-        jpeg_encoder::Encoder::new(&mut jpeg, 95)
-            .encode(&rgba, 32, 16, jpeg_encoder::ColorType::Rgba)
-            .unwrap();
+        let mut encoder = jpeg_encoder::Encoder::new(&mut jpeg, 95);
+        encoder.add_icc_profile(&icc).unwrap();
+        encoder.encode(&rgba, 32, 16, jpeg_encoder::ColorType::Rgba).unwrap();
         assert_eq!(upright(&jpeg), None);
         let tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
         let mut app1 = vec![0xff, 0xe1, 0, (2 + 6 + tiff.len()) as u8];
@@ -729,6 +818,7 @@ pub mod tests {
         app1.extend_from_slice(tiff);
         jpeg.splice(2..2, app1);
         let up = upright(&jpeg).unwrap();
+        assert_eq!(profile(Format::Jpeg, &up, Space::Rgb), Some(icc));
         let (px, w, h) = decode(Format::Jpeg, &up).unwrap();
         assert_eq!((w, h), (16, 32));
         assert!(px[0] > 200 && px[2] < 50, "{:?}", &px[..4]);

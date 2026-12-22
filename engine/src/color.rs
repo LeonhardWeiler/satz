@@ -452,6 +452,26 @@ pub fn separate_pixels(rgba: &[u8]) -> Vec<u8> {
     cmyk
 }
 
+fn profiled(icc: &[u8], rgba: &[u8], to: &ColorProfile, layout: Layout) -> Option<Vec<u8>> {
+    let from = ColorProfile::new_from_slice(icc).ok()?;
+    let (of, n) = match from.color_space {
+        DataColorSpace::Gray => (Layout::Gray, 1),
+        _ => (Layout::Rgb, 3),
+    };
+    let px: Vec<u8> = rgba.chunks(4).flat_map(|p| &p[..n]).copied().collect();
+    let mut out = vec![0; px.len() / n * layout.channels()];
+    from.create_transform_8bit(of, to, layout, options()).ok()?.transform(&px, &mut out).ok()?;
+    Some(out)
+}
+
+pub fn srgb_pixels(icc: &[u8], rgba: &[u8]) -> Option<Vec<u8>> {
+    profiled(icc, rgba, &ColorProfile::new_srgb(), Layout::Rgb)
+}
+
+pub fn separate_profiled(icc: &[u8], rgba: &[u8]) -> Option<Vec<u8>> {
+    profiled(icc, rgba, &cms().profile, Layout::Rgba)
+}
+
 pub fn preview_pixels(cmyk: &[u8]) -> Vec<u8> {
     let c = cms();
     let mut rgb = vec![0; cmyk.len() / 4 * 3];

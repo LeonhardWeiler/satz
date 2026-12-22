@@ -882,6 +882,31 @@ mod tests {
     }
 
     #[test]
+    fn an_image_prints_in_the_colors_of_its_profile() {
+        for version in [[2, 0x10], [2, 0x40], [4, 0x00], [4, 0x40]] {
+            let mut icc = moxcms::ColorProfile::new_adobe_rgb().encode().unwrap();
+            icc[8..10].copy_from_slice(&version);
+            let kind = jpeg_encoder::ColorType::Rgb;
+            let jpeg = crate::image::tests::photo(&icc, &[200, 60, 50], kind);
+            let hash = crate::image::register(jpeg.into()).unwrap().hash;
+            let mut ops = red_image();
+            ops[1] = Op::Image {
+                image: crate::image::id(&hash).unwrap(),
+                transform: [100.0, 0.0, 0.0, 100.0, 0.0, 0.0],
+            };
+            for preset in [Preset::Screen, Preset::X4] {
+                let pdf = export(std::slice::from_ref(&ops), preset, false, ColorMode::Rgb);
+                let ppm = mutool(&["draw", "-q", "-r", "72", "-c", "rgb", "-F", "ppm"], &pdf);
+                let p = &ppm[ppm.len() - 3 * 50..][..3];
+                assert!(
+                    p.iter().zip([233, 57, 46]).all(|(a, b)| a.abs_diff(b) <= 4),
+                    "{version:?} {preset:?} {p:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_cmyk_jpeg_goes_into_a_cmyk_pdf_as_it_is() {
         let jpeg = include_bytes!("../testdata/cmyk-black.jpg");
         let hash = crate::image::register(jpeg.to_vec().into()).unwrap().hash;
