@@ -20,7 +20,7 @@ use kurbo::{Affine, BezPath, Rect, Shape as _};
 use linesweeper::{BinaryOp, FillRule, binary_op};
 use std::collections::BTreeSet;
 
-type Lost = BTreeSet<String>;
+pub(crate) type Lost = BTreeSet<String>;
 
 const MAX_COPIES: f64 = 1000.0;
 const MAX_REPEATS: f64 = 20_000.0;
@@ -31,7 +31,7 @@ pub fn import(bytes: &[u8], name: &str) -> Res<Vec<Vec<u8>>> {
     let sheets = match ext.as_str() {
         "svg" => vec![svg::sheet(bytes, &mut lost)?],
         "pdf" => pdf::sheets(bytes, &mut lost)?,
-        "fig" => crate::fig::sheets(bytes)?,
+        "fig" => crate::fig::sheets(bytes, &mut lost)?,
         _ => return Err(Error::NotImportable),
     };
     let lost = serde_json::to_vec(&lost).map_err(crate::error::err)?;
