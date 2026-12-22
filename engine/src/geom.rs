@@ -275,7 +275,8 @@ pub fn flatten(path: &[f32]) -> Vec<Vec<[f32; 2]>> {
 const ARROW: f32 = 5.0;
 
 pub fn arrow(path: &[f32], end: bool, weight: f32) -> Vec<f32> {
-    let Some(sub) = flatten(path).into_iter().next().filter(|s| s.len() > 1) else {
+    let mut subs = flatten(path).into_iter().filter(|s| s.len() > 1);
+    let Some(sub) = (if end { subs.next_back() } else { subs.next() }) else {
         return Vec::new();
     };
     let (tip, from) = if end { (sub[sub.len() - 1], sub[sub.len() - 2]) } else { (sub[0], sub[1]) };
@@ -504,6 +505,9 @@ mod tests {
         let path = [MOVE, 0.0, 0.0, LINE, 10.0, 0.0];
         assert_eq!(arrow(&path, true, 1.0), [MOVE, 5.0, -5.0, LINE, 10.0, 0.0, LINE, 5.0, 5.0]);
         assert_eq!(arrow(&path, false, 2.0), [MOVE, 10.0, 10.0, LINE, 0.0, 0.0, LINE, 10.0, -10.0]);
+        let parts = [&path[..], &[MOVE, 20.0, 0.0, LINE, 30.0, 0.0, MOVE, 40.0, 0.0]].concat();
+        assert_eq!(arrow(&parts, true, 1.0), [MOVE, 25.0, -5.0, LINE, 30.0, 0.0, LINE, 25.0, 5.0]);
+        assert_eq!(arrow(&parts, false, 2.0), arrow(&path, false, 2.0));
     }
 
     #[test]

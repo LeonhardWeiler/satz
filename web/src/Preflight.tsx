@@ -144,7 +144,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
     editor.viewport?.fitSelection()
   }
   const set = (patch: Partial<Editor['inks']>) => editor.set({ inks: { ...inks, ...patch } })
-  const plate = (bit: number, name: string, cls: string) => (
+  const plate = (bit: number, name: string, cls: string, value: boolean, patch: Partial<Editor['inks']>) => (
     <Check
       key={name}
       className={`plate plate-${cls}`}
@@ -155,8 +155,8 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
           <span className="plate-max">{previewed ? `max ${Math.round(previewed.max[bit] ?? 0)} %` : '–'}</span>
         </>
       }
-      value={(inks.on & (1 << bit)) !== 0}
-      set={() => set({ on: inks.on ^ (1 << bit) })}
+      value={value}
+      set={() => set(patch)}
     />
   )
   const highest = previewed?.highest ?? 0
@@ -198,8 +198,12 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
             </Section>
             <Section title="Separations">
               <div className="plates">
-                {PLATES.map(([name, cls], bit) => plate(bit, name, cls))}
-                {(previewed?.spots ?? swatches.filter((s) => s.spot).map((s) => s.name)).map((name, i) => plate(4 + i, name, 'spot'))}
+                {PLATES.map(([name, cls], bit) => plate(bit, name, cls, (inks.on & (1 << bit)) !== 0, { on: inks.on ^ (1 << bit) }))}
+                {(previewed?.spots ?? swatches.filter((s) => s.spot).map((s) => s.name)).map((name, i) => {
+                  const off = inks.off.filter((n) => n !== name)
+                  const shown = off.length === inks.off.length
+                  return plate(4 + i, name, 'spot', shown, { off: shown ? [...off, name] : off })
+                })}
               </div>
             </Section>
             <Section title="Ink coverage">

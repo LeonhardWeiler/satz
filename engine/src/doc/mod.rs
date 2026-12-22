@@ -2802,9 +2802,9 @@ impl Doc {
     }
 
     fn fit_image(&self, id: &str, fit: Fit) -> Res<Vec<String>> {
-        let id = self.layer(id)?;
-        let mut fills: Vec<Fill> = self.json(id, "fills");
-        let [x, y, w, h] = self.bounds(id);
+        let n = self.layer(id)?;
+        let mut fills: Vec<Fill> = self.json(n, "fills");
+        let [x, y, w, h] = self.bounds(n);
         let mut aspect = None;
         for f in fills.iter_mut().filter(|f| f.kind == FillKind::Image) {
             let info = self.image(f.image.as_deref().unwrap_or_default())?;
@@ -2823,9 +2823,9 @@ impl Doc {
             return Err(Error::FitIntoBox);
         }
         if fit == Fit::Frame {
-            self.set_frame(id, [x, y, w, w / a])?;
+            self.reframe(id, x, y, w, w / a, false)?;
         }
-        self.set(id, Props { fills: Some(fills), ..Props::default() })?;
+        self.set(n, Props { fills: Some(fills), ..Props::default() })?;
         Ok(vec![])
     }
 

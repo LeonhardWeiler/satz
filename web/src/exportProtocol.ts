@@ -1,4 +1,4 @@
-export type Preview = { pages: string[]; ppi: number; on: number; limit: number; over: boolean; gamut: boolean }
+export type Preview = { pages: string[]; ppi: number; on: number; off: string[]; limit: number; over: boolean; gamut: boolean }
 export type Out = { pages: number[]; title: string } & ({ type: 'application/pdf' | 'application/zip' } | { type: 'image/png' | 'image/jpeg'; ppi: number })
 type Source = { bytes: Uint8Array; name: string }
 export type Sheet = { page: string; width: number; height: number; image: Uint8Array; coverage: Float32Array }

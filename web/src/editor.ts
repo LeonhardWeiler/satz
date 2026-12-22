@@ -167,7 +167,7 @@ export class Editor {
   readonly grids: boolean = true
   readonly vector: { id: string; mode: 'move' | 'add' | 'delete' | 'fill'; at: At[] } | null = null
   readonly cropping: string | null = null
-  readonly inks = { on: 2 ** 31 - 1, over: true, gamut: true }
+  readonly inks = { on: 15, off: [] as string[], over: true, gamut: true }
   readonly previewed: Previewed | null = null
   readonly version: Version | null = null
   readonly pointerInk: number | null = null
