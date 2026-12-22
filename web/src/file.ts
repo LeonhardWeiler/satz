@@ -34,6 +34,8 @@ export function once<T>(load: () => Promise<T>) {
     }))
 }
 
+export const upgrade = { waits: () => {}, wanted: () => {} }
+
 const db = once(
   () =>
     new Promise<IDBDatabase>((done, fail) => {
@@ -41,7 +43,15 @@ const db = once(
       r.onupgradeneeded = () => {
         for (const s of ['files', 'fonts', 'projects', 'links']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s)
       }
-      r.onsuccess = () => done(r.result)
+      r.onblocked = () => upgrade.waits()
+      r.onsuccess = () => {
+        r.result.onversionchange = async () => {
+          await flush()
+          r.result.close()
+          upgrade.wanted()
+        }
+        done(r.result)
+      }
       r.onerror = () => fail(r.error ?? new Error('the database did not open'))
     }),
 )
