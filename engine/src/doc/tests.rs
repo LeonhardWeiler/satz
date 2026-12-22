@@ -2217,3 +2217,77 @@ fn patterns_that_arrive_while_pages_wait_hyphenate_the_pages_laid_out_later() {
     while opened.settle_pages(Some(0.0)).unwrap() {}
     assert_eq!(*Doc::load(&saved).unwrap().snapshot(), *opened.snapshot());
 }
+
+#[test]
+fn a_layout_past_the_size_limit_stays_usable() {
+    type Case<'a> = (&'a str, &'a dyn Fn(&mut Doc));
+    let hug = |d: &mut Doc, content: &str| {
+        let t = text(d, "");
+        set(d, &t, Props { sizing: sizing(Size::Hug, Size::Hug), ..Props::default() });
+        set_text(d, &t, content);
+        t
+    };
+    let bound = |d: &mut Doc, prop: &str| {
+        let p = page(d).id.clone();
+        let r = create(d, &p, NewKind::Rect, [0.0, 0.0, 50.0, 50.0]);
+        let (c, _) = collection(d, "Sizes");
+        let v = variable(d, &c, "Big", Value::Number(100_000.0)).unwrap();
+        bind(d, &r, prop, Some(&v)).unwrap();
+    };
+    let cases: [Case; 8] = [
+        ("wide text", &|d| drop(hug(d, &"wide ".repeat(2520)))),
+        ("tall text", &|d| drop(hug(d, &"tall\n".repeat(5000)))),
+        ("anchored layer", &|d| {
+            let t = hug(d, &"wide ".repeat(2520));
+            let p = page(d).id.clone();
+            let r = create(d, &p, NewKind::Rect, [0.0, 0.0, 50.0, 50.0]);
+            d.apply(Command::Anchor { id: r, text: t, at: 12_600 }).unwrap();
+        }),
+        ("auto layout", &|d| {
+            let p = page(d).id.clone();
+            let f = create(d, &p, NewKind::Frame, [0.0, 0.0, 50.0, 50.0]);
+            for _ in 0..3 {
+                create(d, &f, NewKind::Rect, [0.0, 0.0, 50_000.0, 50.0]);
+            }
+            auto(d, &f, Props { sizing: sizing(Size::Hug, Size::Hug), ..Props::default() });
+        }),
+        ("radius", &|d| bound(d, "radius")),
+        ("stroke weight", &|d| bound(d, "strokeWeight")),
+        ("width", &|d| bound(d, "w")),
+        ("scaled page", &|d| {
+            let p = page(d);
+            let f = create(d, &p.id, NewKind::Frame, [0.0, 0.0, 50.0, 50.0]);
+            auto(d, &f, Props { padding_left: Some(50_000.0), ..Props::default() });
+            d.apply(Command::SetPage {
+                id: p.id.clone(),
+                width: Some(p.width * 2.0),
+                height: Some(p.height * 2.0),
+                bleed: None,
+                scale: true,
+            })
+            .unwrap();
+        }),
+    ];
+    for (name, run) in cases {
+        let (mut d, p) = empty();
+        run(&mut d);
+        create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+        let kept = page(&d).children.len();
+        d.apply(Command::Undo).unwrap();
+        assert_eq!(page(&d).children.len(), kept - 1, "{name}");
+        assert_eq!(Doc::load(&d.save()).map(drop), Ok(()), "{name}");
+    }
+}
+
+#[test]
+fn a_path_past_the_size_limit_is_refused_whole() {
+    let (mut d, p) = empty();
+    let r = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+    let before = d.save();
+    let path = vec![MOVE, 0.0, 0.0, LINE, 60_000.0, 0.0, LINE, 0.0, 10.0];
+    assert_eq!(
+        d.apply(Command::SetPath { id: r, path }),
+        Err(Error::OutOfRange { what: "width", lo: 0.0, hi: MAX_LENGTH })
+    );
+    assert_eq!(d.save(), before);
+}

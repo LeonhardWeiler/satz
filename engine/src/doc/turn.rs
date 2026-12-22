@@ -1,7 +1,7 @@
 use super::{Doc, MAX_LENGTH, NodeKind, Res, check_frame, num, typed, within};
 use crate::display_list::{LINE, MOVE};
 use crate::error::err;
-use crate::geom::{self, Shape};
+use crate::geom::{self, Shape, bounds};
 use loro::{TreeID, TreeParentId};
 
 enum Turned {
@@ -38,10 +38,8 @@ impl Doc {
         let spin = geom::rotation(by, [local[0], local[1], 0.0, 0.0]);
         if let Some([a, b]) = self.line_ends(id) {
             let [a, b] = [geom::apply(spin, a), geom::apply(spin, b)];
-            for v in a.into_iter().chain(b) {
-                within(Some(v), -MAX_LENGTH, MAX_LENGTH, "x")?;
-            }
             let path = [MOVE, a[0] as f32, a[1] as f32, LINE, b[0] as f32, b[1] as f32];
+            check_frame(bounds(&path).map(f64::from))?;
             out.push(Turned::Line(id, path.to_vec()));
             return Ok(());
         }

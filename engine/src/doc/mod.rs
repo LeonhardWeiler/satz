@@ -519,7 +519,7 @@ pub struct Props {
     pub anchored: Option<Anchoring>,
 }
 
-const MAX_LENGTH: f64 = 20000.0 * MM;
+const MAX_LENGTH: f64 = (20000.0 * MM) as f32 as f64;
 pub const MAX_PAGE: f64 = 14400.0;
 const MAX_BLEED: f64 = 100.0 * MM;
 const MAX_TEXT: f64 = 5000.0;
@@ -2195,9 +2195,9 @@ impl Doc {
     }
 
     fn resize(&self, id: TreeID, [x, y, w, h]: [f64; 4], follow: bool) -> Res<()> {
-        check_frame([x, y, w, h])?;
         let [least_w, least_h] = self.least_size(id);
-        let (w, h) = (w.max(least_w), h.max(least_h));
+        let [x, y] = [x, y].map(|v| v.clamp(-MAX_LENGTH, MAX_LENGTH));
+        let (w, h) = (w.clamp(least_w, MAX_LENGTH), h.clamp(least_h, MAX_LENGTH));
         let [ox, oy, ow, oh] = self.bounds(id);
         match self.kind(id) {
             Some(NodeKind::Group) => {
@@ -2632,6 +2632,7 @@ impl Doc {
         if !geom::valid(path) {
             return Err(Error::NotAPath);
         }
+        check_frame(bounds(path).map(f64::from))?;
         let [x, y, w, h] = self.bounds(id).map(|v| v as f32);
         let [l, t, nw, nh] = bounds(path);
         let scale = |v: f32, s: f32| if s > 0.0 { v / s } else { 0.0 };
@@ -2812,6 +2813,7 @@ impl Doc {
     }
 
     fn make_path(&self, id: TreeID, path: &[f32]) -> Res<()> {
+        check_frame(bounds(path).map(f64::from))?;
         let m = self.meta(id);
         if self.kind(id) == Some(NodeKind::Text) {
             m.delete("text")?;
