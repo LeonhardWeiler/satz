@@ -8,6 +8,7 @@ Satz keeps every document in the browser and autosaves it while you work. It ask
 
 - **Start:** Ctrl Alt N or the projects screen opens the start screen with page formats, the example poster and booklet. Ctrl O opens a `.satz`, SVG, PDF or Figma file; dropping a file on the window does the same.
 - **SVG and PDF files** open as editable layers, but text becomes outlines. A font that is neither in the file nor added to Satz is replaced with Source Serif 4. Mesh and repeating gradients, GIF and WebP images, SVG filters other than a single blur or shadow, and masks too intricate to convert are left out; a message names what a file lost.
+- **Figma files** open with a page for each frame and component; layers outside of them share 1 page. Text becomes outlines, components and instances become plain layers. Noise, glass, inner shadows and background blurs are left out; a message names them. A file with several pages is placed with its pages next to each other.
 - **Hard to find:** only 1 Satz tab autosaves, whichever documents are open. Another tab shows "Not autosaving" until the first one closes, then it takes over and merges what the first tab saved in the same document with its own edits. Ctrl Alt Z opens the version history, and restoring a version is one undo step.
 
 ## Pages, spreads and masters

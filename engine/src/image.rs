@@ -228,7 +228,7 @@ fn orientation(tiff: &[u8]) -> Option<u16> {
         .and_then(|e| u16_at(e + 8))
 }
 
-fn size(bytes: &[u8]) -> Res<(u32, u32)> {
+pub fn size(bytes: &[u8]) -> Res<(u32, u32)> {
     let bad = || Error::NotAnImage;
     match format(bytes)? {
         Format::Png => {

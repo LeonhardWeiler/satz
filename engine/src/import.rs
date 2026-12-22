@@ -6,11 +6,11 @@
     clippy::panic
 )]
 
+mod fig;
 mod pdf;
 mod svg;
 
 use crate::color::{Color, byte};
-use crate::display_list::CUBIC;
 use crate::doc::{bez, path_of, subpaths};
 use crate::error::{Error, Res};
 use crate::geom;
@@ -20,7 +20,7 @@ use kurbo::{Affine, BezPath, Rect, Shape as _};
 use linesweeper::{BinaryOp, FillRule, binary_op};
 use std::collections::BTreeSet;
 
-pub(crate) type Lost = BTreeSet<String>;
+type Lost = BTreeSet<String>;
 
 const MAX_COPIES: f64 = 1000.0;
 const MAX_REPEATS: f64 = 20_000.0;
@@ -31,22 +31,22 @@ pub fn import(bytes: &[u8], name: &str) -> Res<Vec<Vec<u8>>> {
     let sheets = match ext.as_str() {
         "svg" => vec![svg::sheet(bytes, &mut lost)?],
         "pdf" => pdf::sheets(bytes, &mut lost)?,
-        "fig" => crate::fig::sheets(bytes, &mut lost)?,
+        "fig" => fig::sheets(bytes, &mut lost)?,
         _ => return Err(Error::NotImportable),
     };
     let lost = serde_json::to_vec(&lost).map_err(crate::error::err)?;
     Ok([lost].into_iter().chain(crate::sheets::pack(sheets)).collect())
 }
 
-pub(crate) fn rgba([r, g, b, a]: [u8; 4]) -> Color {
+fn rgba([r, g, b, a]: [u8; 4]) -> Color {
     Color::Rgb(u32::from_be_bytes([r, g, b, a]))
 }
 
-pub(crate) fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<FillStop>) -> Fill {
+fn gradient(kind: FillKind, transform: [f32; 6], stops: Vec<FillStop>) -> Fill {
     Fill { kind, stops, transform, ..Fill::default() }
 }
 
-pub(crate) fn then([a, b, c, d, e, f]: [f32; 6], [p, q, r, s, t, u]: [f32; 6]) -> [f32; 6] {
+fn then([a, b, c, d, e, f]: [f32; 6], [p, q, r, s, t, u]: [f32; 6]) -> [f32; 6] {
     [
         a * p + c * q,
         b * p + d * q,
@@ -57,28 +57,7 @@ pub(crate) fn then([a, b, c, d, e, f]: [f32; 6], [p, q, r, s, t, u]: [f32; 6]) -
     ]
 }
 
-fn last(path: &[f32]) -> [f32; 2] {
-    match path {
-        [.., x, y] => [*x, *y],
-        _ => [0.0; 2],
-    }
-}
-
-pub(crate) fn quad(path: &mut Vec<f32>, [qx, qy]: [f32; 2], [x, y]: [f32; 2]) {
-    let [sx, sy] = last(path);
-    let k = 2.0 / 3.0;
-    path.extend([
-        CUBIC,
-        sx + k * (qx - sx),
-        sy + k * (qy - sy),
-        x + k * (qx - x),
-        y + k * (qy - y),
-        x,
-        y,
-    ]);
-}
-
-pub(crate) fn image(bytes: Vec<u8>, t: Affine) -> Shape {
+fn image(bytes: Vec<u8>, t: Affine) -> Shape {
     Shape {
         path: path_of(&(t * Rect::new(0.0, 0.0, 1.0, 1.0).to_path(0.1))),
         fills: vec![Fill { kind: FillKind::Image, transform: coeffs(t), ..Fill::default() }],
@@ -174,6 +153,11 @@ impl Clip {
         if self.rect.is_some_and(|r| r.union(b) == r) {
             return Some(item);
         }
+        let over =
+            binary_op(&b.to_path(0.1), &self.path, FillRule::NonZero, BinaryOp::Difference).ok();
+        if over.is_some_and(|c| joined(&c).area().abs() < 0.01) {
+            return Some(item);
+        }
         if let Item::Shape(s) = &mut item
             && s.strokes.is_empty()
         {
@@ -190,11 +174,6 @@ impl Clip {
                 s.path = path_of(&cut);
                 return (!s.path.is_empty()).then_some(item);
             }
-        }
-        let over =
-            binary_op(&b.to_path(0.1), &self.path, FillRule::NonZero, BinaryOp::Difference).ok();
-        if over.is_some_and(|c| joined(&c).area().abs() < 0.01) {
-            return Some(item);
         }
         let mask = Some(vec![Item::Shape(black(&self.path))]);
         let blend = std::mem::replace(look(&mut item).1, Blend::Normal);
@@ -619,13 +598,17 @@ mod tests {
         assert_eq!(import(b"", "a.txt").err(), Some(Error::NotImportable));
     }
 
-    type Dots<'a> = &'a [([u32; 2], u32)];
+    pub type Dots<'a> = &'a [([u32; 2], u32)];
 
     fn looks(name: &str, bytes: &[u8], case: &str, dots: Dots, notes: &[&str]) {
         let lost: Vec<String> =
             serde_json::from_slice(&super::import(bytes, name).unwrap()[0]).unwrap();
         assert_eq!(lost, notes, "{case}");
-        let d = Doc::load(&import(bytes, name).unwrap()).unwrap();
+        shows(&import(bytes, name).unwrap(), case, dots);
+    }
+
+    pub fn shows(file: &[u8], case: &str, dots: Dots) {
+        let d = Doc::load(file).unwrap();
         let png = d.png(&d.build_snapshot().pages[0].id, 72.0).unwrap();
         let (pixels, w, _) = crate::image::pixels(&png).unwrap();
         for &([x, y], want) in dots {
@@ -636,10 +619,10 @@ mod tests {
         }
     }
 
-    const WHITE: u32 = 0xffffff;
-    const RED: u32 = 0xff0000;
-    const PINK: u32 = 0xff8080;
-    const BLUE: u32 = 0x0000ff;
+    pub const WHITE: u32 = 0xffffff;
+    pub const RED: u32 = 0xff0000;
+    pub const PINK: u32 = 0xff8080;
+    pub const BLUE: u32 = 0x0000ff;
 
     #[test]
     fn an_svg_looks_as_drawn() {
