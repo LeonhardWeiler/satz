@@ -1481,7 +1481,7 @@ impl Shaper<'_> {
     fn shape_para(&self, para: &str, start: usize) -> Shaped {
         let mut shaped = Vec::new();
         let mut chars = para.char_indices().peekable();
-        let mut prev = None;
+        let mut word = false;
         while let Some(&(i, _)) = chars.peek() {
             let first = self.span_at(start + i);
             let (k, a) = (self.slot[first], &self.spans[first].attrs);
@@ -1492,7 +1492,6 @@ impl Shaper<'_> {
             let mut buf = UnicodeBuffer::new();
             while let Some((i, c)) = chars.next_if(|&(i, _)| same(i)) {
                 let mut add = |c| buf.add(c, i as u32);
-                let word = prev.is_some_and(char::is_alphanumeric);
                 match (c, self.spans[self.span_at(start + i)].attrs.text_case) {
                     (PAGE_NUMBER | DATE, _) => self.tf.marker(c).chars().for_each(add),
                     (c, TextCase::Upper) => c.to_uppercase().for_each(add),
@@ -1500,7 +1499,7 @@ impl Shaper<'_> {
                     (c, TextCase::Lower) => c.to_lowercase().for_each(add),
                     (c, _) => add(c),
                 }
-                prev = Some(c);
+                word = c.is_alphanumeric() || word && matches!(c, '\'' | '’');
             }
             buf.guess_segment_properties();
             let features: Vec<Feature> = a.features.iter().filter_map(|f| f.parse().ok()).collect();
