@@ -1,3 +1,4 @@
+use super::story::check_range;
 use super::{Doc, Error, Res, TextProps};
 use crate::text::{Attrs, TextDecoration, TextStyle};
 use serde::Deserialize;
@@ -46,11 +47,11 @@ type Run = (Option<[usize; 2]>, Attrs);
 impl Doc {
     fn runs(&self, id: &str, range: Option<[usize; 2]>) -> Res<(Vec<Run>, Option<Attrs>)> {
         let head = self.story(self.node(id)?);
-        let len = self.text(head)?.len_utf16();
-        let [a, b] = range.unwrap_or([0, usize::MAX]);
-        if range.is_some() && !(a <= b && b <= len) {
-            return Err(Error::RangeOutsideText);
+        let text = self.text(head)?;
+        if let Some(r) = range {
+            check_range(&text, r)?;
         }
+        let [a, b] = range.unwrap_or([0, usize::MAX]);
         let snap = self.snapshot();
         let story = snap.stories.get(&head).ok_or(Error::NoStory)?;
         let mut at = 0;

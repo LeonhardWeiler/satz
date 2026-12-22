@@ -19,6 +19,7 @@ pub use boolean::BooleanOp;
 pub(crate) use boolean::path as path_of;
 pub(crate) use boolean::unite;
 use harfrust::Feature;
+use loro::cursor::PosType;
 use loro::event::{ContainerDiff, Diff};
 use loro::{
     Container, ContainerID, ExpandType, ExportMode, Index, LoroBinaryValue, LoroDoc, LoroMap,
@@ -43,6 +44,8 @@ mod boolean;
 mod changes;
 mod clipboard;
 mod draw;
+#[cfg(test)]
+mod fuzz;
 mod history;
 mod link;
 mod names;
@@ -911,7 +914,14 @@ fn constrain(
     }
 }
 
+fn singular(list: &'static str) -> &'static str {
+    list.strip_suffix("es").filter(|s| s.ends_with("ch")).unwrap_or(list.trim_end_matches('s'))
+}
+
 fn touched(d: &ContainerDiff, nodes: &mut HashSet<TreeID>) -> bool {
+    if matches!(&d.diff, Diff::Map(m) if m.updated.contains_key(SECTION)) {
+        return false;
+    }
     if let Diff::Tree(t) = &d.diff {
         return t.diff.iter().all(|i| {
             nodes.insert(i.target);
@@ -1785,7 +1795,7 @@ impl Doc {
             Command::FillArea { id, x, y } => self.fill_area(&id, x, y),
             Command::Delete { ids } => self.delete(&ids),
             Command::Group { ids, frame } => {
-                Ok(vec![self.group(&self.sorted(&ids)?, frame)?.to_string()])
+                Ok(vec![self.group(&self.sorted_loose(&ids)?, frame)?.to_string()])
             }
             Command::Ungroup { ids } => self.ungroup(&ids),
             Command::Mask { ids } => self.mask(&ids),
@@ -2019,7 +2029,11 @@ impl Doc {
     }
 
     fn layout(&self, id: TreeID) -> Layout {
-        from_loro(self.meta(id).get_deep_value()).unwrap_or_default()
+        let mut l: Layout = from_loro(self.meta(id).get_deep_value()).unwrap_or_default();
+        if self.is_cell(id) {
+            l.sizing = Sizing::default();
+        }
+        l
     }
 
     fn lay_out(&self, id: TreeID) -> Res<()> {
@@ -2126,7 +2140,7 @@ impl Doc {
         let i = all
             .iter()
             .position(|v| v["id"] == id)
-            .ok_or_else(|| Error::NotFound { what: name.trim_end_matches('s'), id: id.into() })?;
+            .ok_or_else(|| Error::NotFound { what: singular(name), id: id.into() })?;
         Ok((i, serde_json::from_value(all[i].clone())?))
     }
 
@@ -2459,13 +2473,27 @@ impl Doc {
     fn container(&self, id: &str) -> Res<TreeID> {
         let n = self.node(id)?;
         match self.kind(n) {
-            Some(NodeKind::Page | NodeKind::Master | NodeKind::Group | NodeKind::Frame) => Ok(n),
+            Some(NodeKind::Page | NodeKind::Master | NodeKind::Group | NodeKind::Frame)
+                if self.table(n).is_none() =>
+            {
+                Ok(n)
+            }
             _ => Err(Error::NotAContainer),
         }
     }
 
     fn nodes(&self, ids: &[String]) -> Res<Vec<TreeID>> {
         ids.iter().map(|id| self.layer(id)).collect()
+    }
+
+    fn loose(&self, id: &str) -> Res<TreeID> {
+        let n = self.layer(id)?;
+        if self.is_cell(n) { Err(Error::Cell { id: id.into() }) } else { Ok(n) }
+    }
+
+    fn sorted_loose(&self, ids: &[String]) -> Res<Vec<TreeID>> {
+        ids.iter().try_for_each(|id| self.loose(id).map(drop))?;
+        self.sorted(ids)
     }
 
     fn sorted(&self, ids: &[String]) -> Res<Vec<TreeID>> {
@@ -2610,7 +2638,9 @@ impl Doc {
                 return Err(Error::ThreadedAutoHeight);
             }
         }
+        props.check()?;
         let set = serde_json::to_value(&props)?;
+        self.known(&set)?;
         if let Some(s) = props.sizing.as_mut().filter(|s| {
             self.kind(id) == Some(NodeKind::Text)
                 && s.horizontal == Size::Hug
@@ -2653,7 +2683,7 @@ impl Doc {
     }
 
     fn flatten(&self, id: &str) -> Res<Vec<String>> {
-        let id = self.layer(id)?;
+        let id = self.loose(id)?;
         let m = self.meta(id);
         if value(&m, "shape") == Some("path".into()) && num(&m, "rotation") == 0.0 {
             return Ok(vec![]);
@@ -2862,7 +2892,7 @@ impl Doc {
     }
 
     fn delete(&self, ids: &[String]) -> Res<Vec<String>> {
-        for id in self.nodes(ids)? {
+        for id in self.sorted_loose(ids)? {
             let parent = self.tree.parent(id);
             self.remove(id)?;
             self.prune(parent)?;
@@ -2878,6 +2908,9 @@ impl Doc {
             }
             let parent = self.tree.parent(g).and_then(parent_node).ok_or(Error::NoParent)?;
             let kids = self.children(g);
+            for &c in kids.iter().filter(|&&c| self.is_cell(c)) {
+                self.meta(c).delete(CELL)?;
+            }
             self.reparent(&kids, parent, self.index(g))?;
             out.extend(kids.iter().map(std::string::ToString::to_string));
             self.remove(g)?;
@@ -2886,7 +2919,7 @@ impl Doc {
     }
 
     fn mask(&self, ids: &[String]) -> Res<Vec<String>> {
-        let ids = self.sorted(ids)?;
+        let ids = self.sorted_loose(ids)?;
         let highest = *ids.last().ok_or(Error::NothingToMask)?;
         Ok(if ids.len() == 1 {
             let on = value(&self.meta(highest), "mask").and_then(|v| v.into_bool().ok());
@@ -2901,10 +2934,12 @@ impl Doc {
     }
 
     fn auto_layout(&self, ids: &[String]) -> Res<Vec<String>> {
-        let ids = self.sorted(ids)?;
+        let ids = self.sorted_loose(ids)?;
         let single = match ids[..] {
             [f] => {
-                self.kind(f) == Some(NodeKind::Frame) && self.layout(f).direction == Direction::None
+                self.kind(f) == Some(NodeKind::Frame)
+                    && self.table(f).is_none()
+                    && self.layout(f).direction == Direction::None
             }
             _ => false,
         };
@@ -2953,7 +2988,7 @@ impl Doc {
 
     fn move_layers(&self, ids: &[String], parent: &str, index: usize) -> Res<Vec<String>> {
         let p = self.container(parent)?;
-        let ids = self.sorted(ids)?;
+        let ids = self.sorted_loose(ids)?;
         let mut up = Some(p);
         while let Some(n) = up {
             if ids.contains(&n) {
@@ -2971,7 +3006,7 @@ impl Doc {
     }
 
     fn order(&self, ids: &[String], to: Order) -> Res<Vec<String>> {
-        let mut ids = self.sorted(ids)?;
+        let mut ids = self.sorted_loose(ids)?;
         if matches!(to, Order::Forward | Order::Back) {
             ids.reverse();
         }

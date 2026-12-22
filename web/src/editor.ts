@@ -6,6 +6,7 @@ import type { Handle } from './file'
 import { patterns } from './hyph'
 import { penPath, type Anchor } from './pen'
 import type { Box } from './renderer'
+import { isCell } from './cells'
 import { index, type Entry } from './select'
 import { contours, toPath, type At, type Contour } from './vector'
 import type { Editing } from './textEdit'
@@ -385,7 +386,7 @@ export class Editor {
         this.nudged = key
       }
       this.batch(() => {
-        for (const n of this.changeable()) this.apply({ type: 'setFrame', id: n.id, x: n.x + dx, y: n.y + dy, w: n.w, h: n.h })
+        for (const n of this.movable()) this.apply({ type: 'setFrame', id: n.id, x: n.x + dx, y: n.y + dy, w: n.w, h: n.h })
       })
     } finally {
       this.nudging = false
@@ -801,6 +802,10 @@ export class Editor {
 
   changeable(nodes = this.selected()): Node[] {
     return nodes.filter((n) => !n.locked)
+  }
+
+  movable(): Node[] {
+    return this.changeable().filter((n) => !isCell(n))
   }
 
   selected(): Node[] {

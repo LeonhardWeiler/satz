@@ -4,6 +4,8 @@ import type { Container, Node, TextNode } from './model'
 
 type Cell = TextNode & { cell: [number, number, number, number] }
 
+export const isCell = (n: Node) => n.kind === 'text' && !!n.cell
+
 const cellsOf = (t: Container) => t.children.filter((c): c is Cell => c.kind === 'text' && !!c.cell).toSorted((a, b) => a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0])
 
 const holder = (editor: Editor, n: Node) => (n.kind === 'frame' && n.table ? n : n.kind === 'text' && n.cell ? editor.nodes.get(n.id)?.parent : undefined)

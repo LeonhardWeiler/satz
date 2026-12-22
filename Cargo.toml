@@ -28,3 +28,8 @@ opt-level = 3
 [profile.test]
 opt-level = 1
 debug = "line-tables-only"
+
+[profile.fuzz]
+inherits = "test"
+debug-assertions = false
+overflow-checks = false

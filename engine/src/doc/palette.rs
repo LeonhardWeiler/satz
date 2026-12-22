@@ -72,7 +72,8 @@ impl Doc {
             };
             match prop.as_str() {
                 "w" => frame[2] = v,
-                "h" => frame[3] = v,
+                "h" if self.table(id).is_none() => frame[3] = v,
+                "h" => {}
                 _ if num(&m, &prop) != v => {
                     m.insert(&prop, v)?;
                 }
@@ -86,6 +87,22 @@ impl Doc {
             self.settle(c, &modes, palette)?;
         }
         Ok(())
+    }
+
+    pub(super) fn known(&self, v: &serde_json::Value) -> Res<()> {
+        match v {
+            serde_json::Value::Object(m) => {
+                if let Some(s) = m.get("swatch").and_then(|s| s.as_str()) {
+                    self.swatch(s)?;
+                }
+                if let Some(v) = m.get("variable").and_then(|v| v.as_str()) {
+                    self.find::<Variable>("variables", v)?;
+                }
+                m.values().try_for_each(|v| self.known(v))
+            }
+            serde_json::Value::Array(a) => a.iter().try_for_each(|v| self.known(v)),
+            _ => Ok(()),
+        }
     }
 
     pub(super) fn each(&self, mut f: impl FnMut(TreeID, &Modes) -> Res<()>) -> Res<()> {
@@ -105,9 +122,9 @@ impl Doc {
             let m = self.meta(id);
             for key in ["fills", "strokes", "effects", "fill", "shading", "columnRule"] {
                 let Some(v) = value(&m, key) else { continue };
-                let mut v = serde_json::to_value(v)?;
+                let mut v = serde_json::json!({ key: v });
                 if map_colors(&mut v, &|c| f(c, &s)) {
-                    m.insert(key, loro(v)?)?;
+                    m.insert(key, loro(&v[key])?)?;
                 }
             }
             let Ok(t) = self.own_text(id) else {
@@ -415,6 +432,7 @@ impl Doc {
         value: &Value,
     ) -> Res<Vec<String>> {
         check_value(value)?;
+        self.known(&serde_json::to_value(value)?)?;
         let collection = match collection {
             Some(c) => Some(self.find::<Collection>("collections", &c)?.1),
             None => self.list::<Collection>("collections").into_iter().next(),
@@ -472,6 +490,7 @@ impl Doc {
                 .get(&mode)
                 .ok_or_else(|| Error::NotFound { what: "mode", id: mode.clone() })?;
             check_value(&value)?;
+            self.known(&serde_json::to_value(&value)?)?;
             if !old.same_kind(&value) {
                 return Err(Error::VariableType);
             }
@@ -512,7 +531,12 @@ impl Doc {
         let n = self.node(id)?;
         let story = prop == "size" || prop == "font";
         let n = if story { self.story(n) } else { n };
-        if !BINDABLE.iter().any(|b| b.0 == prop) {
+        let sized = match prop.as_str() {
+            "w" => self.is_cell(n),
+            "h" => self.is_cell(n) || self.table(n).is_some(),
+            _ => false,
+        };
+        if !BINDABLE.iter().any(|b| b.0 == prop) || sized && variable.is_some() {
             return Err(Error::NotBindable { prop });
         }
         if story && variable.is_some() {
@@ -791,6 +815,56 @@ mod tests {
             Some(Error::ColorRange)
         );
         assert!(set(&mut d, fill(process(0.0, 1.0, 0.0, 0.0))).is_ok());
+    }
+
+    #[test]
+    fn a_swatch_or_variable_that_does_not_exist_is_rejected_everywhere() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Text, [0.0; 4]);
+        let s = style(&mut d, "Body", 11.0);
+        let (c, mode) = collection(&mut d, "Theme");
+        let v = variable(&mut d, &c, "Bg", Value::Color(0xff0000ffu32.into())).unwrap();
+        for (what, color) in [("swatch", bound("x", 1.0)), ("variable", var("x"))] {
+            let props =
+                || Props { fills: Some(vec![Fill::solid(color.clone())]), ..Props::default() };
+            let shaded =
+                || TextProps { shading: Some(Some(color.clone())), ..TextProps::default() };
+            for cmd in [
+                Command::Set { id: t.clone(), props: props() },
+                Command::Format { id: t.clone(), range: None, props: shaded() },
+                Command::AddTextStyle { name: "New".into(), props: shaded() },
+                Command::SetTextStyle { id: s.clone(), name: None, grep: None, props: shaded() },
+            ] {
+                assert_eq!(d.apply(cmd).err(), Some(Error::NotFound { what, id: "x".into() }));
+            }
+        }
+        let gone = || Value::Color(bound("x", 1.0));
+        for made in [
+            variable(&mut d, &c, "New", gone()).map(drop),
+            set_value(&mut d, &v, &mode, gone()).map(drop),
+        ] {
+            assert_eq!(made.err(), Some(Error::NotFound { what: "swatch", id: "x".into() }));
+        }
+    }
+
+    #[test]
+    fn a_shaded_text_keeps_the_color_of_a_deleted_swatch_or_variable() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Text, [0.0; 4]);
+        let red = process(0.0, 1.0, 1.0, 0.0);
+        let spot = swatch(&mut d, "Red", red.clone(), true).unwrap();
+        let (c, _) = collection(&mut d, "Theme");
+        let ink = variable(&mut d, &c, "Ink", Value::Color(red.clone())).unwrap();
+        for (color, delete) in [
+            (bound(&spot, 1.0), Command::DeleteSwatch { id: spot.clone() }),
+            (var(&ink), Command::DeleteVariable { id: ink.clone() }),
+        ] {
+            let props = TextProps { shading: Some(Some(color)), ..TextProps::default() };
+            d.apply(Command::Format { id: t.clone(), range: None, props }).unwrap();
+            d.apply(delete).unwrap();
+            let shading = value(&d.meta(d.node(&t).unwrap()), "shading").unwrap();
+            assert_eq!(shading, loro(&red).unwrap());
+        }
     }
 
     #[test]
