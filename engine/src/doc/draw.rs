@@ -280,6 +280,15 @@ fn grow([x, y, w, h]: [f64; 4], m: f64) -> [f64; 4] {
     [x - m, y - m, w + 2.0 * m, h + 2.0 * m]
 }
 
+fn radii(n: &Node) -> [f32; 4] {
+    match &n.kind {
+        Kind::Shape(Shape::Rect { radius, corners }) | Kind::Frame { radius, corners, .. } => {
+            geom::radii(*radius, corners, n.w as f32, n.h as f32)
+        }
+        _ => [0.0; 4],
+    }
+}
+
 fn reach(n: &Node) -> [f64; 4] {
     let s = &n.style;
     let frame = [n.x, n.y, n.w, n.h];
@@ -571,7 +580,7 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
     match &n.kind {
         Kind::Shape(_) => {
             let fill = n.area.as_ref().unwrap_or(&n.outline);
-            item(ops, n.style.shape(fill, &n.outline, frame, s));
+            item(ops, n.style.shape(fill, &n.outline, radii(n), frame, s));
         }
         Kind::Text { content, frame: tf, placed, .. } => {
             let cell = n.cell.map(|_| Style { strokes: Vec::new(), ..n.style.clone() });
@@ -579,14 +588,14 @@ pub(super) fn draw(n: &Node, ops: &mut Vec<Op>, pal: &Palette) {
             let mut body = text::draw(&content.text, &content.spans, style, frame, tf, s, placed);
             if cell.is_some() {
                 let [x, y, w, h] = frame;
-                body.extend(n.style.edges(&rect(x, y, w, h), frame, s));
+                body.extend(n.style.edges(&rect(x, y, w, h), [0.0; 4], frame, s));
             }
             item(ops, body);
         }
         Kind::Group { children } => draw_all(children, ops, pal),
         Kind::Frame { clip, children, .. } => {
             let r = &n.outline;
-            item(ops, n.style.shape(r, r, frame, s));
+            item(ops, n.style.shape(r, r, radii(n), frame, s));
             if !*clip {
                 draw_all(children, ops, pal);
             } else if n.w > 0.0 && n.h > 0.0 {

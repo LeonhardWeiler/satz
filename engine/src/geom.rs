@@ -69,62 +69,37 @@ pub fn apply([a, b, c, d, e, f]: [f64; 6], [x, y]: [f64; 2]) -> [f64; 2] {
     [a * x + c * y + e, b * x + d * y + f]
 }
 
+pub fn radii(radius: f32, corners: &[f32], w: f32, h: f32) -> [f32; 4] {
+    [0, 1, 2, 3].map(|i| corners.get(i).copied().unwrap_or(radius).min(w / 2.0).min(h / 2.0))
+}
+
+pub fn round_rect([x, y, w, h]: [f32; 4], corners: [[f32; 2]; 4]) -> Vec<f32> {
+    if corners.iter().all(|r| r.contains(&0.0)) {
+        return rect(x, y, w, h);
+    }
+    let [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = corners;
+    let k = 1.0 - KAPPA;
+    let (r, b) = (x + w, y + h);
+    #[rustfmt::skip]
+    let path = vec![
+        MOVE, x + ax, y,
+        LINE, r - bx, y,
+        CUBIC, r - bx * k, y, r, y + by * k, r, y + by,
+        LINE, r, b - cy,
+        CUBIC, r, b - cy * k, r - cx * k, b, r - cx, b,
+        LINE, x + dx, b,
+        CUBIC, x + dx * k, b, x, b - dy * k, x, b - dy,
+        LINE, x, y + ay,
+        CUBIC, x, y + ay * k, x + ax * k, y, x + ax, y,
+        CLOSE,
+    ];
+    path
+}
+
 pub fn outline(shape: &Shape, [x, y, w, h]: [f32; 4]) -> Vec<f32> {
     match shape {
         Shape::Rect { radius, corners } => {
-            let [a, b, c, d] =
-                [0, 1, 2, 3].map(|i| corners.get(i).unwrap_or(radius).min(w / 2.0).min(h / 2.0));
-            if a + b + c + d <= 0.0 {
-                return rect(x, y, w, h);
-            }
-            let k = 1.0 - KAPPA;
-            let (r0, b0) = (x + w, y + h);
-            vec![
-                MOVE,
-                x + a,
-                y,
-                LINE,
-                r0 - b,
-                y,
-                CUBIC,
-                r0 - b * k,
-                y,
-                r0,
-                y + b * k,
-                r0,
-                y + b,
-                LINE,
-                r0,
-                b0 - c,
-                CUBIC,
-                r0,
-                b0 - c * k,
-                r0 - c * k,
-                b0,
-                r0 - c,
-                b0,
-                LINE,
-                x + d,
-                b0,
-                CUBIC,
-                x + d * k,
-                b0,
-                x,
-                b0 - d * k,
-                x,
-                b0 - d,
-                LINE,
-                x,
-                y + a,
-                CUBIC,
-                x,
-                y + a * k,
-                x + a * k,
-                y,
-                x + a,
-                y,
-                CLOSE,
-            ]
+            round_rect([x, y, w, h], radii(*radius, corners, w, h).map(|r| [r, r]))
         }
         Shape::Ellipse { start, sweep, inner } => {
             let (rx, ry) = (w / 2.0, h / 2.0);

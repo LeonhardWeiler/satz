@@ -1,5 +1,6 @@
 use crate::color::Color;
-use crate::display_list::{Op, Paint, Shadow, Stop, rect};
+use crate::display_list::{Op, Paint, Shadow, Stop};
+use crate::geom;
 use crate::geom::{LineStyle, arrow, closed, pattern};
 use crate::image;
 use crate::variable::Scope;
@@ -282,7 +283,14 @@ pub fn paints<'a>(
 }
 
 impl Style {
-    pub fn shape(&self, fill: &[f32], path: &[f32], frame: [f32; 4], s: &Scope) -> Vec<Op> {
+    pub fn shape(
+        &self,
+        fill: &[f32],
+        path: &[f32],
+        radii: [f32; 4],
+        frame: [f32; 4],
+        s: &Scope,
+    ) -> Vec<Op> {
         let mut ops = Vec::new();
         for f in self.fills.iter().filter(|f| f.visible) {
             if let Some(paint) = paint(f, frame, s, self.overprint_fill) {
@@ -297,19 +305,19 @@ impl Style {
                 ]);
             }
         }
-        ops.extend(self.edges(path, frame, s));
+        ops.extend(self.edges(path, radii, frame, s));
         ops
     }
 
-    pub fn edges(&self, path: &[f32], frame: [f32; 4], s: &Scope) -> Vec<Op> {
+    pub fn edges(&self, path: &[f32], radii: [f32; 4], frame: [f32; 4], s: &Scope) -> Vec<Op> {
         if self.stroke_sides.len() == 4 && closed(path) {
-            self.sides(path, frame, s)
+            self.sides(path, radii, frame, s)
         } else {
             self.stroke(path, frame, s)
         }
     }
 
-    fn sides(&self, path: &[f32], [x, y, w, h]: [f32; 4], s: &Scope) -> Vec<Op> {
+    fn sides(&self, path: &[f32], radii: [f32; 4], [x, y, w, h]: [f32; 4], s: &Scope) -> Vec<Op> {
         let [t, r, b, l] = [0, 1, 2, 3].map(|i| self.stroke_sides[i]);
         let k = match self.stroke_align {
             Align::Inside => 0.0,
@@ -318,8 +326,16 @@ impl Style {
         };
         let [x, y, w, h] = [x - l * k, y - t * k, w + (l + r) * k, h + (t + b) * k];
         let [iw, ih] = [(w - l - r).max(0.0), (h - t - b).max(0.0)];
-        let mut ring = rect(x, y, w, h);
-        ring.extend(rect(x + l + iw, y + t, -iw, ih));
+        let weights = [[l, t], [r, t], [r, b], [l, b]];
+        let grown = |k: f32| {
+            [0, 1, 2, 3].map(|i| {
+                let r = radii[i];
+                weights[i].map(|w| if r > 0.0 { (r + w * k).max(0.0) } else { 0.0 })
+            })
+        };
+        let mut ring = geom::round_rect([x, y, w, h], grown(k));
+        let [a, b, c, d] = grown(k - 1.0).map(|[rx, ry]| [-rx.min(iw), ry.min(ih)]);
+        ring.extend(geom::round_rect([x + l + iw, y + t, -iw, ih], [b, a, d, c]));
         let mut ops = Vec::new();
         for paint in paints(&self.strokes, [x, y, w, h], s, self.overprint_stroke) {
             ops.push(Op::FillPath { paint, path: ring.clone() });
@@ -418,7 +434,7 @@ mod tests {
                 stroke_weight: 2.0,
                 ..Style::default()
             };
-            let ops = scope(|s| style.shape(&SQUARE, &SQUARE, [0.0; 4], s));
+            let ops = scope(|s| style.shape(&SQUARE, &SQUARE, [0.0; 4], [0.0; 4], s));
             assert!(
                 matches!(
                     ops[..],
@@ -426,7 +442,7 @@ mod tests {
                 ),
                 "{align:?}: {ops:?}"
             );
-            let open = scope(|s| style.shape(&SQUARE[..9], &SQUARE[..9], [0.0; 4], s));
+            let open = scope(|s| style.shape(&SQUARE[..9], &SQUARE[..9], [0.0; 4], [0.0; 4], s));
             assert!(matches!(open[..], [Op::StrokePath { width: 2.0, .. }]), "{align:?}: {open:?}");
         }
     }
@@ -439,20 +455,61 @@ mod tests {
             stroke_sides: vec![1.0, 0.0, 2.0, 0.0],
             ..Style::default()
         };
-        let ops =
-            scope(|s| style(Align::Outside).shape(&SQUARE, &SQUARE, [0.0, 0.0, 10.0, 10.0], s));
+        let ops = scope(|s| {
+            style(Align::Outside).shape(&SQUARE, &SQUARE, [0.0; 4], [0.0, 0.0, 10.0, 10.0], s)
+        });
         let [Op::FillPath { path, .. }] = &ops[..] else { panic!("{ops:?}") };
         assert_eq!(geom::bounds(path), [0.0, -1.0, 10.0, 13.0]);
         assert!(!geom::contains(path, 5.0, 5.0));
         assert!(geom::contains(path, 5.0, -0.5));
         assert!(geom::contains(path, 5.0, 11.0));
-        let ops =
-            scope(|s| style(Align::Inside).shape(&SQUARE, &SQUARE, [0.0, 0.0, 10.0, 10.0], s));
+        let ops = scope(|s| {
+            style(Align::Inside).shape(&SQUARE, &SQUARE, [0.0; 4], [0.0, 0.0, 10.0, 10.0], s)
+        });
         let [Op::PushClip { invert: false, .. }, Op::FillPath { path, .. }, Op::PopClip] = &ops[..]
         else {
             panic!("{ops:?}")
         };
         assert_eq!(geom::bounds(path), [0.0, 0.0, 10.0, 10.0]);
         assert!(geom::contains(path, 5.0, 9.0) && !geom::contains(path, 5.0, 5.0));
+    }
+
+    #[test]
+    fn sides_follow_the_corner_radius_on_both_edges() {
+        let frame = [0.0, 0.0, 100.0, 100.0];
+        let radii = [40.0, 0.0, 40.0, 5.0];
+        let shape = geom::Shape::Rect { radius: 0.0, corners: radii.to_vec() };
+        let path = geom::outline(&shape, frame);
+        for (stroke_align, k) in
+            [(Align::Inside, 0.0), (Align::Center, 5.0), (Align::Outside, 10.0)]
+        {
+            let style = Style {
+                strokes: vec![Fill::solid(Color::Rgb(0xff))],
+                stroke_align,
+                stroke_sides: vec![10.0; 4],
+                ..Style::default()
+            };
+            let ops = scope(|s| style.edges(&path, radii, frame, s));
+            let ring = ops
+                .iter()
+                .find_map(|op| if let Op::FillPath { path, .. } = op { Some(path) } else { None })
+                .unwrap();
+            let across = |r: f32| {
+                let at = 40.0 - (r + k) * std::f32::consts::FRAC_1_SQRT_2;
+                geom::contains(ring, at, at) && geom::contains(ring, 100.0 - at, 100.0 - at)
+            };
+            assert!(!across(40.5) && across(39.5) && across(30.5) && !across(29.5));
+            assert!(geom::contains(ring, 99.5 + k, 0.5 - k));
+            assert!(!geom::contains(ring, 12.0 - k, 88.0 + k));
+        }
+        let wide = Style {
+            strokes: vec![Fill::solid(Color::Rgb(0xff))],
+            stroke_align: Align::Inside,
+            stroke_sides: vec![0.0, 90.0, 0.0, 0.0],
+            ..Style::default()
+        };
+        let ops = scope(|s| wide.edges(&path, radii, frame, s));
+        let [_, Op::FillPath { path, .. }, _] = &ops[..] else { panic!("{ops:?}") };
+        assert!(geom::contains(path, 20.0, 50.0) && !geom::contains(path, 5.0, 50.0));
     }
 }
