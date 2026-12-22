@@ -1334,13 +1334,7 @@ impl Doc {
             None => untitled(&kind, &style),
         });
         let [x, y, w, h] = self.bounds(id);
-        let turn = self.turn(id);
-        let own = union(
-            [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
-                .into_iter()
-                .map(|p| geom::apply(turn, p))
-                .map(|[x, y]| [x, y, 0.0, 0.0]),
-        );
+        let own = self.outer(id);
         let bounds = match &kind {
             Kind::Group { children } => union(children.iter().map(|c| c.bounds)),
             Kind::Frame { clip: false, children, .. } => {

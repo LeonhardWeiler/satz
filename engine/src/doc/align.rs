@@ -1,4 +1,5 @@
 use super::{Doc, MAX_LENGTH, MM, NodeKind, Res, check_frame, num, union, value, within};
+use crate::geom;
 use loro::{TreeID, TreeParentId};
 use serde::Deserialize;
 
@@ -99,6 +100,13 @@ impl Doc {
         None
     }
 
+    fn seen(&self, id: TreeID) -> [f64; 4] {
+        if self.kind(id) == Some(NodeKind::Group) {
+            return union(self.children(id).into_iter().map(|c| self.seen(c)));
+        }
+        self.outer(id)
+    }
+
     fn sheet_size(&self, mut id: TreeID) -> [f64; 2] {
         while let Some(TreeParentId::Node(p)) = self.tree.parent(id) {
             id = p;
@@ -108,23 +116,31 @@ impl Doc {
     }
 
     pub(super) fn align(&self, ids: &[String], how: Alignment) -> Res<Vec<String>> {
-        let mut nodes = Vec::new();
+        let mut layers = Vec::new();
         for id in ids {
             let n = self.layer(id)?;
             if value(&self.meta(n), "locked").and_then(|v| v.into_bool().ok()) != Some(true) {
-                nodes.push((n, self.bounds(n)));
+                layers.push(n);
             }
         }
-        let Some(&(first, _)) = nodes.first() else {
+        let Some(&first) = layers.first() else {
             return Ok(vec![]);
         };
+        let places = self.places();
+        let nodes: Moves = layers
+            .into_iter()
+            .map(|n| {
+                let [x, y, w, h] = self.seen(n);
+                (n, [x + self.apart(&places, n, first), y, w, h])
+            })
+            .collect();
         if nodes.len() < how.least() {
             return Ok(vec![]);
         }
         let to = if nodes.len() > 1 {
             union(nodes.iter().map(|n| n.1))
         } else if let Some(f) = self.frame_around(first) {
-            self.bounds(f)
+            self.seen(f)
         } else {
             let [w, h] = self.sheet_size(first);
             [0.0, 0.0, w, h]
@@ -152,14 +168,24 @@ impl Doc {
                 })
                 .collect(),
         };
-        let moves: Moves = moves
-            .into_iter()
-            .filter(|(id, b)| nodes.iter().any(|(n, was)| n == id && was[..2] != b[..2]))
-            .collect();
-        for (_, b) in &moves {
-            check_frame(*b)?;
+        let mut frames = Moves::new();
+        for (id, to) in moves {
+            let Some((_, was)) = nodes.iter().find(|n| n.0 == id) else { continue };
+            let d = [to[0] - was[0], to[1] - was[1]];
+            if d.iter().all(|d| d.abs() < 1e-9) {
+                continue;
+            }
+            let [a, b, c, e, ..] = match self.tree.parent(id) {
+                Some(TreeParentId::Node(p)) => geom::invert(self.turn(p)),
+                _ => geom::rotation(0.0, [0.0; 4]),
+            };
+            let [dx, dy] = geom::apply([a, b, c, e, 0.0, 0.0], d);
+            let [x, y, w, h] = self.bounds(id);
+            let frame = [x + dx, y + dy, w, h];
+            check_frame(frame)?;
+            frames.push((id, frame));
         }
-        for (id, [x, y, w, h]) in moves {
+        for (id, [x, y, w, h]) in frames {
             self.reframe(&id.to_string(), x, y, w, h, false)?;
         }
         Ok(vec![])
@@ -245,6 +271,37 @@ mod tests {
         let width = page(&d).width;
         align(&mut d, &ids[..1], Alignment::Right);
         assert_eq!(frames(&d, &ids)[0][0], width - 20.0);
+    }
+
+    #[test]
+    fn turned_layers_and_layers_across_a_spread_align_by_the_edges_they_show() {
+        let (mut d, p1) = empty();
+        let quarter = || Props { rotation: Some(90.0), ..Props::default() };
+        let r = create(&mut d, &p1, NewKind::Rect, [100.0, 100.0, 100.0, 10.0]);
+        set(&mut d, &r, quarter());
+        let plain = create(&mut d, &p1, NewKind::Rect, [50.0, 0.0, 20.0, 20.0]);
+        align(&mut d, &[r.clone(), plain.clone()], Alignment::Left);
+        let left = |d: &Doc, i: usize, id: &str| {
+            d.snapshot().pages[i].children.iter().find(|n| n.id == id).unwrap().bounds[0]
+        };
+        assert!((left(&d, 0, &r) - 50.0).abs() < 1e-9);
+        assert!((left(&d, 0, &plain) - 50.0).abs() < 1e-9);
+
+        let f = create(&mut d, &p1, NewKind::Frame, [100.0, 100.0, 60.0, 40.0]);
+        let inner = create(&mut d, &f, NewKind::Rect, [110.0, 110.0, 10.0, 10.0]);
+        set(&mut d, &f, quarter());
+        align(&mut d, std::slice::from_ref(&inner), Alignment::Top);
+        let s = d.snapshot();
+        let f = s.pages[0].children.iter().find(|n| n.id == f).unwrap();
+        assert!((children(f)[0].bounds[1] - f.bounds[1]).abs() < 1e-9);
+
+        let [p2, p3] = [0, 1].map(|_| d.apply(Command::AddPage { after: None }).unwrap().remove(0));
+        let a = create(&mut d, &p2, NewKind::Rect, [50.0, 0.0, 20.0, 20.0]);
+        let b = create(&mut d, &p3, NewKind::Rect, [50.0, 0.0, 20.0, 20.0]);
+        align(&mut d, &[b.clone(), a.clone()], Alignment::Left);
+        let width = d.snapshot().pages[1].width;
+        assert!((left(&d, 1, &a) - 50.0).abs() < 1e-9);
+        assert!((left(&d, 2, &b) - (50.0 - width)).abs() < 1e-9);
     }
 
     #[test]

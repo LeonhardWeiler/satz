@@ -73,15 +73,10 @@ impl Doc {
             within(Some(v), -MAX_LENGTH, MAX_LENGTH, "x")?;
         }
         let places = self.places();
-        let place = |n: TreeID| places.iter().find(|q| q.id == self.root(n));
         let nodes = ids.iter().map(|id| self.layer(id)).collect::<Res<Vec<_>>>()?;
-        let first = nodes.first().and_then(|&n| place(n));
         let mut out = Vec::new();
         for &n in &nodes {
-            let dx = match (first, place(n)) {
-                (Some(a), Some(b)) if a.spread == b.spread => a.x - b.x,
-                _ => 0.0,
-            };
+            let dx = self.apart(&places, nodes[0], n);
             self.spun(n, by, [about[0] + dx, about[1]], &mut out)?;
         }
         self.write_turned(out)
