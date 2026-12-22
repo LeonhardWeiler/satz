@@ -1,10 +1,10 @@
 use crate::color::{ColorMode, Ink, byte};
 use crate::display_list::{CUBIC, LINE, MOVE, Op, Paint, Shadow, Stop as ListStop, close, recolor};
 use crate::doc::Preset;
-use crate::geom::segments;
+use crate::geom::{invert, segments};
 use crate::image::{self, plate};
 use crate::pdfx;
-use crate::raster::{blur, extent, fit, rasterize, tint};
+use crate::raster::{blur, extent, fit, rasterize, tint, turned};
 use crate::style::Blend;
 use crate::text::{font_bytes, located};
 use krilla::color::separation::{SeparationColorant, SeparationSpace};
@@ -157,6 +157,16 @@ fn flatten(ops: &[Op]) -> (Vec<Op>, Vec<[f32; 4]>) {
             {
                 i
             }
+            Op::PushTransform { transform } => {
+                let end = close(ops, i);
+                let (inner, inner_areas) = flatten(&ops[i + 1..end]);
+                opaque.push(ops[i].clone());
+                opaque.extend(inner);
+                opaque.push(Op::PopTransform);
+                areas.extend(inner_areas.into_iter().map(|a| turned(*transform, a)));
+                i = end + 1;
+                continue;
+            }
             op => {
                 opaque.push(op.clone());
                 i += 1;
@@ -169,7 +179,7 @@ fn flatten(ops: &[Op]) -> (Vec<Op>, Vec<[f32; 4]>) {
             .map(|op| match op {
                 Op::PushLayer { blur, shadows, .. } => shadows
                     .iter()
-                    .map(|s| s.offset[0].abs().max(s.offset[1].abs()) + 3.0 * s.blur)
+                    .map(|s| s.offset[0].hypot(s.offset[1]) + 3.0 * s.blur)
                     .fold(3.0 * blur, f32::max),
                 _ => 0.0,
             })
@@ -183,6 +193,7 @@ fn flatten(ops: &[Op]) -> (Vec<Op>, Vec<[f32; 4]>) {
     (opaque, areas)
 }
 
+#[derive(Clone, Copy)]
 struct Env<'a> {
     fonts: &'a RefCell<HashMap<u32, Font>>,
     ppi: f32,
@@ -319,11 +330,16 @@ fn draw(s: &mut Surface, env: &Env, ops: &[Op]) {
                 pops.push(1);
                 i = end;
             }
-            Op::PushTransform { transform: [a, b, c, d, e, f] } => {
-                s.push_transform(&Transform::from_row(*a, *b, *c, *d, *e, *f));
-                pops.push(1);
+            Op::PushTransform { transform } => {
+                let end = close(ops, i);
+                let [a, b, c, d, e, f] = *transform;
+                let back = invert(transform.map(f64::from)).map(|v| v as f32);
+                s.push_transform(&Transform::from_row(a, b, c, d, e, f));
+                draw(s, &Env { page: turned(back, env.page), ..*env }, &ops[i + 1..end]);
+                s.pop();
+                i = end;
             }
-            Op::PopClip | Op::PopLayer | Op::PopMask | Op::PopTransform => {
+            Op::PopClip | Op::PopLayer | Op::PopMask => {
                 for _ in 0..pops.pop().unwrap_or(0) {
                     s.pop();
                 }
@@ -375,9 +391,10 @@ fn paper(s: &mut Surface, env: &Env, ops: &[Op], area: [f32; 4]) {
         return;
     };
     let ppi = fit(w, h, env.ppi);
+    let px = PT_PER_IN / ppi;
     let mut all = vec![Op::FillPath {
         paint: Paint::Solid { color: [1.0; 4], ink: Ink::Cmyk([0.0; 4]), overprint: false },
-        path: crate::display_list::rect(x, y, w, h),
+        path: crate::display_list::rect(x - px, y - px, w + 2.0 * px, h + 2.0 * px),
     }];
     all.extend_from_slice(ops);
     if let Some(c) = separate(&all, [x, y, w, h], ppi, None, 0.0, true) {
@@ -913,31 +930,88 @@ mod tests {
         assert!(p.red() < 20 && p.green() > 200 && p.blue() > 200, "{p:?}");
     }
 
-    fn clean(pdf: &[u8]) -> String {
+    fn mutool(args: &[&str], pdf: &[u8]) -> Vec<u8> {
         static RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let run = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir();
         let name = |s| dir.join(format!("satz-{s}-{}-{run}.pdf", std::process::id()));
         let (from, to) = (name("in"), name("out"));
         std::fs::write(&from, pdf).unwrap();
-        let out = std::process::Command::new("mutool")
-            .args(["clean", "-d"])
-            .arg(&from)
-            .arg(&to)
-            .output()
-            .expect("mutool runs");
+        let mut run = std::process::Command::new("mutool");
+        run.args(args);
+        if args[0] == "draw" {
+            run.arg("-o").arg(&to).arg(&from);
+        } else {
+            run.arg(&from).arg(&to);
+        }
+        let out = run.output().expect("mutool runs");
         assert!(
             out.status.success() && out.stderr.is_empty(),
             "{}",
             String::from_utf8_lossy(&out.stderr)
         );
-        let text = String::from_utf8_lossy(&std::fs::read(&to).unwrap())
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let bytes = std::fs::read(&to).unwrap();
         std::fs::remove_file(from).unwrap();
         std::fs::remove_file(to).unwrap();
-        text
+        bytes
+    }
+
+    fn clean(pdf: &[u8]) -> String {
+        String::from_utf8_lossy(&mutool(&["clean", "-d"], pdf))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn layers_in_a_turned_frame_print_as_they_are_drawn() {
+        let (w, h) = (100, 200);
+        let paint = |alpha| Paint::Solid {
+            color: [0.0, 0.0, 0.0, alpha],
+            ink: Ink::Cmyk([0.0, 0.0, 0.0, 1.0]),
+            overprint: false,
+        };
+        let bar = || rect(-40.0, 90.0, 180.0, 20.0);
+        let filled = |alpha| Op::FillPath { paint: paint(alpha), path: bar() };
+        let layer =
+            |blur, shadows| Op::PushLayer { opacity: 1.0, blend: Blend::Normal, blur, shadows };
+        let shadow = Shadow {
+            offset: [0.0, 40.0],
+            blur: 2.0,
+            color: [0.0, 0.0, 0.0, 1.0],
+            ink: Ink::Cmyk([0.0, 0.0, 0.0, 1.0]),
+        };
+        let stroke =
+            Op::StrokePath { paint: paint(1.0), width: 16.0, cap: 0, join: 0, path: bar() };
+        let cases = [
+            ("stroke", vec![Op::PushClip { path: bar(), invert: true }, stroke, Op::PopClip]),
+            ("shadow", vec![layer(0.0, vec![shadow]), filled(1.0), Op::PopLayer]),
+            ("blur", vec![layer(3.0, vec![]), filled(1.0), Op::PopLayer]),
+            ("translucent", vec![filled(0.8)]),
+        ];
+        for (name, inner) in cases {
+            for transform in [[0.0, 1.0, -1.0, 0.0, 150.0, 50.0], [0.6, 0.8, -0.8, 0.6, 100.0, 0.0]]
+            {
+                let page = Op::Page { width: w as f32, height: h as f32, bleed: 0.0 };
+                let ops = [
+                    vec![page, Op::PushTransform { transform }],
+                    inner.clone(),
+                    vec![Op::PopTransform],
+                ]
+                .concat();
+                let area = [0.0, 0.0, w as f32, h as f32];
+                let drawn = crate::raster::rasterize(&ops[1..], area, 72.0, &|_, _| None).unwrap();
+                for preset in [Preset::Screen, Preset::X4, Preset::X1a] {
+                    let pdf = export(std::slice::from_ref(&ops), preset, false, ColorMode::Cmyk);
+                    let pgm = mutool(&["draw", "-q", "-r", "72", "-c", "gray", "-F", "pgm"], &pdf);
+                    let printed = &pgm[pgm.len() - w * h..];
+                    let off = (drawn.pixels().iter().zip(printed))
+                        .filter(|(d, p)| (255 - d.alpha()).abs_diff(**p) > 90)
+                        .count();
+                    assert!(off < w * h / 100, "{name} {preset:?} {transform:?}: {off} pixels");
+                }
+            }
+        }
     }
 
     fn busy() -> Vec<Op> {
@@ -958,7 +1032,7 @@ mod tests {
                     ink: Ink::Cmyk([0.0, 1.0, 1.0, 0.0]),
                     overprint: false,
                 },
-                path: rect(60.0, 60.0, 10.0, 10.0),
+                path: rect(60.0, 60.0, 10.3, 10.3),
             },
             Op::PushClip { path: rect(10.0, 10.0, 5.0, 5.0), invert: true },
             Op::FillPath {
