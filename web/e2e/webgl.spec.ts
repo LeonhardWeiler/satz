@@ -1,15 +1,30 @@
-import { expect, test, open } from './util'
+import { choose, colors, expect, near, open, place, png, preflight, screen, test } from './util'
 
-test('without webgl 2 a notice replaces the canvas', async ({ page }) => {
+test('without webgl 2 the canvas shows colors and images as they are and says so', async ({ page }) => {
   await page.addInitScript(() => {
-    const proto = HTMLCanvasElement.prototype as unknown as { getContext: (...args: unknown[]) => unknown }
+    const proto = OffscreenCanvas.prototype as unknown as { getContext: (...args: unknown[]) => unknown }
     const get = proto.getContext
     proto.getContext = function (this: unknown, ...args: unknown[]) {
       return args[0] === 'webgl2' ? null : get.apply(this, args)
     }
   })
-  await page.goto('')
-  await expect(page.getByRole('alert')).toContainText('WebGL 2 is not available')
+  await open(page)
+  await expect(page.getByRole('status')).toContainText('no WebGL 2')
+  await choose(page.getByRole('complementary', { name: 'Properties' }).getByRole('combobox', { name: 'Color mode' }), 'CMYK')
+  await place(
+    page,
+    png('red.png', 300, 300, () => [255, 0, 0]),
+  )
+  await page.getByRole('region', { name: 'Fill' }).getByRole('button', { name: 'Image settings' }).click()
+  const image = page.getByRole('dialog', { name: 'Image settings' })
+  await image.getByRole('textbox', { name: 'Brightness' }).fill('-100')
+  await image.getByRole('textbox', { name: 'Brightness' }).press('Enter')
+  await expect(image).toContainText('only in a browser with WebGL 2')
+  await page.keyboard.press('Escape')
+  const [x, y] = await screen(page, 70, 105)
+  await expect.poll(async () => near((await colors(page, [[x, y]]))[0], [255, 0, 0])).toBe(true)
+  await preflight(page)
+  await expect(page.getByText('print colors only in a browser with WebGL 2')).toBeVisible()
 })
 
 test('the name and a loading bar show while the engine loads', async ({ page }) => {
