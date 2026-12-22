@@ -131,7 +131,7 @@ impl Doc {
                     };
                     if [nx, ny] != [x, y] {
                         self.set_frame(o, [nx, ny, w, h])?;
-                        moved = true;
+                        moved |= self.bounds(o) != [x, y, w, h];
                     }
                     if field::<[f64; 2]>(&v, ANCHOR_AT) != Some(to) {
                         self.meta(o).insert(ANCHOR_AT, loro(to)?)?;

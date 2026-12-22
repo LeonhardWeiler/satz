@@ -460,7 +460,7 @@ impl Doc {
                 ] {
                     let v = num(&m, k);
                     if v != 0.0 {
-                        m.insert(k, v * by)?;
+                        m.insert(k, (v * by).clamp(-MAX_LENGTH, MAX_LENGTH))?;
                     }
                 }
             }
