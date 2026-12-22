@@ -1979,6 +1979,9 @@ fn an_image_fills_or_fits_its_box_or_the_box_takes_its_shape() {
     };
     assert_eq!(fit(&mut d, Fit::Cover).1, [2.0, 0.0, 0.0, 1.0, -0.5, 0.0]);
     assert_eq!(fit(&mut d, Fit::Contain).1, [1.0, 0.0, 0.0, 0.5, 0.0, 0.25]);
+    let c = d.apply(Command::AddCollection { name: "Sizes".into() }).unwrap().remove(0);
+    let tall = variable(&mut d, &c, "Tall", Value::Number(100.0)).unwrap();
+    bind(&mut d, &id, "h", Some(&tall)).unwrap();
     assert_eq!(fit(&mut d, Fit::Frame), ([0.0, 0.0, 100.0, 50.0], [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
     let r = create(&mut d, &p, NewKind::Rect, [0.0; 4]);
     assert_eq!(
