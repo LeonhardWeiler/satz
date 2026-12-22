@@ -48,7 +48,13 @@ export const load = <T>(key: string, defaults: T): T => {
   }
 }
 
-export const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
+export const store = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    return
+  }
+}
 
 const stored = (): Settings => {
   const s = load(KEY, DEFAULTS)
@@ -63,7 +69,7 @@ const notify = () => {
 
 export function setSettings(patch: Partial<Settings>) {
   settings = { ...settings, ...patch }
-  localStorage.setItem(KEY, JSON.stringify(settings))
+  store(KEY, settings)
   notify()
 }
 

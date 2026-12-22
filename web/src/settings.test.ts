@@ -1,5 +1,5 @@
-import { expect, it } from 'vite-plus/test'
-import { decode } from './settings'
+import { expect, it, vi } from 'vite-plus/test'
+import { decode, setSettings, settings, subscribeSettings } from './settings'
 
 const DEFAULTS = { unit: 'mm', size: 1, keys: {} as Record<string, string>, overview: { masters: 170, pages: 200, columns: 0 }, presets: [] as string[] }
 
@@ -14,4 +14,17 @@ it('keeps a stored field only when its type matches the default and merges objec
 
 it('falls back to the defaults for malformed or missing data', () => {
   for (const json of [null, '', '{', 'null', '[1]', '"x"', '{"overview":null,"keys":[]}']) expect(decode(DEFAULTS, json)).toEqual(DEFAULTS)
+})
+
+it('changes a setting for the session when the browser refuses to store it', () => {
+  const setItem = vi.fn(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  vi.stubGlobal('localStorage', { setItem })
+  const told = vi.fn()
+  const off = subscribeSettings(told)
+  setSettings({ unit: 'pt' })
+  off()
+  vi.unstubAllGlobals()
+  expect([settings.unit, setItem.mock.calls.length, told.mock.calls.length]).toEqual(['pt', 1, 1])
 })
