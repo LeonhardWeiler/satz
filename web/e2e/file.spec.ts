@@ -122,6 +122,27 @@ test('a tab that takes over autosave keeps what the first tab saved after it ope
   await pageCount(other, 4)
 })
 
+test('the first autosave asks the browser to keep the projects, and the projects screen says while it does not', async ({ page }) => {
+  const kept = () => page.evaluate(() => navigator.storage.persisted())
+  const note = page.getByText('The browser may delete these projects')
+  await autosaved(page, false)
+  await page.getByRole('button', { name: 'Projects' }).click()
+  await expect(note).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.addInitScript(() => {
+    let kept = false
+    navigator.storage.persisted = () => Promise.resolve(kept)
+    navigator.storage.persist = () => Promise.resolve((kept = true))
+  })
+  await page.reload()
+  expect(await kept()).toBe(false)
+  await addPage(page)
+  await expect.poll(kept).toBe(true)
+  await page.getByRole('button', { name: 'Projects' }).click()
+  await expect(page.getByRole('list', { name: 'Recent' }).getByRole('button', { name: /^Untitled/ })).toBeVisible()
+  await expect(note).toHaveCount(0)
+})
+
 test('a reloaded document has nothing to undo', async ({ page }) => {
   await addPage(page)
   await autosaved(page)
