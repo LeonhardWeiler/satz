@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ACTION_LIST, type Action } from './commands'
-import { comboOf, keysOf } from './keys'
+import { comboOf, keeperOf, keysOf } from './keys'
 import { Button, Keys } from './controls'
 import { length, nudgeStep, setSettings, settings, useSettings } from './settings'
 import './Shortcuts.css'
@@ -104,7 +104,7 @@ export function Shortcuts() {
                 <div key={r.title} className="help-r" data-remapped={('id' in r && r.id in remapped) || undefined}>
                   <span>{mark(r.title, q)}</span>
                   {'id' in r && r.id in remapped && <Button variant="icon" label={`Reset ${r.title}`} tip="Reset to the default" onClick={() => setNote(assign(r, null))} icon="reset" />}
-                  {'group' in r ? (
+                  {'group' in r && !r.native ? (
                     <Button
                       className="help-keys"
                       label={`Shortcut for ${r.title}`}
@@ -118,6 +118,8 @@ export function Shortcuts() {
                         e.stopPropagation()
                         const combo = comboOf(e.nativeEvent)
                         if (!combo) return
+                        const keeper = keeperOf(combo)
+                        if (keeper) return setNote(`Those keys stay with ${keeper}. Press others.`)
                         if (combo !== 'Escape') setNote(assign(r, e.key === 'Backspace' ? null : combo))
                         setRecording(null)
                       }}

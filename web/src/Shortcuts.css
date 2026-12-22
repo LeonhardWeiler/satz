@@ -3,6 +3,15 @@
   gap: 8px;
 }
 
+.settings-note[role='status'] {
+  position: sticky;
+  top: 48px;
+  z-index: 1;
+  margin: 0 -24px;
+  padding: 4px 24px;
+  background: var(--raised);
+}
+
 .help-grid {
   columns: 2 260px;
   column-gap: 16px;
