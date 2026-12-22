@@ -339,6 +339,21 @@ fn case_features_and_indent_change_the_glyphs_and_where_they_sit() {
 }
 
 #[test]
+fn title_case_goes_on_with_a_word_behind_an_apostrophe() {
+    let glyphs = |text: &str, text_case| {
+        plain(text, Attrs { text_case, ..attrs(10.0) }, [0.0, 0.0, 900.0, 50.0])[0].0.clone()
+    };
+    for (text, title) in [
+        ("don't stop", "Don't Stop"),
+        ("the o’clock news", "The O’clock News"),
+        ("rock 'n' roll", "Rock 'N' Roll"),
+        ("the dogs' ‘own’ day", "The Dogs' ‘Own’ Day"),
+    ] {
+        assert_eq!(glyphs(text, TextCase::Title), glyphs(title, TextCase::Original), "{text}");
+    }
+}
+
+#[test]
 fn a_shaded_paragraph_fills_its_column_behind_its_lines_and_rules_split_the_columns() {
     let palette = Palette::default();
     let modes = Modes::new();
