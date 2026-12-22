@@ -24,6 +24,7 @@ export const SHOWN = { left: false, right: false, leftNarrow: true, rightNarrow:
 export { MM } from './types'
 import { ANCHOR, PT_PER_IN } from './types'
 export const CLIP = 'application/x-satz-layers'
+export const RUNS = 'application/x-satz-text'
 const plain = (text: string) => text.replaceAll(ANCHOR, '')
 
 export const timed = 'satzPerf' in globalThis ? (name: string, start: number) => void performance.measure(name, { start }) : () => {}
@@ -43,6 +44,7 @@ const verbs: Record<Command['type'], string> = {
   setFrame: 'move or resize the layer',
   setText: 'change the text',
   editText: 'edit the text',
+  pasteText: 'paste the text',
   replaceAll: 'replace all',
   format: 'format the text',
   scaleText: 'scale the text',
@@ -605,11 +607,12 @@ export class Editor {
     return copied
   }
 
-  selectedText() {
+  copyText(to: DataTransfer) {
     const e = this.editing
-    const n = e && this.nodes.get(e.id)?.node
-    if (!e || n?.kind !== 'text') return ''
-    return plain(this.storyOf(n).text.slice(Math.min(e.anchor, e.focus), Math.max(e.anchor, e.focus)))
+    if (!e) return
+    const runs = this.engine.copyText(e.id, Math.min(e.anchor, e.focus), Math.max(e.anchor, e.focus))
+    to.setData('text/plain', runs.map((r) => r.text).join(''))
+    to.setData(RUNS, JSON.stringify(runs))
   }
 
   duplicate(ids: string[], step = true) {

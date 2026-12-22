@@ -62,10 +62,7 @@ impl Doc {
     }
 
     fn is_toc(&self, n: TreeID) -> bool {
-        self.kind(n) == Some(NodeKind::Text)
-            && self.is_sheet(self.root(n))
-            && self.prev_of(n).is_none()
-            && value(&self.meta(n), TOC).is_some()
+        self.on_sheet(n) && self.prev_of(n).is_none() && value(&self.meta(n), TOC).is_some()
     }
 
     fn fill(&self, n: TreeID, styles: &[String], force: bool) -> Res<bool> {
@@ -210,6 +207,11 @@ mod tests {
         assert_eq!(toc_of(&d).0, "First\t1\nIntro\t2");
         d.apply(Command::Undo).unwrap();
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
+        d.apply(Command::DeletePages { ids: vec![p1.clone()] }).unwrap();
+        d.apply(Command::Undo).unwrap();
+        set_text(&mut d, &b, "Last");
+        assert_eq!(toc_of(&d).0, "Last\t1\nIntro\t2");
+        d.apply(Command::Undo).unwrap();
         set_frame(&mut d, &toc, [0.0, 0.0, 150.0, h]);
         let s = d.flows()[&d.node(&toc).unwrap()].story.spans.clone();
         assert!(s.iter().all(|s| s.attrs.tabs[0].at == 150.0));

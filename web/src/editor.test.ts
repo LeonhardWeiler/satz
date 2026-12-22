@@ -155,7 +155,9 @@ test('copied text leaves out the placeholders of anchored layers', () => {
   editor.apply({ type: 'editText', id: text!, range: [0, 0], text: 'ab' })
   editor.apply({ type: 'anchor', id: rect!, text: text!, at: 1 })
   editor.set({ editing: { id: text!, anchor: 0, focus: 3 } })
-  expect(editor.selectedText()).toBe('ab')
+  const data = new Map<string, string>()
+  editor.copyText({ setData: (type: string, text: string) => data.set(type, text) } as unknown as DataTransfer)
+  expect(data.get('text/plain')).toBe('ab')
   expect(editor.copy([text!])).toBe('ab')
 })
 

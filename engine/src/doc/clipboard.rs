@@ -9,6 +9,15 @@ pub struct Caret {
     pub range: [usize; 2],
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Run {
+    pub text: String,
+    pub attrs: Attrs,
+    pub fill: Option<Color>,
+    pub shading: Option<Color>,
+}
+
 pub(super) struct Clip {
     pub(super) id: TreeID,
     pub(super) meta: LoroValue,
@@ -246,6 +255,145 @@ impl Doc {
         }
         Ok(out)
     }
+
+    fn layer_fill(&self, head: TreeID) -> Option<Color> {
+        match &self.json::<Vec<Fill>>(head, "fills")[..] {
+            [f] if f.visible && f.kind == FillKind::Solid => Some(f.color.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn copy_text(&self, id: &str, range: [usize; 2]) -> Res<Vec<Run>> {
+        let head = self.story(self.node(id)?);
+        let t = self.text(head)?;
+        check_range(&t, range)?;
+        let units: Vec<u16> = t.to_string().encode_utf16().collect();
+        let (palette, modes) = (self.palette(), self.active_modes(head));
+        let s = Scope { palette: &palette, modes: &modes };
+        let own = self.layer_fill(head);
+        let mut at = 0;
+        let mut out = Vec::new();
+        for span in self.story_spans(head)? {
+            let (a, b) = (at.max(range[0]), (at + span.len).min(range[1]));
+            at += span.len;
+            if a >= b {
+                continue;
+            }
+            let text = String::from_utf16_lossy(&units[a..b]).replace(text::ANCHOR, "");
+            let mut attrs = Attrs { object: String::new(), ..span.attrs };
+            attrs.fill = attrs.fill.or_else(|| own.clone());
+            let [fill, shading] =
+                [&attrs.fill, &attrs.shading].map(|c| c.as_ref().map(|c| c.resolve(&s)));
+            out.push(Run { text, attrs, fill, shading });
+        }
+        out.retain(|r| !r.text.is_empty());
+        Ok(out)
+    }
+
+    fn adopt(&self, run: Run) -> Res<(String, serde_json::Map<String, serde_json::Value>)> {
+        let Run { text, mut attrs, fill, shading } = run;
+        let mode = self.color_mode();
+        let color = |linked: Option<Color>, plain: Option<Color>| {
+            let known = self.known(&serde_json::json!(linked)).is_ok();
+            let c = if known { linked } else { plain }?;
+            Some(c.convert(mode).unwrap_or(c))
+        };
+        attrs.fill = color(attrs.fill, fill);
+        attrs.shading = color(attrs.shading, shading);
+        if self.find::<TextStyle>("textStyles", &attrs.text_style).is_err() {
+            attrs.text_style.clear();
+        }
+        let boolean = |v: &Variable| v.values.values().all(|v| matches!(v, Value::Boolean(_)));
+        if !self.find("variables", &attrs.condition).is_ok_and(|(_, v)| boolean(&v)) {
+            attrs.condition.clear();
+        }
+        let mut props = fields(attrs)?;
+        props.remove(anchor::OBJECT);
+        self.known(&serde_json::json!(props))?;
+        serde_json::from_value::<TextProps>(serde_json::json!(props))?.check()?;
+        Ok((story::clean(&text), props))
+    }
+
+    pub(super) fn paste_text(&self, id: &str, [a, b]: [usize; 2], runs: Vec<Run>) -> Res<()> {
+        let runs = runs.into_iter().map(|r| self.adopt(r)).collect::<Res<Vec<_>>>()?;
+        let text: String = runs.iter().map(|r| &*r.0).collect();
+        self.edit_text(id, [a, b], &text)?;
+        if text.is_empty() {
+            return Ok(());
+        }
+        let head = self.story(self.node(id)?);
+        let id = &head.to_string();
+        let t = self.text(head)?;
+        let end = a + text.encode_utf16().count();
+        let around = story::paragraphs(&t.to_string(), &(a..end));
+        let whole = [
+            if around.start == a {
+                a
+            } else {
+                text.find('\n').map_or(end, |i| a + story::utf16_of(&text, i + 1))
+            },
+            if around.end == end {
+                end
+            } else {
+                text.rfind('\n').map_or(a, |i| a + story::utf16_of(&text, i + 1))
+            },
+        ];
+        let kept = if around.start < a { around.start } else { end };
+        let mut at = 0;
+        let spans = self.story_spans(head)?;
+        let kept = spans.into_iter().find(|s| {
+            at += s.len;
+            at > kept
+        });
+        let kept = kept.map_or(Ok(serde_json::Map::new()), |s| fields(s.attrs))?;
+        for k in STYLED.iter().chain(&PARAGRAPH).chain(&["fill", "textStyle", "condition"]) {
+            t.unmark_utf16(a..end, k)?;
+        }
+        let mut pieces = Vec::new();
+        let mut at = a;
+        for (text, props) in &runs {
+            for p in text.split_inclusive('\n') {
+                let r = at..at + p.encode_utf16().count();
+                at = r.end;
+                let mut want = props.clone();
+                if r.start < whole[0] || r.end > whole[1] {
+                    want.extend(
+                        PARAGRAPH.iter().filter_map(|&k| Some((k.into(), kept.get(k)?.clone()))),
+                    );
+                }
+                pieces.push((r, want));
+            }
+        }
+        for keys in [&["textStyle"][..], &[]] {
+            let own = self.layer_fill(head);
+            let mut at = 0;
+            let mut spans = Vec::new();
+            for mut s in self.story_spans(head)? {
+                s.attrs.fill = s.attrs.fill.or_else(|| own.clone());
+                spans.push((at..at + s.len, fields(s.attrs)?));
+                at += s.len;
+            }
+            for (r, want) in &pieces {
+                for (at, has) in &spans {
+                    let r = [r.start.max(at.start), r.end.min(at.end)];
+                    if r[0] >= r[1] {
+                        continue;
+                    }
+                    let differs = |k: &String, v| {
+                        has.get(k) != Some(v) && (keys.is_empty() || keys.contains(&k.as_str()))
+                    };
+                    let set: serde_json::Map<_, _> = (want.iter())
+                        .filter(|(k, v)| differs(k, v))
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect();
+                    if !set.is_empty() {
+                        self.format(id, Some(r), &serde_json::from_value(set.into())?)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -300,6 +448,85 @@ mod tests {
         let objects: Vec<String> = anchor::anchors(&own).into_iter().map(|(_, id)| id).collect();
         assert_eq!(objects, ids);
         assert_eq!(own.len_utf16(), 4);
+    }
+
+    fn paste_text(d: &mut Doc, id: &str, range: [usize; 2], runs: Vec<Run>) {
+        d.apply(Command::PasteText { id: id.into(), range, runs }).unwrap();
+    }
+
+    #[test]
+    fn text_pasted_within_a_document_keeps_its_formatting_and_its_links() {
+        let (mut d, _) = empty();
+        let t = text(&mut d, "one two");
+        let red = swatch(&mut d, "Red", process(0.0, 1.0, 1.0, 0.0), false).unwrap();
+        let quote = style(&mut d, "Quote", 20.0);
+        let props = TextProps {
+            fill: Some(bound(&red, 1.0)),
+            text_style: Some(quote.clone()),
+            ..TextProps::default()
+        };
+        format(&mut d, &t, Some([4, 7]), props).unwrap();
+        let runs = d.copy_text(&t, [3, 7]).unwrap();
+        assert_eq!(runs.iter().map(|r| &*r.text).collect::<Vec<_>>(), [" ", "two"]);
+        edit(&mut d, &t, [3, 7], "").unwrap();
+        paste_text(&mut d, &t, [0, 0], runs);
+        let look = |d: &Doc| lens_and(d, |a| (a.text_style.clone(), a.size, a.fill.clone()));
+        assert_eq!(
+            look(&d),
+            [
+                (1, (String::new(), 12.0, None)),
+                (3, (quote.clone(), 20.0, Some(bound(&red, 1.0)))),
+                (3, (String::new(), 12.0, None)),
+            ]
+        );
+        d.apply(Command::SetTextStyle { id: quote, name: None, grep: None, props: sized(30.0) })
+            .unwrap();
+        assert_eq!(look(&d)[1].1.1, 30.0);
+    }
+
+    #[test]
+    fn text_pasted_into_another_document_looks_the_same_without_its_links() {
+        let (mut a, _) = empty();
+        let t = text(&mut a, "word");
+        let red = swatch(&mut a, "Red", Color::Rgb(0xff00_00ff), false).unwrap();
+        let quote = style(&mut a, "Quote", 20.0);
+        set(
+            &mut a,
+            &t,
+            Props { fills: Some(vec![Fill::solid(bound(&red, 1.0))]), ..Props::default() },
+        );
+        let props = TextProps { text_style: Some(quote), ..TextProps::default() };
+        format(&mut a, &t, None, props).unwrap();
+        let runs = a.copy_text(&t, [0, 4]).unwrap();
+        let (mut b, _) = empty();
+        let t = text(&mut b, "x");
+        paste_text(&mut b, &t, [1, 1], runs);
+        assert_eq!(
+            lens_and(&b, |a| (a.text_style.clone(), a.size, a.fill.clone())),
+            [
+                (1, (String::new(), 12.0, None)),
+                (4, (String::new(), 20.0, Some(Color::Rgb(0xff00_00ff)))),
+            ]
+        );
+    }
+
+    #[test]
+    fn only_paragraphs_pasted_whole_bring_their_alignment() {
+        let aligned = |t| TextProps { text_align: Some(t), ..TextProps::default() };
+        for (content, at, want) in [
+            ("ab", 1, vec![(3, TextAlign::Right), (2, TextAlign::Center), (2, TextAlign::Right)]),
+            ("ab", 0, vec![(4, TextAlign::Center), (3, TextAlign::Right)]),
+            ("ab\n", 3, vec![(3, TextAlign::Right), (5, TextAlign::Center)]),
+        ] {
+            let (mut d, _) = empty();
+            let t = text(&mut d, "x\ny\nz");
+            format(&mut d, &t, None, aligned(TextAlign::Center)).unwrap();
+            let runs = d.copy_text(&t, [0, 5]).unwrap();
+            set_text(&mut d, &t, content);
+            format(&mut d, &t, None, aligned(TextAlign::Right)).unwrap();
+            paste_text(&mut d, &t, [at, at], runs);
+            assert_eq!(lens_and(&d, |a| a.text_align), want, "{content:?} {at}");
+        }
     }
 
     #[test]

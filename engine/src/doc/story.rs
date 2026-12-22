@@ -270,6 +270,12 @@ impl Doc {
         Ok((f.story.clone(), f.placed.shifted(f.start as isize, 0).geometry))
     }
 
+    pub(super) fn story_spans(&self, head: TreeID) -> Res<Vec<Span>> {
+        let v = serde_json::to_value(self.meta(head).get_deep_value())?;
+        let (palette, modes) = (self.palette(), self.active_modes(head));
+        Ok(self.spans(head, &v, &Scope { palette: &palette, modes: &modes }))
+    }
+
     pub(super) fn flow(&self, head: TreeID) -> Res<(Rc<Story>, Vec<Placing>)> {
         let mut thread = self.thread(head);
         if !self.pending.borrow().is_empty() {
@@ -279,11 +285,7 @@ impl Doc {
         }
         let whole = self.next_of(*thread.last().ok_or(Error::NotText)?).is_none();
         let text = self.own_text(head)?.to_string();
-        let v = serde_json::to_value(self.meta(head).get_deep_value())?;
-        let palette = self.palette();
-        let modes = self.active_modes(head);
-        let s = Scope { palette: &palette, modes: &modes };
-        let spans = self.spans(head, &v, &s);
+        let spans = self.story_spans(head)?;
         let frames: Vec<_> = thread
             .into_iter()
             .map(|f| (f, self.bounds(f).map(|v| v as f32), self.text_frame_of(f)))
@@ -519,7 +521,7 @@ impl Doc {
         let nodes = self.changed.lock().unwrap().clone();
         let kept = nodes.is_some_and(|nodes| {
             nodes.iter().all(|&n| {
-                let shown = self.is_sheet(self.root(n));
+                let shown = self.on_sheet(n);
                 let next = self.next_of(n).filter(|&x| shown && x != n);
                 let was: Vec<_> = prevs.iter().filter(|e| *e.1 == n).map(|e| *e.0).collect();
                 was == next.into_iter().collect::<Vec<_>>()
@@ -738,7 +740,7 @@ impl Doc {
                 f = old.get(&x).and_then(|f| f.next);
             }
             let head = head_of.get(&n).copied().unwrap_or_else(|| self.story(n));
-            if self.tree.contains(head) && self.is_sheet(self.root(head)) && heads.insert(head) {
+            if self.tree.contains(head) && self.on_sheet(head) && heads.insert(head) {
                 let thread = self.thread(head);
                 head_of.extend(thread.iter().map(|&f| (f, head)));
                 roots.insert(self.root(*thread.last().unwrap()));
@@ -772,6 +774,10 @@ impl Doc {
 
     pub(super) fn is_sheet(&self, r: TreeID) -> bool {
         matches!(self.kind(r), Some(NodeKind::Page | NodeKind::Master))
+    }
+
+    pub(super) fn on_sheet(&self, text: TreeID) -> bool {
+        self.kind(text) == Some(NodeKind::Text) && self.is_sheet(self.root(text))
     }
 
     pub(super) fn heads(&self) -> HashSet<TreeID> {
@@ -2383,5 +2389,18 @@ mod tests {
         assert_eq!(d.version(), version);
         d.apply(Command::Undo).unwrap();
         assert_eq!(spans(&d)[0].attrs.font, None);
+    }
+
+    #[test]
+    fn a_frame_flattened_while_someone_threads_it_leads_nowhere() {
+        let (mut d, p) = empty();
+        let a = fixed_text(&mut d, &p, [0.0, 0.0, 100.0, 100.0]);
+        set_text(&mut d, &a, "word");
+        let b = fixed_text(&mut d, &p, [0.0, 200.0, 100.0, 100.0]);
+        let mut other = Doc::open(&d.updates(&[]), &[]).unwrap();
+        other.apply(Command::Flatten { id: a.clone() }).unwrap();
+        thread(&mut d, &a, &b).unwrap();
+        d.merge(&other.updates(&[]), &[]).unwrap();
+        assert_eq!(d.prev_of(d.node(&b).unwrap()), None);
     }
 }
