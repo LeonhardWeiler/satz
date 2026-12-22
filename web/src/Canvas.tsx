@@ -180,6 +180,7 @@ export function Canvas({ editor }: { editor: Editor }) {
   useEffect(() => {
     const canvas = ref.current!
     const renderer = new Renderer(editor.engine, () => redraw())
+    renderer.failed = () => editor.fail('Could not load the CMYK preview, so the canvas shows no print colors. Check your connection and reload the page.')
     const view: View = { x: 0, y: 0, zoom: 1 }
     const spreadKey = () => `${editor.spread.map((p) => p.id).join()}/${editor.sheets.map((s) => `${s.width}x${s.height}`).join()}`
     let shown = spreadKey()

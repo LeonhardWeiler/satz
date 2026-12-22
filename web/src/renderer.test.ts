@@ -20,10 +20,14 @@ const fake = (canvas: { width: number; height: number }): object => {
 }
 const posts: { job: { pages: string; key: string }; plates: unknown[] }[] = []
 let reply = (_: object) => {}
+let fail = () => {}
 Object.assign(globalThis, {
   Worker: class {
     onmessage = (_: { data: object }) => {}
+    onerror = () => {}
+    terminate() {}
     constructor() {
+      fail = () => this.onerror()
       reply = (data) => this.onmessage({ data })
     }
     postMessage(m: (typeof posts)[number]) {
@@ -130,4 +134,22 @@ test('cmyk proofs go to the worker one at a time, only the newest per page set, 
   draw(a, 10)
   draw(b, 0)
   expect(posts).toHaveLength(3)
+})
+
+test('a proof worker that fails says so once, and the page is drawn without print colors', () => {
+  const engine = Engine.sample()
+  const page = firstPage(engine)
+  const calls: string[] = []
+  const renderer = new Renderer(engine, () => calls.push('loaded'))
+  renderer.failed = () => calls.push('failed')
+  const draw = () => renderer.draw(ctx, [page], [page], { x: 0, y: 0, zoom: 0.5 }, 1, null, true)
+  draw()
+  const sent = posts.length
+  fills.length = 0
+  fail()
+  expect(calls).toEqual(['failed', 'loaded'])
+  expect(renderer.decoding).toBe(0)
+  draw()
+  expect([renderer.decoding, posts.length]).toEqual([0, sent])
+  expect(fills.length).toBeGreaterThan(0)
 })

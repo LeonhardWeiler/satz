@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { NARROW, useMedia } from './media'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, NameInput, Tabs } from './controls'
@@ -13,6 +13,7 @@ import { Layers } from './Layers'
 import { isError, Preflight } from './Preflight'
 import { pasted } from './App.logic'
 import { exportAs, quickExport, showDialog, side, togglePanel } from './session'
+import { Modal } from './Popover'
 import { Properties } from './Properties'
 import { Start } from './Start'
 import { Home } from './Home'
@@ -22,10 +23,33 @@ import { Toolbar } from './Toolbar'
 import { Tooltip } from './Tooltip'
 import './App.css'
 
-const Settings = lazy(() => import('./SettingsDialog').then((m) => ({ default: m.Settings })))
-const History = lazy(() => import('./History').then((m) => ({ default: m.History })))
-const Overview = lazy(() => import('./Overview').then((m) => ({ default: m.Overview })))
-const Palette = lazy(() => import('./Palette').then((m) => ({ default: m.Palette })))
+function Unloaded({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal className="ask" role="alertdialog" aria-label="Could not load" onClose={onClose}>
+      <p>Could not load this part of Satz. Check your connection and reload the page.</p>
+      <div>
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" onClick={() => location.reload()}>
+          Reload
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+const part = <P extends { onClose: () => void }>(load: () => Promise<ComponentType<P>>) =>
+  lazy(() =>
+    load().then(
+      (c) => ({ default: c }),
+      () => ({ default: Unloaded as ComponentType<P> }),
+    ),
+  )
+const Settings = part(() => import('./SettingsDialog').then((m) => m.Settings))
+const History = part(() => import('./History').then((m) => m.History))
+const Overview = part(() => import('./Overview').then((m) => m.Overview))
+const Palette = part(() => import('./Palette').then((m) => m.Palette))
 
 const SHOWS: Partial<Record<ActionId, [label: string, panel: 'rulers' | 'left' | 'right']>> = {
   showOrHideRulers: ['Rulers', 'rulers'],
@@ -231,7 +255,7 @@ export function App({ editor }: { editor: Editor }) {
         </div>
       </header>
       <Canvas editor={editor} />
-      <Suspense>{overview && <Overview editor={editor} />}</Suspense>
+      <Suspense>{overview && <Overview editor={editor} onClose={() => editor.set({ overview: null })} />}</Suspense>
       <div className="right" inert={off('right')}>
         <Edge side="right" />
         {preflight ? <Preflight editor={editor} exporting={exporting} onExport={(format, pages) => exportAs(editor, format, pages)} /> : <Properties key={picked} editor={editor} />}

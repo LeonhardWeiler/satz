@@ -127,6 +127,7 @@ export class Renderer {
   private pending = new Map<string, Job>()
   private inflight: Job | undefined
   private worker: Worker | undefined
+  private broken = false
   private sent = new Map<string, number>()
   private sentProfile: string | undefined
   private layers: OffscreenCanvas[] = []
@@ -139,6 +140,7 @@ export class Renderer {
   private engine: Source
   private loaded: () => void
   private maxImage: number
+  failed = () => {}
 
   constructor(engine: Source, loaded: () => void, maxImage = Infinity) {
     this.engine = engine
@@ -151,7 +153,7 @@ export class Renderer {
   }
 
   draw(c: Ctx, lists: List[], sheets: Sheet[], view: View, dpr: number, overlay: Overlay | null, cmyk = false, on = 15) {
-    cmyk &&= shades()
+    cmyk &&= !this.broken && shades()
     c.setTransform(IDENTITY)
     c.clearRect(0, 0, c.canvas.width, c.canvas.height)
     const sheet = sheets.map((s) => [s.x, s.width, s.height, s.bleed]).join()
@@ -432,6 +434,14 @@ export class Renderer {
     if (!this.worker) {
       this.worker = new Worker(new URL('./proofWorker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = ({ data }: MessageEvent<Reply>) => ('want' in data ? this.answer(data.want) : this.received(data.bitmap))
+      this.worker.onerror = () => {
+        this.worker?.terminate()
+        this.broken = true
+        this.inflight = undefined
+        this.pending.clear()
+        this.failed()
+        this.loaded()
+      }
     }
     const versions = job.lists.map(({ id }): [string, number] => [id, e.listVersion(id)])
     const plates = versions.filter(([id, v]) => this.sent.get(id) !== v).map(([id, v]): [string, Uint32Array, Uint32Array] => (this.sent.set(id, v), [id, e.plate(id, false), e.plate(id, true)]))

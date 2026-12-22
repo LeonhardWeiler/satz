@@ -145,7 +145,7 @@ function ghost(data: DataTransfer, grabbed: HTMLElement, ids: string[]) {
 
 const sheet = (p: Page, x = 0): Sheet => ({ x, width: p.width, height: p.height, bleed: p.bleed })
 
-export function Overview({ editor }: { editor: Editor }) {
+export function Overview({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const selected = useEditor(editor, (e) => e.overview) ?? []
   const current = useEditor(editor, (e) => e.pageId)
@@ -182,10 +182,9 @@ export function Overview({ editor }: { editor: Editor }) {
   }, [])
 
   const select = (sel: string[]) => editor.set({ overview: sel })
-  const close = () => editor.set({ overview: null })
   const openPage = (id: string) => {
     editor.showPage(id)
-    close()
+    onClose()
   }
   const click = (e: MouseEvent, id: string) => {
     const all = listOf(id)
