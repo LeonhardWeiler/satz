@@ -276,14 +276,27 @@ pub(super) fn master_dx(m: &Page, p: &Page) -> f64 {
     }
 }
 
-pub(super) fn reach(n: &Node) -> [f64; 4] {
+fn grow([x, y, w, h]: [f64; 4], m: f64) -> [f64; 4] {
+    [x - m, y - m, w + 2.0 * m, h + 2.0 * m]
+}
+
+fn reach(n: &Node) -> [f64; 4] {
     let s = &n.style;
+    let frame = [n.x, n.y, n.w, n.h];
+    let children = match &n.kind {
+        Kind::Group { children } | Kind::Frame { clip: false, children, .. } => &children[..],
+        _ => &[],
+    };
     let weight = s.stroke_sides.iter().fold(s.stroke_weight, |a, &b| a.max(b));
-    let mut m = 3.0 * f64::from(weight);
-    for e in &s.effects {
-        m = m.max(f64::from(e.x.abs().max(e.y.abs()) + 3.0 * e.radius));
-    }
-    [n.x - m, n.y - m, n.w + 2.0 * m, n.h + 2.0 * m]
+    let own = grow(frame, 3.0 * f64::from(weight));
+    let [x, y, w, h] = union(children.iter().map(|c| reach(c)).chain([own]));
+    let turn = geom::rotation(n.rotation, frame);
+    let turned = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(|p| geom::apply(turn, p));
+    let shadow = s.effects.iter().map(|e| e.x.abs().max(e.y.abs()) + 3.0 * e.radius);
+    grow(
+        union(turned.into_iter().map(|[x, y]| [x, y, 0.0, 0.0])),
+        f64::from(shadow.fold(0.0, f32::max)),
+    )
 }
 
 pub(super) fn preflight(snap: &Snapshot, old: Option<&Snapshot>) -> Vec<Issue> {
