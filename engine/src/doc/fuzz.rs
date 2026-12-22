@@ -345,53 +345,68 @@ fn show(d: &Doc) {
     pdf(d);
 }
 
-fn run(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
+fn act(f: &mut Fuzz, types: &HashMap<String, Ty>, d: &mut Doc) {
     let verbose = std::env::var("VERBOSE").is_ok();
-    let mut f = Fuzz { seed: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1, pools: HashMap::new() };
-    let mut d = start();
     let Ty::Either(commands) = &types["Command"] else { panic!("Command is not a union") };
-    for step in 0..steps {
-        let s = d.snapshot();
-        f.pools.clear();
-        f.collect(&serde_json::to_value(&*s).unwrap(), "");
-        f.pools.insert("images".into(), s.images.keys().cloned().collect());
-        let versions = d.versions();
-        for _ in 0..16 {
-            let ty = &commands[f.rand(commands.len())];
-            let mut v = f.value(types, ty, "", "");
-            let kind = v["type"].as_str().unwrap();
-            if (kind.starts_with("delete") || kind == "restore") && f.rand(4) > 0 {
-                continue;
-            }
-            if kind == "restore" {
-                let at = f.pick(&versions);
-                v["peer"] = json!(at.peer);
-                v["counter"] = json!(at.counter);
-            }
-            if serde_json::from_value::<Command>(v.clone()).is_err() {
-                natural(&mut v);
-            }
-            let cmd: Command =
-                serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{e}: {v}"));
-            if verbose {
-                println!("{step} {v}");
-            }
-            match d.apply(cmd) {
-                Ok(_) => {
-                    if verbose {
-                        println!("OK");
-                    }
-                    break;
+    let s = d.snapshot();
+    f.pools.clear();
+    f.collect(&serde_json::to_value(&*s).unwrap(), "");
+    f.pools.insert("images".into(), s.images.keys().cloned().collect());
+    let versions = d.versions();
+    for _ in 0..16 {
+        let ty = &commands[f.rand(commands.len())];
+        let mut v = f.value(types, ty, "", "");
+        let kind = v["type"].as_str().unwrap();
+        if (kind.starts_with("delete") || kind == "restore") && f.rand(4) > 0 {
+            continue;
+        }
+        if kind == "restore" {
+            let at = f.pick(&versions);
+            v["peer"] = json!(at.peer);
+            v["counter"] = json!(at.counter);
+        }
+        if serde_json::from_value::<Command>(v.clone()).is_err() {
+            natural(&mut v);
+        }
+        let cmd: Command = serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{e}: {v}"));
+        if verbose {
+            println!("{v}");
+        }
+        match d.apply(cmd) {
+            Ok(_) => {
+                if verbose {
+                    println!("OK");
                 }
-                Err(e) => {
-                    if verbose {
-                        println!("ERR {e:?}");
-                    }
-                    assert_eq!(d.doc.get_pending_txn_len(), 0, "{e:?} after a write");
+                break;
+            }
+            Err(e) => {
+                if verbose {
+                    println!("ERR {e:?}");
                 }
+                assert_eq!(d.doc.get_pending_txn_len(), 0, "{e:?} after a write");
             }
         }
-        show(&d);
+    }
+    show(d);
+}
+
+fn run(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
+    let mut f = Fuzz { seed: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1, pools: HashMap::new() };
+    let mut d = start();
+    for step in 0..steps {
+        act(&mut f, types, &mut d);
+        if step % 10 == 4 {
+            let mut other = Doc::open(&d.updates(&[]), &[]).unwrap();
+            for _ in 0..3 {
+                act(&mut f, types, &mut other);
+                act(&mut f, types, &mut d);
+            }
+            if std::env::var("VERBOSE").is_ok() {
+                println!("MERGE");
+            }
+            d.merge(&other.updates(&[]), &[]).unwrap();
+            show(&d);
+        }
         if step % 10 == 9 {
             d = Doc::load(&d.save()).unwrap();
             show(&d);

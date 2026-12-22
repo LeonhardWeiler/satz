@@ -299,6 +299,13 @@ impl Engine {
         Ok(())
     }
 
+    pub fn merge(&mut self, bytes: &[u8], updates: Vec<Uint8Array>) -> Result<bool, JsValue> {
+        let updates: Vec<Vec<u8>> = updates.into_iter().map(|u| u.to_vec()).collect();
+        let own = self.settled_mut().merge(bytes, &updates)?;
+        self.settled().retain_images()?;
+        Ok(own)
+    }
+
     #[wasm_bindgen(unchecked_return_type = "Version[]")]
     pub fn versions(&self) -> Result<JsValue, JsValue> {
         js(&self.settled().versions())

@@ -112,6 +112,20 @@ export async function openProject(editor: Editor, id: string) {
   await findGranted(editor)
 }
 
+export async function takeOver(editor: Editor) {
+  try {
+    let id
+    do {
+      id = editor.project
+      const saved = id && (await stored(id))
+      if (saved && editor.project === id) editor.merge(saved.bytes, saved.updates, { name: saved.name, handle: saved.handle }, saved.dirty)
+    } while (editor.project !== id)
+    editor.set({ autosaves: true })
+  } catch (e) {
+    editor.fail(`Could not take over autosave: ${(e as Error).message}. Save the file with Ctrl+S.`)
+  }
+}
+
 export async function begin(editor: Editor, bytes: Uint8Array, file = UNTITLED) {
   await flush()
   editor.load(bytes, file)

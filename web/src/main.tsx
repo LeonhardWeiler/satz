@@ -4,7 +4,7 @@ import init, { Engine } from './engine/engine'
 import { App } from './App'
 import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
-import { openProject, show, storedFonts, warm } from './file'
+import { openProject, show, storedFonts, takeOver, warm } from './file'
 import { followBrowser } from './settings'
 
 followBrowser()
@@ -56,13 +56,14 @@ if (!document.createElement('canvas').getContext('webgl2')) {
     if (!alone) {
       editor.set({ autosaves: false })
       editor.fail('Satz is open in another tab. This tab does not autosave; save the file with Ctrl+S.')
-      void navigator.locks.request('satz', () => {
-        editor.set({ autosaves: true })
-        return new Promise(() => {})
-      })
     }
     const id = location.hash.slice(1)
     if (id) await openProject(editor, id)
+    if (!alone)
+      void navigator.locks.request('satz', async () => {
+        await takeOver(editor)
+        return new Promise(() => {})
+      })
     if (!editor.project) show(editor, null)
     root.render(
       <StrictMode>

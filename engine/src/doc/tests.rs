@@ -1784,6 +1784,58 @@ fn a_synced_document_follows_with_the_changes_alone() {
 }
 
 #[test]
+fn a_merged_document_keeps_the_edits_of_both_sides_and_its_undo() {
+    let (mut first, p) = empty();
+    let rect = |d: &mut Doc, x| create(d, &p, NewKind::Rect, [x, 0.0, 10.0, 10.0]);
+    let layers = |d: &Doc| page(d).children.iter().map(|n| n.id.clone()).collect::<HashSet<_>>();
+    let base = rect(&mut first, 0.0);
+    let whole = first.updates(&[]);
+    let mut second = Doc::open(&whole, &[]).unwrap();
+    assert!(!second.merge(&whole, &[]).unwrap());
+    let vv = first.version_vector();
+    let a = rect(&mut first, 20.0);
+    let saved = [first.updates(&vv)];
+    assert!(!second.merge(&whole, &saved).unwrap());
+    assert_eq!(layers(&second), HashSet::from([base.clone(), a.clone()]));
+    let c = rect(&mut first, 40.0);
+    let saved = [first.updates(&vv)];
+    let b = rect(&mut second, 60.0);
+    assert!(second.merge(&whole, &saved).unwrap());
+    let all = [&base, &a, &c].map(Clone::clone);
+    assert_eq!(layers(&second), all.iter().cloned().chain([b]).collect());
+    second.apply(Command::Undo).unwrap();
+    assert_eq!(layers(&second), HashSet::from(all));
+    rect(&mut second, 80.0);
+    let mut third = Doc::open(&second.updates(&[]), &[]).unwrap();
+    let oldest = third.versions().pop().unwrap();
+    third.apply(Command::Restore { peer: oldest.peer, counter: oldest.counter }).unwrap();
+    second.merge(&third.updates(&[]), &[]).unwrap();
+    let e = rect(&mut second, 100.0);
+    assert!(layers(&second).contains(&e));
+}
+
+#[test]
+fn a_merge_keeps_what_one_side_deleted_and_the_other_uses() {
+    let (mut first, p) = empty();
+    let red = swatch(&mut first, "Red", process(0.0, 1.0, 1.0, 0.0), false).unwrap();
+    let blue = swatch(&mut first, "Blue", process(1.0, 1.0, 0.0, 0.0), false).unwrap();
+    let unused = swatch(&mut first, "Grey", process(0.0, 0.0, 0.0, 0.5), false).unwrap();
+    let whole = first.updates(&[]);
+    let mut second = Doc::open(&whole, &[]).unwrap();
+    for (d, used, deleted) in [(&mut first, &blue, &red), (&mut second, &red, &blue)] {
+        let r = create(d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+        let props = Props { fills: Some(vec![Fill::solid(bound(used, 1.0))]), ..Props::default() };
+        d.apply(Command::Set { id: r, props }).unwrap();
+        d.apply(Command::DeleteSwatch { id: deleted.clone() }).unwrap();
+    }
+    first.apply(Command::DeleteSwatch { id: unused }).unwrap();
+    second.merge(&first.updates(&[]), &[]).unwrap();
+    let left: HashSet<_> =
+        second.snapshot().palette.swatches.iter().map(|s| s.id.clone()).collect();
+    assert_eq!(left, HashSet::from([red, blue]));
+}
+
+#[test]
 fn a_saved_booklet_loads_as_it_was_without_undo_history() {
     let mut b = booklet();
     b.d.apply(Command::Delete { ids: vec![b.frames[7].clone()] }).unwrap();
