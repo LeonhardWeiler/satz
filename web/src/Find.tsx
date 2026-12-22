@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Button, Check, Select } from './controls'
 import { useEditor, type Editor } from './editor'
-import { matches, NO_QUERY, type Match, type Query } from './find'
+import { matches, nextMatch, NO_QUERY, type Match, type Query } from './find'
 import './Find.css'
 
 export function Find({ editor }: { editor: Editor }) {
@@ -20,10 +20,7 @@ export function Find({ editor }: { editor: Editor }) {
   const current = all.findIndex((m) => m.story === head && m.at === lo && m.end === hi)
   const show = (m: Match) => editor.set({ editing: { id: m.story, anchor: m.at, focus: m.end } })
   const next = (d: 1 | -1) => {
-    if (!all.length) return
-    const after = all.findIndex((m) => (m.story === head ? m.at >= hi : false))
-    const i = current >= 0 ? current + d : d > 0 ? Math.max(0, after) : (after > 0 ? after : all.length) - 1
-    const m = all[(i + all.length) % all.length]
+    const m = nextMatch(snapshot, all, head ? { story: head, at: lo, end: hi } : null, d)
     if (m) show(m)
   }
   const replaceOne = () => {
