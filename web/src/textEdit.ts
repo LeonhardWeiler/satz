@@ -86,9 +86,12 @@ export function within(spans: Span[], r: [number, number]) {
   return spans.filter((s) => (at += s.len) > r[0] && at - s.len < r[1])
 }
 
-function face(fonts: Typeface[], f: Typeface, key: string) {
-  const bold = /bold|black|heavy/i.test(f.style) !== (key === 'b')
-  const italic = /italic|oblique/i.test(f.style) !== (key === 'i')
+const FACE = { b: /bold|black|heavy/i, i: /italic|oblique/i }
+
+function face(fonts: Typeface[], f: Typeface, key: 'b' | 'i', on: boolean) {
+  if (FACE[key].test(f.style) === on) return [f] as const
+  const bold = key === 'b' ? on : FACE.b.test(f.style)
+  const italic = key === 'i' ? on : FACE.i.test(f.style)
   const style = [bold && 'Bold', italic && 'Italic'].filter(Boolean).join(' ') || 'Regular'
   return [fonts.find((o) => o.family === f.family && o.style.toLowerCase() === style.toLowerCase()), `${f.family} ${style}`] as const
 }
@@ -100,8 +103,7 @@ export function format(editor: Editor, f: Format) {
   const nodes = (ed ? [editor.nodes.get(ed.id)!.node] : editor.selected()).filter((n): n is TextNode => n.kind === 'text')
   const r = ed && ed.anchor !== ed.focus ? range(ed) : null
   const all = nodes.map((n) => editor.storyOf(n).spans)
-  const spans = r ? within(all[0] ?? [], r) : all.flat()
-  if (!spans.length) return
+  if (!(r ? within(all[0] ?? [], r) : all.flat()).length) return
   const set = (props: TextProps) => nodes.forEach((n) => editor.apply({ type: 'format', id: n.id, range: r, ...props }))
   const restyle = (change: Restyle) => editor.apply({ type: 'restyle', ids: nodes.map((n) => n.id), range: r, change })
   editor.endTyping()
@@ -109,11 +111,22 @@ export function format(editor: Editor, f: Format) {
     if ('textAlign' in f) set(f)
     else if ('textDecoration' in f) restyle({ kind: 'decoration', to: f.textDecoration })
     else if ('face' in f) {
-      const font = spans[0]?.font ?? editor.snapshot.fonts[0]
-      if (!font) return
-      const [to, name] = face(editor.snapshot.fonts, font, f.face)
-      if (to) set({ font: to })
-      else editor.say(`No ${name} in this document.`)
+      const { fonts } = editor.snapshot
+      const texts = nodes.map((n, i) => {
+        let at = 0
+        const runs = all[i]!.map((s) => ({ range: [Math.max(at, r?.[0] ?? 0), Math.min((at += s.len), r?.[1] ?? at)] as [number, number], font: s.font ?? fonts[0]! }))
+        return { id: n.id, runs: r ? runs.filter(({ range: [a, b] }) => a < b) : runs }
+      })
+      const used = texts.flatMap((t) => t.runs.map((x) => x.font))
+      const has = (x: Typeface) => FACE[f.face].test(x.style)
+      const on = !used.some(has) || used.some((x) => !has(x) && face(fonts, x, f.face, true)[0])
+      for (const { id, runs } of texts) {
+        const to = runs.map((x) => face(fonts, x.font, f.face, on)[0])
+        if (to[0] && to.every((x) => x?.hash === to[0]!.hash)) editor.apply({ type: 'format', id, range: r, font: to[0] })
+        else runs.forEach(({ range, font }, i) => to[i] && to[i] !== font && editor.apply({ type: 'format', id, range, font: to[i] }))
+      }
+      const missing = used.map((x) => face(fonts, x, f.face, on)).find(([to]) => !to)
+      if (missing) editor.say(`No ${missing[1]} in this document.`)
     } else restyle({ kind: 'size', by: f.size })
   })
 }
