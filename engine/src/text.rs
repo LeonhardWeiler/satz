@@ -1063,7 +1063,8 @@ impl Shown {
         }
         if s.spans.is_empty() {
             s.at.push((0, 0, 0));
-            s.spans.push(Span { len: 0, ..spans[0].clone() });
+            let attrs = Attrs { hidden: false, list: List::None, ..spans[0].attrs.clone() };
+            s.spans.push(Span { len: 0, attrs });
         }
         Some(s)
     }
