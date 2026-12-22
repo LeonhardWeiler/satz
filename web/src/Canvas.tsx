@@ -15,7 +15,7 @@ import { curved, nearest as nearestSegment, remove, shift, smooth, split, type A
 import { handleTextKey, insert, select, wordAt } from './textEdit'
 import { MasterBanner } from './Switcher'
 import { Keys } from './controls'
-import { selectedCells } from './cells'
+import { isCell, selectedCells } from './cells'
 import { isTyping } from './keys'
 import { angle, drawTo, gapAt, knotsIn, moveBy, moveEnd, panImage, penHandle, resizeTo, rotate, round, spun } from './gesture'
 import './Canvas.css'
@@ -636,7 +636,7 @@ export function Canvas({ editor }: { editor: Editor }) {
     const swaps = () => {
       if (editor.tool !== 'move' || editor.editing || editor.vector) return []
       const one = editor.selection.length === 1 && editor.selected()[0]
-      const nodes = editor.selection.length > 1 ? editor.selected() : one && (one.kind === 'group' || (one.kind === 'frame' && one.direction !== 'none')) ? one.children.filter((n) => !n.hidden && !n.absolute) : []
+      const nodes = editor.selection.length > 1 ? editor.selected().filter((n) => !isCell(n)) : one && (one.kind === 'group' || (one.kind === 'frame' && one.direction !== 'none')) ? one.children.filter((n) => !n.hidden && !n.absolute) : []
       return nodes.length < 2
         ? []
         : nodes.map((n) => {
@@ -756,7 +756,10 @@ export function Canvas({ editor }: { editor: Editor }) {
     }
     const parentAt = (p: Point) => {
       const h = hit(p)
-      const frame = h.path.findLast((id) => editor.nodes.get(id)?.node.kind === 'frame')
+      const frame = h.path.findLast((id) => {
+        const n = editor.nodes.get(id)?.node
+        return n?.kind === 'frame' && !n.table
+      })
       const page = frame ? h.page : pageAt(p)
       return { parent: frame ?? page.id, dx: page.x }
     }
@@ -1038,7 +1041,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         return
       }
       if (!sel.includes(id)) editor.set({ selection: [id] })
-      drag = { kind: 'move', start: p, frames: editor.changeable(), active: false }
+      drag = { kind: 'move', start: p, frames: editor.movable(), active: false }
     }
     const onPointerMove = (e: PointerEvent) => {
       const p = toDoc(e)
@@ -1141,7 +1144,7 @@ export function Canvas({ editor }: { editor: Editor }) {
               drag.frames.map((n) => n.id),
               false,
             )
-            drag.frames = editor.changeable()
+            drag.frames = editor.movable()
           }
           drag.box = bounds(drag.frames.map(covered))
           drag.snaps = snapsNow()
@@ -1157,7 +1160,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         if (loose && ids.some((id) => flowing(editor.nodes.get(id)?.parent))) {
           const page = pageAt(p)
           editor.apply({ type: 'move', ids, parent: page.id, index: page.children.length })
-          drag.frames = editor.changeable()
+          drag.frames = editor.movable()
           drag.start = p
           drag.box = bounds(drag.frames.map(covered))
           dx = dy = 0

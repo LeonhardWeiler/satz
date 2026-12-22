@@ -119,6 +119,8 @@ pub enum Error {
     NoCells,
     #[error("{id} is not in a table")]
     NotInATable { id: String },
+    #[error("{id} is a cell and stays in its table")]
+    Cell { id: String },
     #[error("{id} is not a cell")]
     NotACell { id: String },
     #[error("{id} is not a cell of the table")]

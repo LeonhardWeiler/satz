@@ -227,4 +227,19 @@ mod tests {
         d.apply(Command::DeleteTextStyle { id: h1 }).unwrap();
         assert_eq!(toc_of(&d).1, Vec::<String>::new());
     }
+
+    #[test]
+    fn only_the_first_text_of_a_copied_thread_stays_a_table_of_contents() {
+        let (mut d, p) = empty();
+        let h = style(&mut d, "Heading", 18.0);
+        let a = fixed_text(&mut d, &p, [0.0, 0.0, 100.0, 100.0]);
+        let b = fixed_text(&mut d, &p, [0.0, 200.0, 100.0, 100.0]);
+        for id in [&a, &b] {
+            d.apply(Command::Toc { id: id.clone(), styles: vec![h.clone()] }).unwrap();
+        }
+        thread(&mut d, &a, &b).unwrap();
+        d.apply(Command::DuplicatePage { id: p }).unwrap();
+        d.apply(Command::DeleteTextStyle { id: h }).unwrap();
+        Doc::load(&d.save()).unwrap();
+    }
 }

@@ -202,6 +202,15 @@ pub(super) fn byte_of(s: &str, index: usize) -> Res<usize> {
     if units >= index { Ok(s.len()) } else { Err(Error::IndexOutsideText) }
 }
 
+pub(super) fn check_range(t: &LoroText, [a, b]: [usize; 2]) -> Res<()> {
+    let whole = |i| {
+        t.convert_pos(i, PosType::Utf16, PosType::Unicode)
+            .and_then(|c| t.convert_pos(c, PosType::Unicode, PosType::Utf16))
+            == Some(i)
+    };
+    if a <= b && whole(a) && whole(b) { Ok(()) } else { Err(Error::RangeOutsideText) }
+}
+
 pub(super) fn utf16_of(s: &str, byte: usize) -> usize {
     s[..byte.min(s.len())].encode_utf16().count()
 }
@@ -744,10 +753,15 @@ impl Doc {
         while !nodes.contains(&a) {
             let Some(TreeParentId::Node(p)) = self.tree.parent(a) else {
                 let sets = self.sets.borrow();
-                let was = old.get(&n).and_then(|f| sets.get(&f.head));
-                return was.and_then(|s| s.frames.iter().find(|f| f.0 == n)).is_none_or(
-                    |(_, b, f)| {
-                        *b != self.bounds(n).map(|v| v as f32) || *f != self.text_frame_of(n)
+                let Some((flow, set)) = old.get(&n).and_then(|f| Some((f, sets.get(&f.head)?)))
+                else {
+                    return true;
+                };
+                return set.frames.iter().zip(&set.out).find(|(f, _)| f.0 == n).is_none_or(
+                    |((_, b, f), out)| {
+                        !Rc::ptr_eq(&out.3, &flow.placed)
+                            || *b != self.bounds(n).map(|v| v as f32)
+                            || *f != self.text_frame_of(n)
                     },
                 );
             };
@@ -848,9 +862,7 @@ impl Doc {
     pub(super) fn edit_text(&self, id: &str, range: [usize; 2], text: &str) -> Res<Vec<String>> {
         let [a, b] = range;
         let t = self.text(self.node(id)?)?;
-        if !(a <= b && b <= t.len_utf16()) {
-            return Err(Error::RangeOutsideText);
-        }
+        check_range(&t, range)?;
         if b > a {
             t.delete_utf16(a, b - a)?;
         }
@@ -865,9 +877,7 @@ impl Doc {
         for c in ranges {
             let n = self.node(&c.id)?;
             let [a, b] = c.range;
-            if !(a <= b && b <= self.text(n)?.len_utf16()) {
-                return Err(Error::RangeOutsideText);
-            }
+            check_range(&self.text(n)?, c.range)?;
             edits.push((n, a, b, &c.id));
         }
         edits.sort_by(|x, y| (x.0, y.1).cmp(&(y.0, x.1)));
@@ -928,12 +938,12 @@ impl Doc {
         let n = self.story(self.node(id)?);
         let t = self.text(n)?;
         props.check()?;
+        self.known(&serde_json::to_value(props)?)?;
         let len = t.len_utf16();
-        let range = match range {
-            Some([a, b]) if a <= b && b <= len => Some(a..b),
-            Some(_) => return Err(Error::RangeOutsideText),
-            None => None,
-        };
+        if let Some(r) = range {
+            check_range(&t, r)?;
+        }
+        let range = range.map(|[a, b]| a..b);
         if let Some(s) = props.text_style.as_deref().filter(|s| !s.is_empty()) {
             self.find::<TextStyle>("textStyles", s)?;
         }
@@ -1008,6 +1018,7 @@ impl Doc {
     }
 
     pub(super) fn add_text_style(&self, name: String, props: TextProps) -> Res<Vec<String>> {
+        self.known(&serde_json::to_value(&props)?)?;
         let id = self.new_id();
         let mut s = TextStyle {
             id: id.clone(),
@@ -1029,6 +1040,7 @@ impl Doc {
         props: TextProps,
     ) -> Res<Vec<String>> {
         let (i, mut s) = self.find::<TextStyle>("textStyles", id)?;
+        self.known(&serde_json::to_value(&props)?)?;
         for g in grep.iter().flatten() {
             if g.pattern.is_empty() || regex::Regex::new(&g.pattern).is_err() {
                 return Err(Error::NotARegex { pattern: g.pattern.clone() });
@@ -1111,7 +1123,7 @@ impl Doc {
             let mut delta = if head {
                 vec![]
             } else {
-                vec![TextDelta::Retain { retain: at + 1, attributes: None }]
+                vec![TextDelta::Retain { retain: story.len_unicode(), attributes: None }]
             };
             delta.extend(own.to_delta());
             story.apply_delta(&delta)?;
@@ -1132,6 +1144,7 @@ impl Doc {
         if let Some(f) = fills {
             self.meta(b).insert("fills", f)?;
         }
+        self.meta(if head { a } else { b }).delete(TOC)?;
         for f in [a, b] {
             let old = self.layout(f).sizing;
             let last = self.next_of(f).is_none();
@@ -1761,6 +1774,13 @@ mod tests {
         );
         assert_eq!(edit(&mut d, &t, [3, 9], "x").err(), Some(Error::RangeOutsideText));
         assert_eq!(edit(&mut d, &t, [4, 3], "x").err(), Some(Error::RangeOutsideText));
+
+        set_text(&mut d, &t, "a😀b");
+        let inside = Some(Error::RangeOutsideText);
+        let ranges = [[0, 1], [2, 3]].map(|range| Caret { id: t.clone(), range }).to_vec();
+        assert_eq!(d.apply(Command::ReplaceAll { ranges, text: "x".into() }).err(), inside);
+        assert_eq!(format(&mut d, &t, Some([1, 2]), sized(9.0)).err(), inside);
+        edit(&mut d, &t, [1, 3], "").unwrap();
     }
 
     #[test]
@@ -2008,6 +2028,17 @@ mod tests {
         assert_eq!(flow(&d, &a).4, Some(b.clone()));
         assert_eq!(flow(&d, &b).4, Some(c.clone()));
         assert_eq!(flow(&d, &c).3, Some(b));
+    }
+
+    #[test]
+    fn a_story_is_joined_behind_emoji() {
+        let (mut d, p) = empty();
+        let a = fixed_text(&mut d, &p, [0.0, 0.0, 50.0, 200.0]);
+        let b = fixed_text(&mut d, &p, [0.0, 300.0, 50.0, 200.0]);
+        set_text(&mut d, &a, "😀😁");
+        set_text(&mut d, &b, "b");
+        thread(&mut d, &a, &b).unwrap();
+        assert_eq!(flow(&d, &a).0, "😀😁\nb");
     }
 
     #[test]

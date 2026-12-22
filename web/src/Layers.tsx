@@ -1,5 +1,6 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Button, LINE, rove } from './controls'
+import { isCell } from './cells'
 import { useEditor, type Editor } from './editor'
 import { enter } from './keys'
 import { Icon, KindIcon } from './icons'
@@ -80,11 +81,11 @@ export function Layers({ editor }: { editor: Editor }) {
   const dragged = (id?: string): boolean => id !== undefined && (dragging.includes(id) || dragged(editor.nodes.get(id)?.parent?.id))
 
   const over = (e: DragEvent, node: Node) => {
-    if (!dragging.length || dragged(node.id)) return
+    if (!dragging.length || dragged(node.id) || editor.nodes.get(node.id)?.parent?.table) return
     e.preventDefault()
     const r = e.currentTarget.getBoundingClientRect()
     const f = (e.clientY - r.top) / r.height
-    const container = node.kind === 'group' || node.kind === 'frame'
+    const container = node.kind === 'group' || (node.kind === 'frame' && !node.table)
     const at = container && f > 0.25 && f < 0.75 ? 'into' : f < 0.5 ? 'above' : 'below'
     if (drop?.id !== node.id || drop.at !== at) setDrop({ id: node.id, at })
   }
@@ -125,9 +126,9 @@ export function Layers({ editor }: { editor: Editor }) {
             onMouseEnter={() => editor.point({ hover: node.id })}
             data-dragging={dragging.includes(node.id) || undefined}
             data-drop={drop?.id === node.id ? drop.at : undefined}
-            draggable={renaming !== node.id}
+            draggable={renaming !== node.id && !isCell(node)}
             onDragStart={(e) => {
-              const ids = selection.includes(node.id) ? selection : [node.id]
+              const ids = selection.includes(node.id) ? selection.filter((id) => !isCell(editor.nodes.get(id)!.node)) : [node.id]
               e.dataTransfer.effectAllowed = 'move'
               e.dataTransfer.setData('text/plain', ids.join(' '))
               setDragging(ids)

@@ -14,7 +14,7 @@ pub enum Anchoring {
 
 impl Doc {
     pub(super) fn anchor(&self, id: String, text: &str, at: usize) -> Res<Vec<String>> {
-        let (o, f) = (self.layer(&id)?, self.node(text)?);
+        let (o, f) = (self.loose(&id)?, self.node(text)?);
         let t = self.text(f)?;
         if at > t.len_utf16() {
             return Err(Error::IndexOutsideText);
@@ -51,6 +51,9 @@ impl Doc {
         }
         m.delete(ANCHORED)?;
         m.delete(ANCHOR_AT)?;
+        if let Some((table, up)) = self.above_table(o) {
+            self.reparent(&[o], up, self.index(table) + 1)?;
+        }
         Ok(vec![])
     }
 

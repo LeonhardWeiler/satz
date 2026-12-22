@@ -17,6 +17,8 @@ files hashed by its key in `check` are unchanged; a file the engine includes fro
 belongs in that key.
 CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files by their seconds in `web/e2e/seconds.json`;
 `tools/e2e-seconds [run]` measures them again from a CI run, worth it when a spec file is added or grows.
+`cargo test --profile fuzz --lib fuzz` sends random commands without debug assertions, as the released engine runs;
+`SEEDS=600` runs more seeds, `SEED=7 VERBOSE=1` prints the commands of one.
 `SATZ_WRITE_FIXTURES=1 cargo test fixture` writes the generated files in `web/src`
 (`types.ts`, `testdata`, `unicode-names.txt`); `cargo test` fails when one is stale.
 

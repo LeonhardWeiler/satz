@@ -38,6 +38,16 @@ impl Doc {
         from_loro(value(&self.meta(id), TABLE)?).filter(Table::sound)
     }
 
+    pub(super) fn is_cell(&self, id: TreeID) -> bool {
+        value(&self.meta(id), CELL).is_some() && self.above_table(id).is_some()
+    }
+
+    pub(super) fn above_table(&self, id: TreeID) -> Option<(TreeID, TreeID)> {
+        let t = parent_node(self.tree.parent(id)?)?;
+        self.table(t)?;
+        Some((t, parent_node(self.tree.parent(t)?)?))
+    }
+
     fn cells(&self, id: TreeID, t: &Table) -> Vec<(TreeID, Cell)> {
         let (nc, nr) = (t.columns.len(), t.rows.len());
         self.children(id)
@@ -68,7 +78,6 @@ impl Doc {
             columns: vec![if w > 0.0 { w / 3.0 } else { COLUMN }; 3],
             rows: vec![h / 3.0; 3],
         };
-        self.put_table(id, &t)?;
         let mode = self.color_mode();
         for r in 0..3 {
             for c in 0..3 {
@@ -90,7 +99,7 @@ impl Doc {
                 self.put_cell(n, [c, r, 1, 1])?;
             }
         }
-        Ok(())
+        self.put_table(id, &t)
     }
 
     fn new_cell(&self, table: TreeID, at: Cell, like: TreeID) -> Res<()> {
@@ -173,7 +182,7 @@ impl Doc {
         column: bool,
         range: [usize; 2],
     ) -> Res<Vec<String>> {
-        let (_, t) = self.table_of(id)?;
+        let (n, t) = self.table_of(id)?;
         let len = if column { t.columns.len() } else { t.rows.len() };
         let [from, to] = range;
         if !(from < to && to <= len) {
@@ -183,13 +192,13 @@ impl Doc {
             return Err(Error::TableKeepsOne);
         }
         for at in (from..to).rev() {
-            self.delete_line(id, column, at)?;
+            self.delete_line(n, column, at)?;
         }
         Ok(vec![])
     }
 
-    fn delete_line(&self, id: &str, column: bool, at: usize) -> Res<()> {
-        let (n, old) = self.table_of(id)?;
+    fn delete_line(&self, n: TreeID, column: bool, at: usize) -> Res<()> {
+        let old = self.table(n).ok_or(Error::NoTable)?;
         let mut t = old.clone();
         let a = usize::from(!column);
         let sizes = if column { &mut t.columns } else { &mut t.rows };
@@ -246,12 +255,11 @@ impl Doc {
         for &(c, _) in &chosen[1..] {
             let own = self.own_text(c)?;
             if own.len_utf16() > 0 {
-                let mut at = text.len_utf16();
-                if at > 0 {
-                    text.insert_utf16(at, "\n")?;
-                    at += 1;
+                if !text.is_empty() {
+                    text.insert_utf16(text.len_utf16(), "\n")?;
                 }
-                let mut delta = vec![TextDelta::Retain { retain: at, attributes: None }];
+                let mut delta =
+                    vec![TextDelta::Retain { retain: text.len_unicode(), attributes: None }];
                 delta.extend(own.to_delta());
                 text.apply_delta(&delta)?;
             }
@@ -368,6 +376,63 @@ mod tests {
     }
 
     #[test]
+    fn cells_stay_in_their_table() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
+        let r = create(&mut d, &p, NewKind::Rect, [0.0, 100.0, 10.0, 10.0]);
+        let text = fixed_text(&mut d, &p, [0.0, 200.0, 100.0, 100.0]);
+        let a = cell(&d, &t, [0, 0]);
+        let was = grid(&d, &t);
+        let ids = || vec![a.clone(), r.clone()];
+        for cmd in [
+            Command::Delete { ids: ids() },
+            Command::Group { ids: ids(), frame: false },
+            Command::Group { ids: ids(), frame: true },
+            Command::Mask { ids: ids() },
+            Command::AutoLayout { ids: ids() },
+            Command::Order { ids: ids(), to: Order::Front },
+            Command::Move { ids: ids(), parent: p.clone(), index: 0 },
+            Command::Duplicate { ids: ids(), by: None },
+            Command::Flatten { id: a.clone() },
+            Command::Anchor { id: a.clone(), text, at: 0 },
+        ] {
+            assert_eq!(d.apply(cmd).err(), Some(Error::Cell { id: a.clone() }));
+        }
+        for prop in ["w", "h"] {
+            let (c, _) = collection(&mut d, prop);
+            let v = variable(&mut d, &c, prop, Value::Number(500.0)).unwrap();
+            let not = Error::NotBindable { prop: prop.into() };
+            assert_eq!(bind(&mut d, &a, prop, Some(&v)).err(), Some(not));
+        }
+        let (c, _) = collection(&mut d, "Table");
+        let v = variable(&mut d, &c, "Height", Value::Number(500.0)).unwrap();
+        let not = Error::NotBindable { prop: "h".into() };
+        assert_eq!(bind(&mut d, &t, "h", Some(&v)).err(), Some(not));
+        let moved = Command::Move { ids: vec![r], parent: t.clone(), index: 0 };
+        assert_eq!(d.apply(moved).err(), Some(Error::NotAContainer));
+        let hug = Sizing { horizontal: Size::Hug, vertical: Size::Hug };
+        set(&mut d, &a, Props { sizing: Some(hug), ..Props::default() });
+        assert_eq!(grid(&d, &t), was);
+    }
+
+    #[test]
+    fn cells_leave_a_table_as_plain_texts() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
+        let a = cell(&d, &t, [0, 0]);
+        d.apply(Command::Copy { ids: vec![a.clone()] }).unwrap();
+        for above in [vec![], vec![a]] {
+            let paste = Command::Paste { above, page: None, at: None, into: None };
+            let copy = d.apply(paste).unwrap().remove(0);
+            assert!(page(&d).children.iter().any(|n| n.id == copy && n.cell.is_none()));
+        }
+        assert_eq!(grid(&d, &t).len(), 9);
+        let out = d.apply(Command::Ungroup { ids: vec![t] }).unwrap();
+        assert_eq!(out.len(), 9);
+        assert!(page(&d).children.iter().all(|n| n.cell.is_none()));
+    }
+
+    #[test]
     fn a_layer_anchored_in_a_lower_row_follows_its_cell_when_a_row_above_grows() {
         let (mut d, p) = empty();
         let id = create(&mut d, &p, NewKind::Table, [10.0, 10.0, 300.0, 90.0]);
@@ -399,6 +464,39 @@ mod tests {
         assert_eq!(grid(&d, &id).len(), before / rows);
         d.apply(Command::Undo).unwrap();
         assert_eq!(grid(&d, &id).len(), before);
+        let last = cell(&d, &id, [0, rows - 1]);
+        let range = [1, rows];
+        d.apply(Command::TableDelete { id: last, column: false, range }).unwrap();
+        assert_eq!(grid(&d, &id).len(), before / rows);
+    }
+
+    #[test]
+    fn a_cell_that_would_wrap_keeps_its_height_wherever_its_table_puts_it() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
+        let above = create(&mut d, &p, NewKind::Rect, [0.0, 20.0, 60.0, 30.0]);
+        set(&mut d, &above, Props { wrap: Some(Wrap::Around), ..Props::default() });
+        let a = cell(&d, &t, [1, 1]);
+        set_text(&mut d, &a, "Hallo Welt Hallo Welt");
+        set(&mut d, &a, Props { wrap: Some(Wrap::Around), ..Props::default() });
+        d.apply(Command::SizeTable {
+            id: t.clone(),
+            columns: vec![34.0, 62.0, 58.0],
+            rows: vec![92.0, 12.0, 76.0],
+        })
+        .unwrap();
+        assert_eq!(grid(&Doc::load(&d.save()).unwrap(), &t), grid(&d, &t));
+    }
+
+    #[test]
+    fn a_cell_is_merged_behind_emoji() {
+        let (mut d, p) = empty();
+        let id = create(&mut d, &p, NewKind::Table, [10.0, 10.0, 300.0, 90.0]);
+        let ids = vec![cell(&d, &id, [0, 0]), cell(&d, &id, [1, 0])];
+        set_text(&mut d, &ids[0], "😀😁");
+        set_text(&mut d, &ids[1], "b");
+        d.apply(Command::MergeCells { ids }).unwrap();
+        assert_eq!(grid(&d, &id)[0].2, "😀😁\nb");
     }
 
     #[test]

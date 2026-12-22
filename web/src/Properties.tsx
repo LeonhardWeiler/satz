@@ -175,6 +175,7 @@ export function Properties({ editor }: { editor: Editor }) {
   const texts = nodes.length > 0 && nodes.every((n) => n.kind === 'text')
   const cells = texts && nodes.every((n) => !!n.cell)
   const table = nodes.some((n) => n.kind === 'frame' && !!n.table)
+  const height = box && <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />
   const fills = plain ? sameList((n) => n.fills) : null
   const fill = painted && (
     <PaintList
@@ -296,7 +297,7 @@ export function Properties({ editor }: { editor: Editor }) {
                 <div className="size-row">
                   {bindable('w', 'W', 'W', <Field label="W" value={box.w} unit="length" onCommit={frame('w')} />)}
                   <Button variant="icon" label="Keep aspect ratio" aria-pressed={linked ?? 'mixed'} onClick={() => set({ keepRatio: !linked })} icon={linked ? 'ratio' : 'unlink'} />
-                  {bindable('h', 'H', 'H', <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />)}
+                  {table ? height : bindable('h', 'H', 'H', height)}
                 </div>
                 <Field label={<Icon name="angle" />} title="Rotation" unit="°" min={-Infinity} reset={0} value={same(turnOf)} onCommit={(v) => editor.apply({ type: 'rotate', ids: nodes.map((n) => n.id), to: v % 360 })} />
               </>

@@ -67,6 +67,7 @@ impl Doc {
                 self.set_next(*new, Some(to))?;
                 let own = self.own_text(to)?;
                 own.delete_utf16(0, own.len_utf16())?;
+                self.meta(to).delete(TOC)?;
             }
         }
         self.reanchor(pairs.iter().map(|p| p.1), &copies)
@@ -133,10 +134,10 @@ impl Doc {
         check_frame([dx, dy, 0.0, 0.0])?;
         let mut out = Vec::new();
         let mut clips = Vec::new();
-        for id in self.sorted(ids)?.into_iter().rev() {
-            let parent = self.tree.parent(id).ok_or(Error::NoParent)?;
+        for id in self.sorted_loose(ids)?.into_iter().rev() {
+            let (parent, index) = self.beside(id)?;
             let clip = self.clip(id);
-            let copy = self.paste(&clip, parent, self.index(id) + 1)?;
+            let copy = self.paste(&clip, parent, index)?;
             self.meta(copy).delete(OVERRIDE_OF)?;
             out.push(copy.to_string());
             clips.push((clip, copy));
@@ -152,11 +153,18 @@ impl Doc {
         Ok(out)
     }
 
+    fn beside(&self, id: TreeID) -> Res<(TreeParentId, usize)> {
+        Ok(match self.above_table(id) {
+            Some((table, up)) => (up.into(), self.index(table) + 1),
+            None => (self.tree.parent(id).ok_or(Error::NoParent)?, self.index(id) + 1),
+        })
+    }
+
     pub(super) fn copy(&mut self, ids: &[String]) -> Res<Vec<String>> {
         self.clipboard = self
             .sorted(ids)?
             .into_iter()
-            .map(|id| (self.clip(id), self.tree.parent(id).and_then(parent_node)))
+            .map(|id| (self.clip(id), self.beside(id).ok().and_then(|(p, _)| parent_node(p))))
             .collect();
         Ok(vec![])
     }
@@ -170,11 +178,8 @@ impl Doc {
     ) -> Res<Vec<String>> {
         let above = self.sorted(above)?.pop();
         let page = page.map(|p| self.sheet(&p)).transpose()?;
-        if let Some(Caret { id, range: [a, b] }) = &into {
-            let t = self.text(self.node(id)?)?;
-            if !(a <= b && *b <= t.len_utf16()) {
-                return Err(Error::RangeOutsideText);
-            }
+        if let Some(Caret { id, range }) = &into {
+            check_range(&self.text(self.node(id)?)?, *range)?;
         }
         if let Some(at) = at {
             check_frame([at[0], at[1], 0.0, 0.0])?;
@@ -183,7 +188,8 @@ impl Doc {
         let mut pasted = Vec::new();
         for (i, (clip, from)) in self.clipboard.iter().enumerate() {
             let (parent, index) = if let Some(a) = above {
-                (self.tree.parent(a).ok_or(Error::NoParent)?, self.index(a) + 1 + i)
+                let (parent, index) = self.beside(a)?;
+                (parent, index + i)
             } else {
                 let p = from
                     .filter(|&p| {
@@ -196,6 +202,7 @@ impl Doc {
             };
             let copy = self.paste(clip, parent, index)?;
             self.meta(copy).delete(OVERRIDE_OF)?;
+            self.meta(copy).delete(CELL)?;
             out.push(copy.to_string());
             pasted.push((clip, copy));
         }

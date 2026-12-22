@@ -478,7 +478,6 @@ impl Doc {
 
     pub(super) fn set_section(&self, id: &str, section: Option<Section>) -> Res<Vec<String>> {
         let m = self.meta(self.page(id)?);
-        self.changed.lock().unwrap().take();
         match section {
             Some(s) => {
                 s.check()?;
@@ -605,12 +604,13 @@ impl Doc {
             return Err(Error::PageTwice);
         }
         for m in masters {
-            for p in self.pages() {
+            self.each(|p, _| {
                 if self.master_of(p) == Some(m) {
                     self.leave_master(p)?;
                     self.meta(p).delete(MASTER)?;
                 }
-            }
+                Ok(())
+            })?;
             self.remove(m)?;
         }
         Ok(vec![])
@@ -1148,7 +1148,10 @@ mod tests {
         assert_eq!(d.snapshot().masters, [] as [std::rc::Rc<crate::doc::draw::Page>; 0]);
         assert_eq!(masters(&d), [None, None, None]);
         d.apply(Command::Undo).unwrap();
-        assert_eq!(masters(&d)[0], Some(m));
+        assert_eq!(masters(&d)[0], Some(m.clone()));
+        d.apply(Command::DeletePages { ids: vec![dup] }).unwrap();
+        d.apply(Command::DeleteMasters { ids: vec![m] }).unwrap();
+        Doc::load(&d.save()).unwrap();
     }
 
     #[test]
@@ -1416,6 +1419,10 @@ mod tests {
             section: Some(section(9, Numbering::LowerRoman)),
         })
         .unwrap();
+        assert_eq!(numbers(&d), ["A-ix", "A-IV", "A-V"]);
+        d.apply(Command::SetSection { id: p2.clone(), section: None }).unwrap();
+        assert_eq!(numbers(&d), ["A-ix", "A-x", "A-xi"]);
+        d.apply(Command::Undo).unwrap();
         assert_eq!(numbers(&d), ["A-ix", "A-IV", "A-V"]);
         assert_eq!(
             d.apply(Command::SetSection {

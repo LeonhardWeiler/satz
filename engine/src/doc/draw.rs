@@ -1127,6 +1127,9 @@ impl Doc {
     }
 
     fn wrap_of(&self, n: TreeID) -> Vec<([f32; 4], bool)> {
+        if self.is_cell(n) {
+            return Vec::new();
+        }
         let all = self.shown(self.root(n));
         let Some(i) = all.iter().position(|&(id, _)| id == n) else {
             return Vec::new();

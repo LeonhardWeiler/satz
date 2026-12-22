@@ -138,6 +138,7 @@ impl Doc {
 
     pub(super) fn restore(&self, peer: &str, counter: i32) -> Res<Vec<String>> {
         self.doc.revert_to(&self.at(peer, counter)?)?;
+        self.spares.take();
         self.retain_images()?;
         self.message.set(Some(RESTORED));
         Ok(vec![])
@@ -183,6 +184,8 @@ mod tests {
         assert_eq!(page(&d).children.len(), 1);
         let v = d.versions();
         assert!(v.len() > n && v[0].restored && v[0].time > 0.0);
+        create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
+        d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(page(&d).children.len(), 2);
     }

@@ -1,7 +1,7 @@
 import { align, alignId, ALIGNS, BOOLEANS, combinable, combine, least, type Align } from './align'
 import type { Editor } from './editor'
 import type { BooleanOp, Node, Props } from './model'
-import { TABLE_ACTIONS, type TableActionId } from './cells'
+import { isCell, TABLE_ACTIONS, type TableActionId } from './cells'
 import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
 import { open, placeImages } from './file'
 import { cycleFocus, quickExport, saveFile, showDialog, showPanel, togglePanel } from './session'
@@ -28,6 +28,7 @@ export function addPage(editor: Editor) {
 }
 
 const selected = (editor: Editor) => editor.selection.length > 0
+const movable = (editor: Editor) => selected(editor) && !editor.selected().some(isCell)
 const copy = (editor: Editor) => void navigator.clipboard.writeText(editor.copy(editor.selection)).catch((e: unknown) => editor.fail(`Could not copy: ${(e as Error).message}.`))
 const each = (editor: Editor, f: (n: Node) => unknown, nodes = editor.selected()) => editor.batch(() => nodes.forEach(f))
 const toggle = (editor: Editor, prop: 'hidden' | 'locked') => {
@@ -210,7 +211,7 @@ const DEFINED = {
     title: 'Cut',
     keys: 'Ctrl X',
     group: 'Edit',
-    can: selected,
+    can: movable,
     native: true,
     run: (editor) => {
       copy(editor)
@@ -218,12 +219,12 @@ const DEFINED = {
     },
   },
   paste: { title: 'Paste', keys: 'Ctrl V', group: 'Edit', native: true, run: (editor) => editor.paste() },
-  duplicate: { title: 'Duplicate', keys: 'Ctrl D', group: 'Edit', can: selected, run: (editor) => editor.duplicate(editor.selection) },
-  delete: { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => editor.selection.length > 0 || !!editor.guide, run: remove, danger: true },
+  duplicate: { title: 'Duplicate', keys: 'Ctrl D', group: 'Edit', can: movable, run: (editor) => editor.duplicate(editor.selection) },
+  delete: { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => movable(editor) || !!editor.guide, run: remove, danger: true },
   selectAll: { title: 'Select all', keys: 'Ctrl A', group: 'Edit', can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
   selectNone: { title: 'Select none', keys: '', group: 'Edit', run: (editor) => editor.set({ selection: [] }) },
-  group: { title: 'Group', keys: 'Ctrl G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },
-  frameSelection: { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: true }) }) },
+  group: { title: 'Group', keys: 'Ctrl G', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },
+  frameSelection: { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: true }) }) },
   ungroup: {
     title: 'Ungroup',
     keys: 'Ctrl Shift G',
@@ -231,22 +232,22 @@ const DEFINED = {
     can: (editor) => editor.selected().some((n) => n.kind === 'group' || n.kind === 'frame'),
     run: (editor) => editor.set({ selection: editor.apply({ type: 'ungroup', ids: editor.selection }) }),
   },
-  useAsMask: { title: 'Use as mask', keys: 'Ctrl Alt M', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'mask', ids: editor.selection }) }) },
+  useAsMask: { title: 'Use as mask', keys: 'Ctrl Alt M', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'mask', ids: editor.selection }) }) },
   flatten: {
     title: 'Flatten',
     keys: 'Ctrl E',
     group: 'Arrange',
-    can: (editor) => editor.selected().some((n) => n.kind === 'text' || n.kind === 'shape'),
+    can: (editor) => movable(editor) && editor.selected().some((n) => n.kind === 'text' || n.kind === 'shape'),
     run: (editor) => each(editor, (n) => (n.kind === 'text' || n.kind === 'shape') && editor.apply({ type: 'flatten', id: n.id })),
   },
   flipHorizontal: { title: 'Flip horizontal', keys: 'Shift H', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: false }), editor.changeable()) },
   flipVertical: { title: 'Flip vertical', keys: 'Shift V', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: true }), editor.changeable()) },
-  addAutoLayout: { title: 'Add auto layout', keys: 'Shift A', group: 'Arrange', run: (editor) => editor.set({ selection: editor.apply({ type: 'autoLayout', ids: editor.selection }) }) },
+  addAutoLayout: { title: 'Add auto layout', keys: 'Shift A', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'autoLayout', ids: editor.selection }) }) },
   removeAutoLayout: { title: 'Remove auto layout', keys: 'Alt Shift A', group: 'Arrange', run: (editor) => each(editor, (n) => n.direction !== 'none' && editor.apply({ type: 'set', id: n.id, direction: 'none' })) },
-  bringForward: { title: 'Bring forward', keys: 'Ctrl ]', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'forward' }) },
-  bringToFront: { title: 'Bring to front', keys: 'Ctrl Shift ]', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'front' }) },
-  sendBackward: { title: 'Send backward', keys: 'Ctrl [', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'backward' }) },
-  sendToBack: { title: 'Send to back', keys: 'Ctrl Shift [', group: 'Arrange', run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'back' }) },
+  bringForward: { title: 'Bring forward', keys: 'Ctrl ]', group: 'Arrange', can: movable, run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'forward' }) },
+  bringToFront: { title: 'Bring to front', keys: 'Ctrl Shift ]', group: 'Arrange', can: movable, run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'front' }) },
+  sendBackward: { title: 'Send backward', keys: 'Ctrl [', group: 'Arrange', can: movable, run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'backward' }) },
+  sendToBack: { title: 'Send to back', keys: 'Ctrl Shift [', group: 'Arrange', can: movable, run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'back' }) },
   hide: { title: 'Hide', keys: 'Ctrl Shift H', group: 'Arrange', run: (editor) => toggle(editor, 'hidden') },
   lock: { title: 'Lock', keys: 'Ctrl Shift L', group: 'Arrange', run: (editor) => toggle(editor, 'locked') },
   copyStyle: {
@@ -381,7 +382,7 @@ export const actionOf = (id: string): Action | undefined => (Object.hasOwn(ACTIO
 export const ONLY_WHEN_ABLE = new Set<ActionId>(['resetToMaster', ...(Object.keys(TABLE_ACTIONS) as TableActionId[]), ...BOOLEANS.map((b) => b[0])])
 
 const GROUP_CAN: Record<string, (editor: Editor) => boolean> = {
-  Arrange: (editor) => editor.selection.length > 0,
+  Arrange: selected,
   Text: (editor) => !!editor.editing || editor.selected().some((n) => n.kind === 'text'),
 }
 
