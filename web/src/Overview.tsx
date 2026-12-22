@@ -8,7 +8,7 @@ import { firstPage, useEditor, type Editor } from './editor'
 import { pageName, type Page, type Snapshot } from './model'
 import { Renderer, type Sheet } from './renderer'
 import { edgeScroll } from './scroll'
-import { span } from './select'
+import { span, step } from './select'
 import { setSettings, settings, useSettings } from './settings'
 import './Overview.css'
 
@@ -270,7 +270,7 @@ export function Overview({ editor }: { editor: Editor }) {
       if (mine.length === 1 && all[i + d]) move(mine, i + d)
     } else if (d) {
       const to = all[Math.max(0, Math.min(all.length - 1, i + d))]
-      if (to) select(e.shiftKey ? [...mine.filter((id) => id !== to), to] : [to])
+      if (to) select(e.shiftKey ? step(all, mine, all[i]!, to) : [to])
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (all === ids) editor.deletePages(mine.length ? mine : all.slice(i, i + 1))
       else if (mine.length) ACTIONS.deleteSelectedPages.run(editor)

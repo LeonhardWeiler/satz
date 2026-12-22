@@ -100,6 +100,11 @@ test('the layers of the spread are listed under a heading for each page', async 
   for (const n of ['Page 2', 'Page 3']) await expect(page.getByRole('navigation', { name: 'Spreads' }).getByRole('button', { name: n })).toHaveAttribute('aria-pressed', 'true')
   await tree.getByRole('button', { name: 'Page 2' }).click()
   await expect(tree.getByRole('treeitem', { name: 'Page 2' })).toHaveAttribute('aria-expanded', 'false')
+  const panel = page.getByRole('complementary', { name: 'Properties' })
+  await panel.getByRole('button', { name: 'Page options' }).click()
+  await panel.getByRole('checkbox', { name: 'Start section' }).check()
+  await choose(panel.getByRole('combobox', { name: 'Numbering' }), 'i, ii, iii')
+  await expect(tree.getByRole('button', { name: /^Page \w+$/ })).toHaveText(['Page 2', 'Page iii'])
 })
 
 test('zoom to 100% shows the page at the size measured against a reference in the settings', async ({ page }) => {

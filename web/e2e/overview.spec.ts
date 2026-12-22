@@ -40,6 +40,13 @@ test('shift click fills up to a page before or after the selected ones and drops
   await expectSelected(2, 3)
   await option(page, 1).click({ modifiers: ['Shift'] })
   await expectSelected(1, 2, 3)
+  await page.keyboard.press('ArrowRight')
+  await expectSelected(2)
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  await expectSelected(2, 3, 4)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await expectSelected(2, 3)
   await expect(region).toBeVisible()
 })
 

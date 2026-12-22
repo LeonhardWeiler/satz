@@ -34,6 +34,10 @@ export function span(list: string[], selection: string[], id: string) {
   return [...selection.filter((s) => s !== id && (c < a || list.indexOf(s) <= c)), ...range.filter((s) => s !== id), id]
 }
 
+export function step(list: string[], selection: string[], from: string, to: string) {
+  return selection.includes(to) ? [...selection.filter((s) => s !== from && s !== to), to] : (span(list, selection, to) ?? [to])
+}
+
 export function marqueed(nodes: Node[], from: Point, m: Box, shown: (n: Node) => Box): string[] {
   const live = (list: Node[]) => list.filter((n) => !n.hidden && !n.locked)
   const scope = (list: Node[]): Node[] => {

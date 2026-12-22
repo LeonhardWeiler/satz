@@ -203,12 +203,12 @@ export function Field({
   const edit = !readOnly && onCommit && shown !== null
   const cur = shown ?? 0
   const [atMin, atMax] = limits(cur, min, max, per, digits)
-  const commit = () => {
+  const commit = (by = 0) => {
     setDraft(null)
-    if (draft === null) return
-    const v = zero && ['', zero.toLowerCase()].includes(draft.trim().toLowerCase()) ? 0 : evalExpr(draft, cur, unit)
-    if (v === null) setBad(true)
-    else put(v)
+    if (draft === null && !by) return
+    const v = draft === null ? shown : zero && ['', zero.toLowerCase()].includes(draft.trim().toLowerCase()) ? 0 : evalExpr(draft, cur, unit)
+    if (v !== null) put(v + by)
+    else setBad(draft !== null)
   }
   const bump = (d: number) => edit && put(cur + d)
   return (
@@ -268,7 +268,7 @@ export function Field({
           e.currentTarget.select()
           setBad(false)
         }}
-        onBlur={commit}
+        onBlur={() => commit()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()
@@ -279,10 +279,9 @@ export function Field({
           } else if (e.key === 'Escape') {
             flushSync(() => setDraft(null))
             e.currentTarget.blur()
-          } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && edit) {
+          } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !readOnly && onCommit) {
             e.preventDefault()
-            setDraft(null)
-            put(cur + (e.key === 'ArrowUp' ? 1 : -1) * step(e, int))
+            commit((e.key === 'ArrowUp' ? 1 : -1) * step(e, int))
             const input = e.currentTarget
             requestAnimationFrame(() => input.select())
           }
