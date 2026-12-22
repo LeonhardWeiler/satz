@@ -23,6 +23,11 @@ self.addEventListener('activate', (e) =>
   ),
 )
 
+async function answer(request) {
+  const any = { ignoreSearch: true, ignoreVary: true }
+  return (await caches.match(request, { ...any, cacheName: CACHE })) ?? (await caches.match(request, any)) ?? fetch(request)
+}
+
 self.addEventListener('fetch', (e) => {
-  if (e.request.method === 'GET') e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r ?? fetch(e.request)))
+  if (e.request.method === 'GET') e.respondWith(answer(e.request))
 })
