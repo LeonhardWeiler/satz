@@ -216,6 +216,14 @@ impl Doc {
         out
     }
 
+    pub(super) fn apart(&self, places: &[Place], a: TreeID, b: TreeID) -> f64 {
+        let place = |n: TreeID| places.iter().find(|q| q.id == self.root(n));
+        match (place(a), place(b)) {
+            (Some(a), Some(b)) if a.spread == b.spread => a.x - b.x,
+            _ => 0.0,
+        }
+    }
+
     pub(super) fn split_masters(&self) -> Res<()> {
         let lefts = self.left_pages();
         for m in self.masters() {

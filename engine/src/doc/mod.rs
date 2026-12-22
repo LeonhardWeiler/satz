@@ -2372,7 +2372,6 @@ impl Doc {
 
     fn reparent(&self, ids: &[TreeID], to: TreeID, index: usize) -> Res<()> {
         let places = self.places();
-        let place = |n: TreeID| places.iter().find(|q| q.id == self.root(n));
         let back = geom::invert(self.turn(to));
         let angle = self.angle(to);
         let mut moves = Vec::new();
@@ -2381,11 +2380,7 @@ impl Doc {
             let [x, y, w, h] = self.bounds(id);
             let c = [x + w / 2.0, y + h / 2.0];
             let [sx, sy] = geom::apply(self.turn(p), c);
-            let spread = match (place(id), place(to)) {
-                (Some(a), Some(b)) if a.spread == b.spread => a.x - b.x,
-                _ => 0.0,
-            };
-            let [nx, ny] = geom::apply(back, [sx + spread, sy]);
+            let [nx, ny] = geom::apply(back, [sx + self.apart(&places, id, to), sy]);
             let (dx, dy) = (nx - c[0], ny - c[1]);
             let r = num(&self.meta(id), "rotation") + self.angle(p) - angle;
             let r = if r.abs() > 360.0 { r % 360.0 } else { r };
@@ -2535,6 +2530,17 @@ impl Doc {
             None => self.tree.create_at(parent, i),
         }
         .map_err(err)
+    }
+
+    fn outer(&self, id: TreeID) -> [f64; 4] {
+        let [x, y, w, h] = self.bounds(id);
+        let turn = self.turn(id);
+        union(
+            [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
+                .into_iter()
+                .map(|p| geom::apply(turn, p))
+                .map(|[x, y]| [x, y, 0.0, 0.0]),
+        )
     }
 
     pub(super) fn turn(&self, mut id: TreeID) -> [f64; 6] {
