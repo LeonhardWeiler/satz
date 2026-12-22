@@ -1,6 +1,6 @@
 # Satz im Vergleich
 
-Stand 21.11.2026, Satz bei `a0cbfc8`. Verglichen mit Adobe InDesign, Affinity
+Stand 22.12.2026, Satz bei `96fba7d`. Verglichen mit Adobe InDesign, Affinity
 (Publisher/Designer, seit 2025 eine App), QuarkXPress, Scribus, Figma, Penpot,
 Canva und Adobe Illustrator. Die Funktionen der anderen Programme stammen aus
 meinem Wissen über ihre aktuellen Versionen und sind nicht einzeln in den
@@ -44,7 +44,7 @@ frei belegbare Tastenkürzel, offline als PWA.
 
 ### Documents and files
 
-- Start screen with page formats, orientation, page count, custom sizes and the example poster and booklet
+- Projects screen with the documents kept in the browser; start screen with page formats, orientation, page count, custom sizes and the example poster and booklet
 - New, open, save and rename `.satz` files; drag and drop of documents and images
 - Autosave in the browser, kept across reloads with its unsaved mark; only 1 tab autosaves, another shows "Not autosaving", warns before it closes with unsaved edits and takes over once the first closes, merging the edits of both
 - Version history from the document's own history since it was opened; saved files hold only the state; each version names the page it changed and previews on the canvas, restoring one is undoable
@@ -91,7 +91,7 @@ frei belegbare Tastenkürzel, offline als PWA.
 - Frames that are auto width, auto height (with a min height) or fixed; fit frame to text
 - Fonts, size, leading, tracking, case, decoration, OpenType features, variable font axes, indents, alignment, tab stops with alignment and leaders (Tab types a tab outside table cells, Escape leaves the text)
 - Knuth-Plass line breaking, hyphenation per language, baseline grid, columns with column rules, paragraph shading, insets, vertical alignment, max lines, trim
-- Text styles with GREP styles (what a regular expression matches in their paragraphs takes another text style), special characters, lorem ipsum, find and replace across stories
+- Text styles with GREP styles (what a regular expression matches in their paragraphs takes another text style), special characters, markers for the page number and the date, lorem ipsum, find and replace across stories
 - Table of contents from the paragraphs of chosen text styles, one level each, with dot leaders and page numbers; updates on demand
 - Anchored objects: layers pasted into a text sit in its line or keep their offset to their character, and follow it onto other pages
 - Tables of text cells whose rows grow to their text; insert and delete rows and columns, merge and split cells, set column widths and row heights, Tab to the next cell
@@ -119,22 +119,21 @@ am 05.10.2026 stand: B = geplant.
 
 ### Text und Typografie
 
-| Funktion                                                      | Wer hat sie                              | Wert    | Liste     |
-| ------------------------------------------------------------- | ---------------------------------------- | ------- | --------- |
-| Rechtschreibprüfung                                           | alle außer Penpot                        | hoch    |           |
-| Zeichenformate getrennt von Absatzformaten, „nächstes Format“ | InDesign, Affinity, Quark, Scribus       | mittel  |           |
-| Manuelles Kerning                                             | alle Layoutprogramme                     | mittel  |           |
-| Optischer Randausgleich, hängende Interpunktion               | InDesign, Affinity                       | mittel  |           |
-| Spaltenspannende Absätze, ausgeglichene Spalten               | InDesign, Affinity                       | mittel  |           |
-| Text auf Pfad                                                 | InDesign, Affinity, Scribus, Illustrator | mittel  |           |
-| Fußnoten und Endnoten                                         | InDesign, Affinity, Quark                | mittel  |           |
-| Textvariablen (Datum, Dateiname, Kapitel)                     | InDesign, Affinity                       | mittel  | B (Datum) |
-| Text aus Word, RTF, Markdown platzieren                       | InDesign, Affinity, Quark, Scribus       | mittel  |           |
-| Absatzlinien und -schattierung, Rahmen um Absätze             | InDesign, Affinity                       | niedrig |           |
-| Index, Querverweise, lebende Kolumnentitel                    | InDesign, Affinity                       | niedrig |           |
-| Bedingter Text                                                | InDesign                                 | niedrig | B         |
-| Textmodus-Editor (Story Editor)                               | InDesign                                 | niedrig |           |
-| Vertikaler Text, Rechts-nach-links                            | InDesign ME, Affinity (teilweise)        | niedrig |           |
+| Funktion                                                      | Wer hat sie                              | Wert    | Liste |
+| ------------------------------------------------------------- | ---------------------------------------- | ------- | ----- |
+| Rechtschreibprüfung                                           | alle außer Penpot                        | hoch    |       |
+| Zeichenformate getrennt von Absatzformaten, „nächstes Format“ | InDesign, Affinity, Quark, Scribus       | mittel  |       |
+| Manuelles Kerning                                             | alle Layoutprogramme                     | mittel  |       |
+| Optischer Randausgleich, hängende Interpunktion               | InDesign, Affinity                       | mittel  |       |
+| Spaltenspannende Absätze, ausgeglichene Spalten               | InDesign, Affinity                       | mittel  |       |
+| Text auf Pfad                                                 | InDesign, Affinity, Scribus, Illustrator | mittel  |       |
+| Fußnoten und Endnoten                                         | InDesign, Affinity, Quark                | mittel  |       |
+| Textvariablen (Dateiname, Kapitel)                            | InDesign, Affinity                       | mittel  |       |
+| Text aus Word, RTF, Markdown platzieren                       | InDesign, Affinity, Quark, Scribus       | mittel  |       |
+| Absatzlinien, Rahmen um Absätze                               | InDesign, Affinity                       | niedrig |       |
+| Index, Querverweise, lebende Kolumnentitel                    | InDesign, Affinity                       | niedrig |       |
+| Textmodus-Editor (Story Editor)                               | InDesign                                 | niedrig |       |
+| Vertikaler Text, Rechts-nach-links                            | InDesign ME, Affinity (teilweise)        | niedrig |       |
 
 ### Formen, Pfade und Bilder
 
@@ -143,7 +142,6 @@ am 05.10.2026 stand: B = geplant.
 | Neigen (Scheren)                                                | InDesign, Affinity, Illustrator      | mittel  |       |
 | Freihand-Bleistift und Pinsel                                   | Figma, Affinity, Illustrator, Penpot | mittel  |       |
 | Effekte: Schatten innen, Schein, Hintergrundunschärfe, Rauschen | Figma, Affinity, InDesign            | mittel  |       |
-| Verknüpfte Bilder mit Neu-Verknüpfen                            | InDesign, Affinity, Quark, Scribus   | mittel  | B     |
 | Freistellungspfad aus Alphakanal, Beschneidungspfad             | InDesign, Affinity                   | mittel  |       |
 | PSD, TIFF platzieren                                            | InDesign, Affinity, Quark, Scribus   | mittel  |       |
 | Schritt und Wiederholen, Raster aus Kopien                      | InDesign, Affinity, Figma (Plugins)  | mittel  |       |
@@ -164,7 +162,6 @@ am 05.10.2026 stand: B = geplant.
 | Auto Layout mit Umbruch (Wrap) und Grid-Layout                            | Figma, Penpot                        | mittel  |            |
 | Formatwechsel mit Anpassung (Magic Resize, Liquid Layout)                 | Canva, InDesign                      | mittel  |            |
 | Datenzusammenführung (Serienbrief aus CSV)                                | InDesign, Affinity, Scribus (Skript) | mittel  |            |
-| Mehrere offene Dokumente, Projektübersicht                                | alle                                 | mittel  | B          |
 | Kommentare, Echtzeit-Zusammenarbeit                                       | Figma, Penpot, Canva                 | mittel  | B (Server) |
 | Ebenen über das ganze Dokument (wie InDesign-Ebenen)                      | InDesign, Affinity, Scribus          | niedrig |            |
 | Buchdateien aus mehreren Dokumenten                                       | InDesign, Affinity                   | niedrig |            |
@@ -189,7 +186,6 @@ am 05.10.2026 stand: B = geplant.
 | Funktion                  | Wer hat sie                          | Wert    | Liste |
 | ------------------------- | ------------------------------------ | ------- | ----- |
 | IDML-Import               | Affinity, Quark, Scribus (teilweise) | mittel  |       |
-| PDF öffnen und bearbeiten | Affinity, Quark, Scribus             | niedrig |       |
 
 ## Empfehlung
 
