@@ -149,7 +149,6 @@ export function Properties({ editor }: { editor: Editor }) {
   const linked = same((n) => n.keepRatio)
   const wrapped = nodes.some((n) => n.wrap !== 'none')
   const [layerMore, layerButton] = useMore('Layer options', 'Text wrap', wrapped)
-  const canWrap = wrapped || [...editor.nodes.values()].some((e) => e.page?.id === page.id && e.node.kind === 'text' && !selection.includes(e.node.id))
   const open = nodes.length > 0 && nodes.every(isOpen)
   const [sectionMore, sectionButton] = useMore('Page options', 'Section numbering', page.section !== null)
   const [joinMore, joinButton] = useMore(
@@ -174,6 +173,7 @@ export function Properties({ editor }: { editor: Editor }) {
 
   const texts = nodes.length > 0 && nodes.every((n) => n.kind === 'text')
   const cells = texts && nodes.every((n) => !!n.cell)
+  const canWrap = wrapped || (!cells && [...editor.nodes.values()].some((e) => e.page?.id === page.id && e.node.kind === 'text' && !selection.includes(e.node.id)))
   const table = nodes.some((n) => n.kind === 'frame' && !!n.table)
   const height = box && <Field label="H" value={box.h} unit="length" onCommit={frame('h')} />
   const fills = plain ? sameList((n) => n.fills) : null
