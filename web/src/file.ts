@@ -328,7 +328,11 @@ export const exportFile = (editor: Editor, out: Out) =>
     return { kind: 'out', out, jobs: ids.map((id) => editor.engine.print([id])), names, files: [] }
   }).then((r) => r.file)
 
-const importFile = (editor: Editor, bytes: Uint8Array, name: string) => run(exporter, editor, () => ({ kind: 'source', source: { bytes, name } })).then((r) => Engine.buildFile(name, r.parts))
+async function importFile(editor: Editor, bytes: Uint8Array, name: string, apply: (file: Uint8Array) => unknown) {
+  const { parts, lost } = await run(exporter, editor, () => ({ kind: 'source', source: { bytes, name } }))
+  await apply(Engine.buildFile(name, parts))
+  if (lost.length) editor.say(`Not kept from ${name}: ${lost.join(', ')}.`)
+}
 
 export const preview = (editor: Editor, p: Preview) =>
   run(previewer, editor, () => ({
@@ -389,7 +393,7 @@ async function load(editor: Editor, file: File, handle: Handle | null) {
   if (!(await discard(editor))) return
   try {
     const bytes = new Uint8Array(await file.arrayBuffer())
-    if (imports(file.name)) await begin(editor, await importFile(editor, bytes, file.name), { name: file.name.replace(/\.\w+$/, '.satz'), handle: null })
+    if (imports(file.name)) await importFile(editor, bytes, file.name, (b) => begin(editor, b, { name: file.name.replace(/\.\w+$/, '.satz'), handle: null }))
     else await begin(editor, bytes, { name: file.name, handle })
   } catch (e) {
     return editor.fail(`Could not open ${file.name}: ${(e as Error).message}. Choose a .satz file saved by Satz, an SVG, a PDF or a Figma file.`)
@@ -437,9 +441,11 @@ async function placeImage(editor: Editor, file: File, handle: Handle | null = nu
       return await result((await store('links')).put(handle, hash))
     }
     if (!imports(file.name)) return void editor.loadImage(bytes, file.name)
-    editor.engine.takeClip(await importFile(editor, bytes, file.name))
-    editor.set({ clip: null })
-    editor.paste()
+    await importFile(editor, bytes, file.name, (b) => {
+      editor.engine.takeClip(b)
+      editor.set({ clip: null })
+      editor.paste()
+    })
   } catch (e) {
     editor.fail(`Could not place ${file.name}: ${(e as Error).message}.`)
   }

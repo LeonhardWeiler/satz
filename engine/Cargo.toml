@@ -37,7 +37,7 @@ skrifa = "0.42.1"
 subsetter = "0.2.6"
 thiserror = "2.0.21"
 tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
-usvg = { version = "0.50", default-features = false, optional = true }
+usvg = { version = "0.50", default-features = false, features = ["text"], optional = true }
 wasm-bindgen = "=0.2.130"
 wuff = "0.2.9"
 zune-core = "0.5.3"

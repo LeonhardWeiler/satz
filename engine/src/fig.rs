@@ -11,7 +11,8 @@ use crate::display_list::{CLOSE, CUBIC, LINE, MOVE};
 use crate::geom::bounds;
 use crate::import::{gradient, quad, rgba, then};
 use crate::sheets::{Item, Shape, Sheet};
-use crate::style::{Blend, Cap, Fill, FillKind, FillStop, Join};
+use crate::style::{Blend, Fill, FillKind, FillStop};
+use kurbo::Affine;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -392,12 +393,9 @@ impl Fig<'_> {
             out.push(Item::Shape(Shape {
                 path,
                 fills,
-                strokes: vec![],
-                weight: 1.0,
-                join: Join::Miter,
-                cap: Cap::None,
                 opacity,
                 blend: blend(&n["blendMode"]),
+                ..Shape::default()
             }));
         };
         for g in n["fillGeometry"].as_array().into_iter().flatten() {
@@ -423,16 +421,9 @@ impl Fig<'_> {
             };
             let corners = [[0.0, 0.0], [size[0], 0.0], [0.0, size[1]], size]
                 .map(|[x, y]| [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]);
-            let (x, y) = (
-                corners.iter().map(|c| c[0]).fold(f32::MAX, f32::min),
-                corners.iter().map(|c| c[1]).fold(f32::MAX, f32::min),
-            );
-            let (r, b) = (
-                corners.iter().map(|c| c[0]).fold(f32::MIN, f32::max),
-                corners.iter().map(|c| c[1]).fold(f32::MIN, f32::max),
-            );
-            let rect = [x, y, r - x, b - y];
-            out.push(Item::Image(image.clone(), rect, rect));
+            let [x, y, w, h] = bounds(&corners.map(|[x, y]| [MOVE, x, y]).concat()).map(f64::from);
+            let rect = Affine::new([w, 0.0, 0.0, h, x, y]);
+            out.push(Item::Shape(crate::import::image(image.clone(), rect)));
         }
         let key = if n["type"] == "INSTANCE" && !self.kids.contains_key(&id(&n["guid"])) {
             id(at(n, "/symbolData/symbolID"))
@@ -495,7 +486,10 @@ pub fn sheets(file: &[u8]) -> Res<Vec<Sheet>> {
         };
         let paths = loose(0.0, 0.0)
             .into_iter()
-            .filter_map(|i| if let Item::Shape(s) = i { Some(s.path) } else { None })
+            .filter_map(|i| match i {
+                Item::Shape(s) if s.image.is_empty() => Some(s.path),
+                _ => None,
+            })
             .filter(|p| !p.is_empty());
         let Some([x, y, w, h]) = paths.map(|p| bounds(&p)).reduce(|[x, y, w, h], [a, b, c, d]| {
             let (l, t) = (x.min(a), y.min(b));
@@ -539,7 +533,8 @@ pub(crate) mod tests {
         let bytes = crate::sheets::build_file(
             "structure.fig",
             crate::import::import(include_bytes!("../testdata/structure.fig"), "structure.fig")
-                .unwrap(),
+                .unwrap()
+                .split_off(1),
         )
         .unwrap();
         let d = crate::doc::Doc::load(&bytes).unwrap();

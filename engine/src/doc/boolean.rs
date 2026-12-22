@@ -15,7 +15,7 @@ pub enum BooleanOp {
     Exclude,
 }
 
-fn subpaths(path: &[f32]) -> Vec<BezPath> {
+pub(crate) fn subpaths(path: &[f32]) -> Vec<BezPath> {
     let at = |p: &[f32], i: usize| Point::new(p[i].into(), p[i + 1].into());
     let mut out: Vec<BezPath> = Vec::new();
     for (v, p) in geom::segments(path) {
@@ -37,7 +37,7 @@ fn is_closed(b: &BezPath) -> bool {
     matches!(b.elements().last(), Some(PathEl::ClosePath))
 }
 
-fn bez(path: &[f32]) -> BezPath {
+pub(crate) fn bez(path: &[f32]) -> BezPath {
     subpaths(path)
         .into_iter()
         .flat_map(|mut b| {

@@ -6,6 +6,6 @@ export type Previewed = { ppi: number; sheets: Sheet[]; spots: string[]; max: nu
 export type Printed = { id: string; key: bigint; job: Uint8Array | null }
 
 export type Task = { kind: 'preview'; preview: Preview; printed: Printed[] } | { kind: 'out'; out: Out; jobs: Uint8Array[]; names: string[]; files: Uint8Array[] } | { kind: 'source'; source: Source }
-export type Replies = { preview: Previewed; out: { file: Uint8Array }; source: { parts: Uint8Array[] } }
+export type Replies = { preview: Previewed; out: { file: Uint8Array }; source: { parts: Uint8Array[]; lost: string[] } }
 export type Request = Task & { fonts: [number, Uint8Array][]; images: Uint8Array[]; keep: string[]; profile?: Uint8Array | null }
 export type Reply = Replies[Task['kind']] | { error: string }

@@ -143,6 +143,12 @@ impl AsRef<[u8]> for Shared {
     }
 }
 
+#[cfg(feature = "io")]
+pub fn pixels(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
+    let format = format(bytes).ok()?;
+    srgb(format, bytes, space(format, bytes))
+}
+
 pub const MAX_PIXELS: u64 = 50_000_000;
 
 pub fn register(bytes: LoroBinaryValue) -> Res<ImageInfo> {

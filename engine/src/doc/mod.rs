@@ -18,6 +18,8 @@ pub use boolean::BooleanOp;
 #[cfg(feature = "io")]
 pub(crate) use boolean::path as path_of;
 pub(crate) use boolean::unite;
+#[cfg(feature = "io")]
+pub(crate) use boolean::{bez, subpaths};
 use harfrust::Feature;
 use loro::cursor::PosType;
 use loro::event::{ContainerDiff, Diff};

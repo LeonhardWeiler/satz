@@ -33,7 +33,7 @@ if run web; then
     find "${wasm%/*}" -name 'wasm-*.tar' -mtime +7 -delete
   fi
   echo "$key" > web/src/engine/key
-  for f in engine/engine_bg:9820000 engine-io/engine_io_bg:6390000; do
+  for f in engine/engine_bg:9820000 engine-io/engine_io_bg:6950000; do
     size=$(stat -c %s "web/src/${f%:*}.wasm")
     [ "$size" -le "${f#*:}" ] || { echo "${f%:*}.wasm is $size bytes, over the budget of ${f#*:}" >&2; exit 1; }
     [ -z "${GITHUB_STEP_SUMMARY-}" ] || echo "${f%:*}.wasm: $size of ${f#*:} bytes" >> "$GITHUB_STEP_SUMMARY"
