@@ -6,7 +6,8 @@ Rust engine (`engine/`, WASM) owns the Loro document; the React UI (`web/`) send
 ## Checks
 
 `nix develop -c ./check` runs what CI runs. `./check build` stops before Playwright (`rust` and `web` are its two halves),
-`./check e2e [args]` runs only Playwright against `web/dist`, rebuilt first when a web source is newer.
+`./check e2e [args]` runs only Playwright against `web/dist`, rebuilt first when a web source is newer;
+`./check shots [args]` does the same for the captures in `web/shots`, in light only, written to `$SHOTS` or `/tmp/satz-shots`.
 Before a commit: `./check build` and the affected specs; CI runs the full `./check` on the PR.
 `./check web` also checks formatting (`vp fmt` in `web` writes it), copies (jscpd) and unused exports (knip).
 The dev shell runs rustc through sccache, shared by all worktrees; it fails on `CARGO_INCREMENTAL=1`.
