@@ -3131,12 +3131,14 @@ impl Doc {
         if matches!(to, Order::Forward | Order::Back) {
             ids.reverse();
         }
-        for id in ids {
+        for &id in &ids {
             let parent = self.tree.parent(id).ok_or(Error::NoParent)?;
-            let (i, n) = (self.index(id), self.children(parent).len());
+            let siblings = self.children(parent);
+            let (i, n) = (self.index(id), siblings.len());
+            let free = |j: usize| siblings.get(j).filter(|s| !ids.contains(s)).map_or(i, |_| j);
             let to = match to {
-                Order::Forward => (i + 1).min(n - 1),
-                Order::Backward => i.saturating_sub(1),
+                Order::Forward => free(i + 1),
+                Order::Backward => free(i.wrapping_sub(1)),
                 Order::Front => n - 1,
                 Order::Back => 0,
             };
