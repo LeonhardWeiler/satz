@@ -664,6 +664,38 @@ fn each_run_carries_the_text_of_its_glyphs_with_ligatures_and_hyphens() {
 }
 
 #[test]
+fn a_line_ends_after_a_hyphen_or_dash_at_a_soft_hyphen_and_between_cjk_characters() {
+    let de = Attrs { hyphenate: true, lang: Lang::De, ..attrs(10.0) };
+    let (off, on) = (attrs(10.0), de);
+    for (text, a, w, want) in [
+        ("Rhein-Main-Donau", &off, 62.0, &["Rhein-Main-", "Donau"][..]),
+        ("2020\u{2013}2026", &off, 35.0, &["2020\u{2013}", "2026"]),
+        ("Hier\u{2014}Dort", &off, 35.0, &["Hier\u{2014}", "Dort"]),
+        ("Silben\u{ad}trennung", &off, 50.0, &["Silben-", "trennung"]),
+        ("Silben\u{ad}trennung", &off, 200.0, &["Silbentrennung"]),
+        ("Silbentren\u{ad}nung", &on, 55.0, &["Silbentren-", "nung"]),
+        ("satz\u{200b}page", &off, 25.0, &["satz", "page"]),
+        ("a -5 b", &off, 12.0, &["a", "-5", "b"]),
+        ("漢漢漢漢漢", &off, 15.0, &["漢漢", "漢漢", "漢"]),
+        ("漢漢。漢", &off, 15.0, &["漢", "漢。", "漢"]),
+    ] {
+        let lines: Vec<String> = texts(text, a.clone(), [0.0, 0.0, w, 500.0]);
+        assert_eq!(lines, want, "{text:?}");
+    }
+}
+
+#[test]
+fn a_caret_stands_on_both_sides_of_a_soft_hyphen() {
+    let at = |text: &str, i| {
+        let spans = one(text, attrs(10.0));
+        let ls = set(text, &spans, [0.0, 0.0, 200.0, 50.0], &TextFrame::default(), 0).0.geometry;
+        x_at(text, &ls[0], i)
+    };
+    let x = at("HiHi", 2);
+    assert_close(&[at("Hi\u{ad}Hi", 2), at("Hi\u{ad}Hi", 4)], &[x, x]);
+}
+
+#[test]
 fn a_narrow_column_spreads_its_looseness_instead_of_one_very_loose_line() {
     let t = "Satz sets type in the browser. The engine shapes this paragraph with \
              harfrust, breaks it into lines with the Knuth-Plass algorithm and \

@@ -40,7 +40,10 @@ pub fn break_lines(items: &[Item], widths: &[f32]) -> Vec<(usize, f32)> {
                 _ if slack < 0.0 && z > 0.0 => slack / z,
                 _ => f64::INFINITY.copysign(slack),
             };
-            let b = (100.0 * r.abs().powi(3)).min(INF_BAD);
+            let b = match r {
+                f64::INFINITY => INF_BAD * slack / width,
+                _ => (100.0 * r.abs().powi(3)).min(INF_BAD),
+            };
             let p = if cost.is_finite() { cost.signum() * cost * cost } else { 0.0 };
             let d = (LINE_PENALTY + b).powi(2) + p;
             let d = if r < -1.0 { d - OVERFULL * (slack + z) } else { d };
@@ -126,6 +129,14 @@ mod tests {
     fn a_word_wider_than_the_frame_gets_its_own_line() {
         let items = words(&[15.0, 2.0]);
         assert_eq!(ends(&items, 10.0), vec![1, 4]);
+    }
+
+    #[test]
+    fn lines_without_stretch_are_as_full_as_they_can_be() {
+        let mut items = [Box(3.0), Penalty { width: 0.0, cost: 50.0 }].repeat(5);
+        items.pop();
+        items.extend(END);
+        assert_eq!(ends(&items, 7.0), vec![3, 7, 10]);
     }
 
     #[test]

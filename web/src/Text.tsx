@@ -319,6 +319,8 @@ const CHARACTERS = [
   ['Bullet', '\u2022'],
   ['Non-breaking space', '\u00a0'],
   ['Thin space', '\u2009'],
+  ['Soft hyphen', '\u00ad'],
+  ['Zero-width space', '\u200b'],
   ['Low quote', '\u201e'],
   ['Left quote', '\u201c'],
   ['Right quote', '\u201d'],
@@ -356,7 +358,7 @@ function Characters({ editor, node, font }: { editor: Editor; node: TextNode; fo
               { label: 'Page number', glyph: '#', run: () => put(PAGE_NUMBER), keys: keysFor('insertPageNumber') },
               { label: 'Date', glyph: '#', run: () => put(DATE) },
               null,
-              ...CHARACTERS.map(([name, c]) => ({ label: name, glyph: c.trim() || '␣', run: () => put(c) })),
+              ...CHARACTERS.map(([name, c]) => ({ label: name, glyph: /[\s\u00ad\u200b]/.test(c) ? '␣' : c, run: () => put(c) })),
               null,
               { label: 'All characters…', run: () => editor.set({ dialog: 'glyphs' }) },
             ]}

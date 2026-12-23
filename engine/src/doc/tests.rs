@@ -1734,7 +1734,7 @@ fn the_booklet_pdf_reads_as_one_story_with_a_number_on_every_page() {
         read.push(' ');
     }
     std::fs::remove_file(&path).unwrap();
-    let words = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = |s: &str| s.split_whitespace().collect::<String>();
     let (read, story) = (words(&read), words(&b.story));
     assert!(read.len() > 10_000, "{}", read.len());
     assert!(story.starts_with(&read), "{}", &read[..200]);

@@ -29,7 +29,7 @@ Satz keeps every document in the browser and autosaves it while you work. It ask
 ## Text
 
 - **Start:** T and a click or drag makes a text frame. Ctrl Alt H and Ctrl Alt C switch it to auto height or auto fit; double-clicking a side handle does the same.
-- **Hard to find:** a triple click selects the whole story. Text threads from the port on the right edge of a frame to another frame; double-clicking the port unthreads it. Tab types a tab outside table cells and Escape leaves the text. Ctrl Alt Shift N inserts the page number. GREP styles in a text style give what a regular expression matches another style.
+- **Hard to find:** a triple click selects the whole story. Text threads from the port on the right edge of a frame to another frame; double-clicking the port unthreads it. Tab types a tab outside table cells and Escape leaves the text. Ctrl Alt Shift N inserts the page number. A soft hyphen (Insert character) sets where a word may break and turns the dictionary off for that word. GREP styles in a text style give what a regular expression matches another style.
 
 ## Colour and output
 

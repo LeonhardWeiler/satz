@@ -71,13 +71,14 @@ type Shaping = (String, String, Vec<(usize, u32, Vec<String>, TextCase)>);
 
 type Shaped = Rc<[(usize, u16, f32, f32, f32)]>;
 
+type Points = Rc<[(usize, Point)]>;
 type Breaks = Rc<[(usize, f32)]>;
 
 type Cache<K, V> = RefCell<HashMap<K, V>>;
 
 thread_local! {
     static SHAPED: Cache<Shaping, Shaped> = RefCell::default();
-    static SYLLABLES: Cache<(String, Lang), Rc<[usize]>> = RefCell::default();
+    static POINTS: Cache<(String, Option<Lang>), Points> = RefCell::default();
     static BREAKS: Cache<Vec<u32>, Breaks> = RefCell::default();
 }
 
@@ -287,6 +288,7 @@ pub fn missing_glyph(text: &str, spans: &[Span]) -> Option<char> {
                 && c != PAGE_NUMBER
                 && c != DATE
                 && c != ANCHOR
+                && !UNSEEN.contains(&c)
                 && map.map(c).is_none()
             {
                 found = Some(c);
@@ -355,6 +357,8 @@ pub const PARAGRAPH: [&str; 16] = [
     "list",
 ];
 
+const SOFT_HYPHEN: char = '\u{ad}';
+const UNSEEN: [char; 2] = [SOFT_HYPHEN, '\u{200b}'];
 const HYPHEN_COST: f32 = 50.0;
 const FILL: Item = Item::Glue { width: 0.0, stretch: 1e6, shrink: 0.0 };
 const FORCE: Item = Item::Penalty { width: 0.0, cost: f32::NEG_INFINITY };
@@ -623,10 +627,36 @@ fn syllables(para: &str, lang: Lang, trie: &[u8]) -> Vec<usize> {
     while let Some(i) = rest.find(char::is_alphabetic) {
         let word_start = para.len() - rest.len() + i;
         let word = &rest[i..];
-        let len = word.find(|c: char| !c.is_alphabetic()).unwrap_or(word.len());
-        out.extend(hyph::splits(&word[..len], lang, trie).into_iter().map(|s| word_start + s));
+        let len = word.find(|c: char| !c.is_alphabetic() && c != SOFT_HYPHEN).unwrap_or(word.len());
+        if !word[..len].contains(SOFT_HYPHEN) {
+            out.extend(hyph::splits(&word[..len], lang, trie).into_iter().map(|s| word_start + s));
+        }
         rest = &word[len..];
     }
+    out
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Point {
+    Hyphen,
+    Bare,
+    Loose,
+}
+
+fn points(para: &str, syllables: Vec<usize>) -> Vec<(usize, Point)> {
+    let wide = |c: char| c >= '\u{2e80}';
+    let mut out: Vec<_> = syllables.into_iter().map(|at| (at, Point::Hyphen)).collect();
+    out.extend(unicode_linebreak::linebreaks(para).filter_map(|(at, _)| {
+        let (prev, next) = (para[..at].chars().next_back()?, para[at..].chars().next()?);
+        let kept = prev.is_whitespace() || prev.is_control() || next == '\u{2014}';
+        match (prev, next) {
+            _ if kept || [prev, next].contains(&ANCHOR) => None,
+            (SOFT_HYPHEN, _) => Some((at, Point::Hyphen)),
+            _ if wide(prev) && wide(next) => Some((at, Point::Loose)),
+            _ => Some((at, Point::Bare)),
+        }
+    }));
+    out.sort_unstable();
     out
 }
 
@@ -772,7 +802,7 @@ pub fn draw(
                 && (a.span == b.span
                     || fonts[a.span] == fonts[b.span] && span_paints[a.span] == span_paints[b.span])
         }) {
-            let (text, ranges) = source(text, &line, at..at + run.len(), tf);
+            let (text, ranges) = source(text, geometry.end, &line, at..at + run.len(), tf);
             at += run.len();
             let glyphs: Vec<u16> = run.iter().map(|g| g.id).collect();
             let positions: Vec<f32> = run.iter().flat_map(|g| [g.x, g.y]).collect();
@@ -974,6 +1004,7 @@ fn decoration(id: u32, decoration: TextDecoration) -> Option<[f32; 2]> {
 
 fn source(
     text: &str,
+    end: usize,
     line: &[Glyph],
     run: std::ops::Range<usize>,
     tf: &TextFrame,
@@ -990,12 +1021,14 @@ fn source(
                 .iter()
                 .map(|n| n.cluster)
                 .find(|&n| n > g.cluster)
-                .unwrap_or(text.len());
+                .map_or(end, |n| n.min(end))
+                .max(g.cluster);
             let word =
                 text[g.cluster..next].find(char::is_whitespace).map_or(next, |i| g.cluster + i);
             for c in text[g.cluster..word].chars() {
                 match c {
                     PAGE_NUMBER | DATE => out.push_str(tf.marker(c)),
+                    c if UNSEEN.contains(&c) => {}
                     c => out.push(c),
                 }
             }
@@ -1426,7 +1459,7 @@ impl Shaper<'_> {
                 };
             let mut line = if i == 0 { marks.clone() } else { Vec::new() };
             let mut stops: Vec<(usize, f32)> = if i == 0 { lead.clone() } else { Vec::new() };
-            let mut end_x = None;
+            let (mut end_x, mut reach) = (None, cx);
             for k in from..last {
                 if items[k] == FILL {
                     end_x.get_or_insert(cx);
@@ -1434,7 +1467,9 @@ impl Shaper<'_> {
                 if matches!(items[k], Item::Penalty { .. }) && k != end {
                     continue;
                 }
-                let indent = matches!(items[k], Item::Box(_)) && glyphs[k].is_none();
+                let indent = matches!(items[k], Item::Box(_))
+                    && glyphs[k].is_none()
+                    && clusters[k] == clusters[k + 1];
                 if !matches!(items[k], Item::Penalty { .. })
                     && !indent
                     && stops.last().is_none_or(|s| s.0 < clusters[k])
@@ -1454,12 +1489,24 @@ impl Shaper<'_> {
                     ));
                 }
                 cx += ws[k - from];
+                if matches!(items[k], Item::Box(_)) || k == end && hyphenated {
+                    reach = cx;
+                }
             }
             if stops.first().is_none_or(|s| s.0 > line_start) {
                 stops.insert(0, (line_start, stops.first().map_or(cx, |s| s.1)));
             }
             stops.push((clusters[end].max(line_start), end_x.unwrap_or(cx)));
-            rows.push(Row { glyphs: line, above, below, after: 0.0, stops, keep: false, cap });
+            rows.push(Row {
+                glyphs: line,
+                above,
+                below,
+                after: 0.0,
+                stops,
+                reach,
+                keep: false,
+                cap,
+            });
             from = end + 1;
         }
         let short: f32 = rows[set.min(rows.len())..].iter().map(|r| r.above + r.below).sum::<f32>()
@@ -1607,12 +1654,12 @@ fn rows(
             );
             let shaped =
                 kept(&SHAPED, (para.to_string(), shown, runs), || sh.shape_para(para, start));
-            let breaks = match first.hyphenate.then(|| hyph::trie(first.lang)).flatten() {
-                Some(trie) => kept(&SYLLABLES, (para.to_string(), first.lang), || {
-                    syllables(para, first.lang, &trie).into()
-                }),
-                None => Rc::default(),
-            };
+            let trie = first.hyphenate.then(|| hyph::trie(first.lang)).flatten();
+            let key = (para.to_string(), trie.as_ref().map(|_| first.lang));
+            let breaks = kept(&POINTS, key, || {
+                let split = trie.map_or_default(|t| syllables(para, first.lang, &t));
+                points(para, split).into()
+            });
             let lines = first.drop_lines as usize;
             let dropped = match para.char_indices().nth(first.drop_chars as usize) {
                 _ if lines < 2 || from > start => 0,
@@ -1653,16 +1700,27 @@ fn rows(
                 } else {
                     a.object_size[0] as f32
                 };
-                if breaks.binary_search(&at).is_ok() {
-                    items.push(Item::Penalty { width: m.hyphen_adv * size, cost: HYPHEN_COST });
-                    glyphs.push(Some(Glyph {
+                if clusters.last() != Some(&cluster)
+                    && let Ok(i) = breaks.binary_search_by_key(&at, |b| b.0)
+                {
+                    let hyphen = breaks[i].1 == Point::Hyphen;
+                    items.push(match breaks[i].1 {
+                        Point::Hyphen => {
+                            Item::Penalty { width: m.hyphen_adv * size, cost: HYPHEN_COST }
+                        }
+                        Point::Bare => Item::Penalty { width: 0.0, cost: HYPHEN_COST },
+                        Point::Loose => {
+                            Item::Glue { width: 0.0, stretch: size / 10.0, shrink: 0.0 }
+                        }
+                    });
+                    glyphs.push(hyphen.then_some(Glyph {
                         id: m.hyphen,
                         x: 0.0,
                         y: -rise,
                         size,
                         span,
                         cluster,
-                        hyphen: true,
+                        hyphen,
                     }));
                     clusters.push(cluster);
                 }
@@ -1672,6 +1730,9 @@ fn rows(
                     glyphs.push(None);
                 } else if para[at..].starts_with(' ') {
                     items.push(Item::Glue { width: adv, stretch: adv / 2.0, shrink: adv / 3.0 });
+                    glyphs.push(None);
+                } else if para[at..].starts_with(UNSEEN) {
+                    items.push(Item::Box(0.0));
                     glyphs.push(None);
                 } else {
                     items.push(Item::Box(adv));
@@ -1822,6 +1883,7 @@ fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Pl
     let mut insets: Vec<[f32; 2]> = Vec::new();
     let mut columns: Vec<(usize, f32)> = Vec::new();
     let (mut col, mut top, mut i, mut first) = (0, iy, 0, 0);
+    let mut wide = false;
     while let Some(row) = rows.get(i) {
         let above = if tf.trim && i == first { row.cap } else { row.above };
         let below = if tf.trim { 0.0 } else { row.below };
@@ -1877,6 +1939,7 @@ fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Pl
             columns.push((lines.len(), 0.0));
         }
         insets.push([l - cx, end - r]);
+        wide |= cx + row.stops[0].1 < l - 0.5 || cx + row.reach > r + 0.5;
         geometry.push(Line {
             start: row.stops[0].0,
             end: row.stops.last().unwrap().0,
@@ -1922,6 +1985,7 @@ fn place(rows: &[Row], [ix, iy, _, ih]: [f32; 4], cw: f32, tf: &TextFrame) -> Pl
     }
     Placed {
         placed: lines.len(),
+        wide,
         geometry,
         insets,
         bottom: columns.iter().map(|c| c.1).fold(iy, f32::max),
@@ -1935,6 +1999,7 @@ pub struct Placed {
     pub geometry: Vec<Line>,
     insets: Vec<[f32; 2]>,
     placed: usize,
+    pub wide: bool,
     bottom: f32,
 }
 
@@ -1961,6 +2026,7 @@ impl Placed {
             geometry: geometry.collect(),
             insets: self.insets.clone(),
             placed: self.placed,
+            wide: self.wide,
             bottom: self.bottom,
         }
     }
@@ -1973,6 +2039,7 @@ struct Row {
     below: f32,
     after: f32,
     stops: Vec<(usize, f32)>,
+    reach: f32,
     keep: bool,
     cap: f32,
 }
