@@ -134,7 +134,6 @@ const DEFINED = {
   save: { title: 'Save', keys: 'Ctrl S', group: 'File', views: true, run: (editor) => saveFile(editor, false), typing: 'any' },
   saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', views: true, run: (editor) => saveFile(editor, true), typing: 'any' },
   share: { title: 'Share', keys: 'Ctrl Alt O', group: 'File', views: true, run: (editor) => showDialog(editor, 'share'), can: (editor) => !!editor.project, typing: 'any' },
-  makeCopy: { title: 'Make a copy', keys: '', group: 'File', views: true, run: (editor) => void copyProject(editor), typing: 'any' },
   placeImage: { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: (editor) => void placeImages(editor), typing: 'any' },
   export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', views: true, run: (editor) => quickExport(editor), typing: 'any' },
   preflight: { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', views: true, run: (editor) => editor.togglePreflight(), typing: 'any' },
@@ -340,6 +339,7 @@ const DEFINED = {
   },
   ...BOOLEAN_ACTIONS,
   ...ALIGN_ACTIONS,
+  makeCopy: { title: 'Make a copy', keys: '', group: 'File', views: true, run: (editor) => void copyProject(editor), typing: 'any' },
   colorModeCmykOrRgb: {
     title: 'Color mode CMYK or RGB',
     keys: '',
