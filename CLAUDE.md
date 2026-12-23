@@ -2,6 +2,8 @@
 
 Rust engine (`engine/`, WASM) owns the Loro document; the React UI (`web/`) sends
 `Command`s and reads `Snapshot`s.
+`relay/` is the server for shared projects, a workspace of its own so that its crates stay out of the
+engine's lockfile and cache keys; `docs/live.md` says how it works.
 
 ## Checks
 
