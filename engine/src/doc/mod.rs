@@ -50,6 +50,7 @@ mod draw;
 mod fuzz;
 mod history;
 mod link;
+mod live;
 mod names;
 mod pages;
 mod palette;
@@ -806,7 +807,12 @@ pub struct Doc {
     pending: RefCell<HashSet<TreeID>>,
     pace: Cell<f64>,
     exact: bool,
+    live: live::Live,
 }
+
+const ENTRIES: [&str; 4] = ["swatches", "collections", "variables", "textStyles"];
+
+type Entries = BTreeMap<String, (&'static str, serde_json::Value)>;
 
 const FIRST_PAGES: usize = 4;
 
@@ -1173,6 +1179,7 @@ impl Doc {
             pending: RefCell::default(),
             pace: Cell::new(0.0),
             exact: cfg!(test),
+            live: live::Live::default(),
         }
     }
 
@@ -1570,8 +1577,8 @@ impl Doc {
         Ok(!saved.includes_vv(&vv))
     }
 
-    fn palette_entries(&self) -> BTreeMap<String, (&'static str, serde_json::Value)> {
-        ["swatches", "collections", "variables", "textStyles"]
+    pub(super) fn palette_entries(&self) -> Entries {
+        ENTRIES
             .into_iter()
             .flat_map(|name| {
                 self.list::<serde_json::Value>(name).into_iter().map(move |v| (name, v))
@@ -1580,12 +1587,18 @@ impl Doc {
             .collect()
     }
 
-    fn keep_used(&self, mut lost: BTreeMap<String, (&'static str, serde_json::Value)>) -> Res<()> {
+    pub(super) fn keep_used(&self, mut lost: Entries) -> Res<bool> {
+        self.drop_doubles()?;
         let now = self.palette_entries();
         lost.retain(|id, _| !now.contains_key(id));
+        let left =
+            |n: TreeID| value(&self.meta(n), MASTER).is_some() && self.master_of(n).is_none();
+        if lost.is_empty() && !self.tree.roots().into_iter().any(left) {
+            return Ok(self.doc.get_pending_txn_len() > 0);
+        }
         let mut used: String = now.values().map(|(_, v)| v.to_string()).collect();
         self.each(|n, _| {
-            if value(&self.meta(n), MASTER).is_some() && self.master_of(n).is_none() {
+            if left(n) {
                 self.leave_master(n)?;
                 self.meta(n).delete(MASTER)?;
             }
@@ -1599,6 +1612,17 @@ impl Doc {
             let (name, v) = lost.remove(&id).unwrap();
             used += &v.to_string();
             self.put(name, None, v)?;
+        }
+        Ok(self.doc.get_pending_txn_len() > 0)
+    }
+
+    fn drop_doubles(&self) -> Res<()> {
+        for name in ENTRIES {
+            let ids: Vec<_> =
+                self.list::<serde_json::Value>(name).iter().map(|v| v["id"].to_string()).collect();
+            for i in (0..ids.len()).rev().filter(|&i| ids[..i].contains(&ids[i])) {
+                self.doc.get_list(name).delete(i, 1)?;
+            }
         }
         Ok(())
     }
@@ -1918,6 +1942,9 @@ impl Doc {
                     Command::BeginUndoGroup => self.undo.group_start(),
                     _ => Ok(()),
                 }?;
+                if matches!(cmd, Command::Undo | Command::Redo) {
+                    self.drop_doubles()?;
+                }
                 self.grouped = matches!(cmd, Command::BeginUndoGroup);
                 Ok(vec![])
             }
