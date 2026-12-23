@@ -181,7 +181,8 @@ export function autosave(editor: Editor) {
         await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png, live: editor.live?.shared() } satisfies Project, id))
         return
       }
-      const files = await store('files')
+      const t = (await db()).transaction(['files', 'projects'], 'readwrite')
+      const files = t.objectStore('files')
       const vv = editor.engine.versionVector()
       const live = editor.live?.shared()
       const whole = !seen || base !== file() || appended >= 100
@@ -189,9 +190,9 @@ export function autosave(editor: Editor) {
         files.put({ bytes: editor.engine.updates(new Uint8Array()), name, handle, dirty: editor.dirty } satisfies Saved, id)
         files.delete(updates(id))
       } else files.put(editor.engine.updates(seen!), [id, appended + 1])
-      files.transaction.commit()
-      await finished(files.transaction)
-      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png, live } satisfies Project, id))
+      t.objectStore('projects').put({ id, name, at: Date.now(), thumb: png, live } satisfies Project, id)
+      t.commit()
+      await finished(t)
       appended = whole ? 0 : appended + 1
       base = file()
       seen = vv
