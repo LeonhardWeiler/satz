@@ -42,7 +42,7 @@
           ];
           PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers.override {
             withChromium = false;
-            withFirefox = false;
+            withFirefox = true;
             withWebkit = false;
           };
           PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";

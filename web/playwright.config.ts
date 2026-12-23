@@ -27,6 +27,8 @@ function shard(spec: string) {
   return mine
 }
 
+const mine = process.env.SHARD ? shard(process.env.SHARD) : null
+
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
@@ -37,7 +39,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: url, colorScheme: 'dark', serviceWorkers: 'block', trace: 'retain-on-first-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
-    { name: 'chromium', use: chrome(['--disable-gpu', '--disable-gpu-compositing']), testIgnore: 'perf.spec.ts', ...(process.env.SHARD && { testMatch: shard(process.env.SHARD) }) },
+    { name: 'chromium', use: chrome(['--disable-gpu', '--disable-gpu-compositing']), testIgnore: 'perf.spec.ts', ...(mine && { testMatch: mine }) },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: { env } }, testMatch: ['file.spec.ts', 'offline.spec.ts', 'start.spec.ts', 'webgl.spec.ts'].filter((f) => !mine || mine.includes(f)) },
     { name: 'perf', use: chrome([]), testMatch: 'perf.spec.ts', timeout: 600_000 },
   ],
   webServer: {
