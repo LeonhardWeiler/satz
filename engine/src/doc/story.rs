@@ -167,7 +167,7 @@ pub(super) fn set_from(
     (placed.shifted(-(start as isize), -(k as isize)), rest)
 }
 
-fn part(story: &Story, b: Range<usize>, u: [usize; 2]) -> Story {
+pub(super) fn part(story: &Story, b: Range<usize>, u: [usize; 2]) -> Story {
     let k = span_at(&story.spans, u[0]);
     let mut start: usize = story.spans[..k].iter().map(|s| s.len).sum();
     let mut spans = Vec::new();
@@ -899,7 +899,7 @@ impl Doc {
     pub(super) fn replace_all(&self, ranges: &[Caret], text: &str) -> Res<Vec<String>> {
         let mut edits = Vec::new();
         for c in ranges {
-            let n = self.node(&c.id)?;
+            let n = self.story(self.node(&c.id)?);
             let [a, b] = c.range;
             check_range(&self.text(n)?, c.range)?;
             edits.push((n, a, b, &c.id));
@@ -1792,6 +1792,22 @@ mod tests {
         assert_eq!(content(&d), "a dog and a dog");
         d.apply(Command::Undo).unwrap();
         assert_eq!(content(&d), "a cat and a cat");
+    }
+
+    #[test]
+    fn replace_all_checks_ranges_of_one_story_named_by_different_frames() {
+        let (mut d, p) = empty();
+        let [a, b] = [0.0, 100.0].map(|x| fixed_text(&mut d, &p, [x, 0.0, 50.0, 50.0]));
+        set_text(&mut d, &a, "a cat");
+        thread(&mut d, &a, &b).unwrap();
+        let all = |[a, b]: [(&String, [usize; 2]); 2]| Command::ReplaceAll {
+            ranges: [a, b].map(|(id, range)| Caret { id: id.clone(), range }).to_vec(),
+            text: String::new(),
+        };
+        let overlap = d.apply(all([(&a, [0, 5]), (&b, [2, 5])])).err();
+        assert_eq!(overlap, Some(Error::RangeOutsideText));
+        d.apply(all([(&b, [0, 1]), (&a, [2, 5])])).unwrap();
+        assert_eq!(d.text(d.node(&a).unwrap()).unwrap().to_string(), " ");
     }
 
     #[test]
