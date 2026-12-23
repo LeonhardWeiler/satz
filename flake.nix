@@ -19,7 +19,7 @@
         };
         rust = pkgs.rust-bin.stable.latest.minimal.override {
           extensions = [ "clippy" "rustfmt" "rust-src" "rust-analyzer" ];
-          targets = [ "wasm32-unknown-unknown" ];
+          targets = [ "wasm32-unknown-unknown" "x86_64-unknown-linux-musl" ];
         };
         rustc-wrapper = pkgs.writeShellScript "rustc-wrapper" ''
           if [ -d "''${OUT_DIR-}" ]; then

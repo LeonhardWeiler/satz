@@ -6,8 +6,8 @@ case $stage in all|build|rust|web|e2e|shots) ;; *) echo "unknown stage: $stage (
 run() { [ "$stage" = all ] || [ "$stage" = "$1" ] || { [ "$stage" = build ] && [ "$1" != e2e ] && [ "$1" != shots ]; }; }
 if run rust; then
   export CARGO_BUILD_WARNINGS=deny
-  ! grep -rnE '(^|[^:\\])//|(^|[[:space:];{}(),])/\*' engine/src web/src web/e2e web/lint web/shots web/*.ts web/*.js --include=*.rs --include=*.ts --include=*.tsx --include=*.js --include=*.css --exclude-dir=engine --exclude-dir=engine-io || { echo "comments are not allowed" >&2; exit 1; }
-  ! grep -nE '(^|\s)#(\s|$)' check flake.nix Cargo.toml engine/Cargo.toml .github/workflows/*.yml || { echo "comments are not allowed" >&2; exit 1; }
+  ! grep -rnE '(^|[^:\\])//|(^|[[:space:];{}(),])/\*' engine/src relay/src web/src web/e2e web/lint web/shots web/*.ts web/*.js --include=*.rs --include=*.ts --include=*.tsx --include=*.js --include=*.css --exclude-dir=engine --exclude-dir=engine-io || { echo "comments are not allowed" >&2; exit 1; }
+  ! grep -nE '(^|\s)#(\s|$)' check flake.nix Cargo.toml engine/Cargo.toml relay/Cargo.toml .github/workflows/*.yml || { echo "comments are not allowed" >&2; exit 1; }
   cargo fmt --check
   cargo clippy --all-targets
   cargo clippy -p engine --no-default-features
@@ -15,9 +15,11 @@ if run rust; then
   cargo test
   cargo test --profile fuzz --lib fuzz
   cargo deny check -D warnings bans
+  (cd relay && cargo fmt --check && cargo clippy --all-targets && cargo test)
 fi
 wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
 if run web; then
+  (cd relay && cargo build --release --target x86_64-unknown-linux-musl)
   key=$(wasm_key)
   wasm=${XDG_CACHE_HOME:-$HOME/.cache}/satz/wasm-$key.tar
   if [ -f "$wasm" ]; then

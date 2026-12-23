@@ -29,8 +29,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
+            relay/target
             ~/.cache/satz
-          key: cargo-rust-${{ hashFiles('Cargo.lock', 'flake.lock', '**/Cargo.toml') }}
+          key: cargo-rust-${{ hashFiles('**/Cargo.lock', 'flake.lock', '**/Cargo.toml') }}
       - run: nix develop .#rust -c ./check rust
 
   build:
@@ -47,14 +48,19 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
+            relay/target
             ~/.cache/satz
-          key: cargo-web-${{ hashFiles('Cargo.lock', 'flake.lock', '**/Cargo.toml') }}-${{ hashFiles('check', '.cargo/**', 'flake.nix', 'engine/**', 'examples/**') }}
-          restore-keys: cargo-web-${{ hashFiles('Cargo.lock', 'flake.lock', '**/Cargo.toml') }}-
+          key: cargo-web-${{ hashFiles('**/Cargo.lock', 'flake.lock', '**/Cargo.toml') }}-${{ hashFiles('check', '.cargo/**', 'flake.nix', 'engine/**', 'examples/**') }}
+          restore-keys: cargo-web-${{ hashFiles('**/Cargo.lock', 'flake.lock', '**/Cargo.toml') }}-
       - run: nix develop .#web -c ./check web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dist
           path: web/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: relay
+          path: relay/target/x86_64-unknown-linux-musl/release/relay
 
   e2e:
     name: ${{ matrix.stage }} (${{ matrix.shard }})
@@ -103,10 +109,16 @@ jobs:
         with:
           name: dist
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: relay
+          path: relay
       - run: |
           tar -C dist -czf dist.tar.gz .
+          chmod +x relay/relay
+          tar -czf relay.tar.gz relay
           gh release view dist >/dev/null || gh release create dist --prerelease --title dist --notes 'web/dist of main, served by https://satz.coprime.tech'
-          gh release upload dist dist.tar.gz --clobber
+          gh release upload dist dist.tar.gz relay.tar.gz --clobber
           curl --fail-with-body --silent --show-error --output /dev/null \
             --form-string "token=$GITLAB_TRIGGER_TOKEN" --form-string ref=main \
             --form-string "variables[SATZ_REVISION]=$GITHUB_SHA" \
