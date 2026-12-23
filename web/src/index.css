@@ -36,6 +36,13 @@
   --edge: color-mix(in srgb, var(--fg) 18%, var(--bg));
   --scrim: rgb(0 0 0 / 0.6);
   --magenta: #cc2f83;
+  --who-0: #c92a2a;
+  --who-1: #0b7285;
+  --who-2: #6741d9;
+  --who-3: #a04b00;
+  --who-4: #26793a;
+  --who-5: #a61e75;
+  --on-who: #fff;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 120ms;
   --open: 160ms;

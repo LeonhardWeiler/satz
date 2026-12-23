@@ -80,6 +80,7 @@ titles are enforced by `web/src/design.test.ts` and `web/src/commands.test.ts`; 
   `--input` fields, `--border` separators and resting outlines, `--edge` hover outlines and
   floating surfaces. The accent is the text colour: focus, checked controls, primary action,
   the current page; text on it is `--bg`. `--good`, `--warn`, `--bad` carry meaning only.
+  `--who-*` mark the other people in a shared project, nothing else.
   `--select` blue is the canvas selection, apart from the cyan guides, magenta snaps and red grid.
 - Floating surfaces have a 1 px `--edge` border and `--shadow-pop` (menus, popovers,
   tooltips, bars) or `--shadow-dialog` (dialogs, palette). Focus rings are inset, outside

@@ -28,6 +28,10 @@
   flex: 0 0 64px;
 }
 
+.share-row > .field {
+  flex: 1;
+}
+
 .share-link {
   display: flex;
   flex: 1;

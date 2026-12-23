@@ -1,8 +1,12 @@
 import type { Editor } from './editor'
 import { ask, begin, openProject, projects } from './file'
+import { own, read } from './presence'
+import { settings, subscribeSettings } from './settings'
 
-const [HELLO, UPDATE, SNAPSHOT, CAUGHT_UP, SAVED, , , GONE, REFUSED] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+const [HELLO, UPDATE, SNAPSHOT, CAUGHT_UP, SAVED, PRESENCE, LEFT, GONE, REFUSED] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 const HEAD = 9
+const PEER = 5
+const BLINK = 60
 const PACE = 100
 const MAX = 60 << 20
 const TAIL = 256 << 10
@@ -85,6 +89,8 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
   let whole = 0
   let tail = 0
   let named = create ? '' : editor.file.name
+  let shown = ''
+  let blink: ReturnType<typeof setTimeout> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let outbox = Promise.resolve()
@@ -145,8 +151,20 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
     seq = news.at(-1)!.seq
     settle()
   }
+  const appear = () => {
+    blink = undefined
+    if (!caughtUp) return
+    const me = JSON.stringify(own(editor))
+    if (me + settings.name === shown) return
+    shown = me + settings.name
+    post(PRESENCE, settings.name, utf8.encode(me))
+  }
+  const move = () => {
+    if (editor.others.size) blink ??= setTimeout(appear, BLINK)
+  }
   const watch = () => {
     if (editor.project !== project) return live.end()
+    move()
     apply()
     timer ??= setTimeout(flush, PACE)
   }
@@ -174,6 +192,8 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
       for (const { name, data } of unsaved) post(UPDATE, name, data)
       show('live')
       flush()
+      shown = ''
+      appear()
     } else if (kind === SAVED) {
       create = false
       tail += unsaved.shift()?.data.length ?? 0
@@ -181,6 +201,20 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
       else seq = numberIn(f)
       settle()
       compact()
+    } else if (kind === PRESENCE || kind === LEFT) {
+      const peer = new DataView(f.buffer).getUint32(1, true)
+      const other =
+        kind === PRESENCE &&
+        (await unseal(k.key, kind, f.subarray(PEER))
+          .then(({ name, data }) => read(name, new TextDecoder().decode(data)))
+          .catch(() => null))
+      if (other === null) return
+      const others = new Map(editor.others)
+      if (other && !others.has(peer)) shown = ''
+      if (other) others.set(peer, other)
+      else others.delete(peer)
+      editor.meet(others)
+      if (!shown) appear()
     } else if (kind === GONE) {
       live.end()
       editor.say('This project is no longer shared. You keep your copy.')
@@ -190,6 +224,7 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
     if (ended) return
     if (editor.live?.state !== 'offline') console.warn(`Sharing: ${e.message}`)
     caughtUp = false
+    if (editor.others.size) editor.meet(new Map())
     show('offline')
     clearTimeout(retry)
     retry = setTimeout(open, wait)
@@ -211,9 +246,13 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
       ended = true
       clearTimeout(timer)
       clearTimeout(retry)
+      clearTimeout(blink)
       off()
+      offSettings()
       removeEventListener('online', online)
+      removeEventListener('pointermove', move)
       socket.close()
+      editor.meet(new Map())
       editor.set({ live: null })
     },
     remove: () => {
@@ -221,7 +260,9 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
     },
   }
   const off = editor.subscribe(watch)
+  const offSettings = subscribeSettings(move)
   addEventListener('online', online)
+  addEventListener('pointermove', move)
   open()
   editor.set({ live })
 }
@@ -281,6 +322,7 @@ export async function follow(editor: Editor, hash: string) {
     editor.engine.goLive(new Uint8Array())
     editor.receive(updates)
     connect(editor, editor.project!, { secret, id: k.id, seq: all.at(-1)!.seq, known: editor.engine.shared() }, k, false)
+    if (!settings.name) editor.say('The others see you as Guest.', { label: 'Enter your name', run: () => editor.set({ dialog: 'share' }) })
   } catch (e) {
     editor.fail(`Could not open the shared project: ${(e as Error).message}.`)
   }
