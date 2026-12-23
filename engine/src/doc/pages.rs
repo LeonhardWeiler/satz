@@ -1636,4 +1636,19 @@ mod tests {
         use_master(&mut d, &last, Some(&m)).unwrap();
         assert_eq!(run_texts(&d.render(&last)), ["Page12"]);
     }
+
+    #[test]
+    fn a_master_text_draws_what_fits_with_the_number_of_the_page() {
+        let (mut d, p) = empty();
+        let m = add_master(&mut d);
+        d.apply(Command::SetMaster { id: m.clone(), name: "WWW-Wide".into() }).unwrap();
+        let t = fixed_text(&mut d, &m, [0.0, 0.0, 40.0, 60.0]);
+        set_text(
+            &mut d,
+            &t,
+            &["a", "b", "c", "d"].map(|c| format!("{} {c}", text::PAGE_NUMBER)).join("\n"),
+        );
+        use_master(&mut d, &p, Some(&m)).unwrap();
+        assert_eq!(run_texts(&d.render(&p)), ["1a", "1b", "1c"]);
+    }
 }

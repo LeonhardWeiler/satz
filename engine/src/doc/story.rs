@@ -167,7 +167,7 @@ pub(super) fn set_from(
     (placed.shifted(-(start as isize), -(k as isize)), rest)
 }
 
-fn part(story: &Story, b: Range<usize>, u: [usize; 2]) -> Story {
+pub(super) fn part(story: &Story, b: Range<usize>, u: [usize; 2]) -> Story {
     let k = span_at(&story.spans, u[0]);
     let mut start: usize = story.spans[..k].iter().map(|s| s.len).sum();
     let mut spans = Vec::new();

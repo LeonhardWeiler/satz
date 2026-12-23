@@ -566,8 +566,8 @@ pub(super) fn renumber(nodes: &mut [Rc<Node>], number: &str, flows: &HashMap<Tre
             Kind::Text { content, frame, next, placed, .. } => {
                 let (story, from) =
                     match TreeID::try_from(n.id.as_str()).ok().and_then(|id| flows.get(&id)) {
-                        Some(f) => (&*f.story, f.start),
-                        None => (&**content, 0),
+                        Some(f) => (f.story.clone(), f.start),
+                        None => (content.clone(), 0),
                     };
                 frame.number = number.into();
                 if vertical == Size::Hug && next.is_none() {
@@ -580,7 +580,11 @@ pub(super) fn renumber(nodes: &mut [Rc<Node>], number: &str, flows: &HashMap<Tre
                     n.h = h.into();
                 }
                 let bounds = [n.x, n.y, n.w, n.h].map(|v| v as f32);
-                *placed = Rc::new(set_from(&story.text, &story.spans, bounds, frame, from).0);
+                let (set, rest) = set_from(&story.text, &story.spans, bounds, frame, from);
+                let end = rest.unwrap_or(story.text.len());
+                *content =
+                    Rc::new(part(&story, from..end, [from, end].map(|b| utf16_of(&story.text, b))));
+                *placed = Rc::new(set);
             }
             Kind::Group { children } | Kind::Frame { children, .. } => {
                 renumber(children, number, flows);

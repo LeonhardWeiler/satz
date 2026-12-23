@@ -101,16 +101,15 @@ impl Doc {
         let d = Doc::with(LoroDoc::new());
         let page = d.tree.create(None).unwrap();
         d.meta(page).insert(KIND, NodeKind::Page.as_str()).unwrap();
-        for name in ["swatches", "collections", "variables"] {
-            for v in self.list::<serde_json::Value>(name) {
-                d.put(name, None, v).unwrap();
-            }
-        }
         let mut pasted = Vec::new();
         for (i, (clip, _)) in self.clipboard.iter().enumerate() {
             pasted.push((clip, d.paste(clip, page.into(), i).unwrap()));
         }
         d.rethread(&pasted).unwrap();
+        d.keep_used(self.clipped.clone()).unwrap();
+        for s in d.list::<TextStyle>("textStyles") {
+            d.delete_text_style(&s.id).unwrap();
+        }
         d.recolor(|c, s| {
             matches!(c, Color::Swatch { .. } | Color::Variable { .. }).then(|| c.resolve(s))
         })
@@ -153,6 +152,7 @@ impl Doc {
             row = row.max(height + PAGE_GAP);
         }
         self.clipboard = clips;
+        self.clipped = d.palette_entries();
         Ok(())
     }
 
@@ -193,6 +193,7 @@ impl Doc {
             .into_iter()
             .map(|id| (self.clip(id), self.beside(id).ok().and_then(|(p, _)| parent_node(p))))
             .collect();
+        self.clipped = self.palette_entries();
         Ok(vec![])
     }
 
@@ -234,6 +235,7 @@ impl Doc {
             pasted.push((clip, copy));
         }
         self.rethread(&pasted)?;
+        self.keep_used(self.clipped.clone())?;
         let copies: Vec<TreeID> = pasted.iter().map(|p| p.1).collect();
         if let Some(Caret { id, range }) = into {
             self.edit_text(&id, range, "")?;
@@ -596,6 +598,37 @@ mod tests {
             let n = c.children(c.pages()[0])[0];
             c.meta(n).insert(k, v).unwrap();
             assert_eq!(b.take_clip(&c.save()).err(), Some(e), "{k}");
+        }
+    }
+
+    #[test]
+    fn pasted_layers_bring_back_the_swatches_and_styles_deleted_since_the_copy() {
+        let (mut d, p) = empty();
+        let red = swatch(&mut d, "Red", process(0.0, 1.0, 1.0, 0.0), false).unwrap();
+        let unused = swatch(&mut d, "Grey", process(0.0, 0.0, 0.0, 0.5), false).unwrap();
+        let quote = style(&mut d, "Quote", 20.0);
+        let t = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 50.0, 50.0]);
+        let props = Props { fills: Some(vec![Fill::solid(bound(&red, 1.0))]), ..Props::default() };
+        d.apply(Command::Set { id: t.clone(), props }).unwrap();
+        d.apply(Command::Toc { id: t.clone(), styles: vec![quote.clone()] }).unwrap();
+        d.apply(Command::Copy { ids: vec![t] }).unwrap();
+        let file = d.save();
+        for id in [&red, &unused] {
+            d.apply(Command::DeleteSwatch { id: id.clone() }).unwrap();
+        }
+        d.apply(Command::DeleteTextStyle { id: quote.clone() }).unwrap();
+        let (mut placed, _) = empty();
+        placed.take_clip(&file).unwrap();
+        let (mut other, _) = empty();
+        other.take_clip(&d.clip_out()).unwrap();
+        for (d, known) in [(&mut d, true), (&mut placed, true), (&mut other, false)] {
+            paste(d, None, None).unwrap();
+            d.check_refs();
+            let s = d.snapshot();
+            let swatches: Vec<_> = s.palette.swatches.iter().map(|s| &s.id).collect();
+            let styles: Vec<_> = s.palette.text_styles.iter().map(|s| &s.id).collect();
+            let want = |id| if known { vec![id] } else { vec![] };
+            assert_eq!((swatches, styles), (want(&red), want(&quote)));
         }
     }
 
