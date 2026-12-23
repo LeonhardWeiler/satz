@@ -15,5 +15,5 @@ export default defineConfig({
       { name: `${scheme} audit`, use, testMatch: 'audit.spec.ts', timeout: 180_000 },
     ]
   }),
-  webServer: { ...base.webServer!, cwd: '..' },
+  webServer: [base.webServer!].flat().map((s) => ({ ...s, cwd: '..' })),
 })

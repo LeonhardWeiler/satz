@@ -1,0 +1,35 @@
+.share-dialog[open] {
+  width: min(440px, 92vw);
+}
+
+.share-dialog header,
+.share-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.share-dialog h2 {
+  margin: 0;
+}
+
+.share-dialog p {
+  margin: 12px 0 16px;
+}
+
+.share-dialog .share-link {
+  margin-bottom: 16px;
+}
+
+.share-link input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0 8px;
+  color: inherit;
+  font: inherit;
+}
+
+.share-dialog [role='status'] {
+  color: var(--muted);
+}

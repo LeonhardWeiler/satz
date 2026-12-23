@@ -5,6 +5,7 @@ import { App } from './App'
 import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
 import { openProject, show, storedFonts, takeOver, upgrade, warm } from './file'
+import { follow, isLink } from './live'
 import { followBrowser } from './settings'
 import { shades } from './shade'
 
@@ -61,8 +62,13 @@ try {
     editor.set({ autosaves: false })
     editor.fail('Satz is open in another tab. This tab does not autosave; save the file with Ctrl+S.')
   }
-  const id = location.hash.slice(1)
-  if (id) await openProject(editor, id)
+  const arrive = async () => {
+    const id = location.hash.slice(1)
+    if (isLink(location.hash)) await follow(editor, location.hash)
+    else if (id && id !== editor.project) await openProject(editor, id)
+  }
+  await arrive()
+  addEventListener('hashchange', () => void arrive())
   if (!alone)
     void navigator.locks.request('satz', async () => {
       await takeOver(editor)

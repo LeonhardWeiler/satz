@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react'
 
 const base = '/'
 const CHUNK_BUDGET = 600
+const LIVE = { '/live': { target: `ws://127.0.0.1:${process.env.RELAY ?? 4180}`, ws: true } }
+
 const LICENSES = 'licenses.txt'
 const MEDIA = 'A media query goes through media.ts.'
 const GLOBALS: Record<string, string> = {
@@ -84,7 +86,8 @@ export default defineConfig({
     license: { fileName: LICENSES },
     chunkSizeWarningLimit: CHUNK_BUDGET,
   },
-  server: { fs: { allow: ['..'] } },
+  server: { fs: { allow: ['..'] }, proxy: LIVE },
+  preview: { proxy: LIVE },
   fmt: { printWidth: 250, semi: false, singleQuote: true, ignorePatterns: ['dist', 'src/engine', 'src/engine-io', 'src/types.ts', 'src/testdata', 'test-results', 'playwright-report', 'pnpm-lock.yaml'] },
   test: { include: ['src/**/*.test.ts', 'lint/*.test.ts'], execArgv: ['--js-base-64'] },
   lint: {

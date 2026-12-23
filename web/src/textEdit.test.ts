@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test'
 import type { Editor } from './editor'
 import type { Command, Typeface } from './model'
-import { format, lorem } from './textEdit'
+import { carried, format, lorem } from './textEdit'
 
 test('lorem before the caret becomes that many words of lorem ipsum, ten without a count and at least one', () => {
   expect(lorem('Hi lorem3')).toEqual({ length: 6, text: 'Lorem ipsum dolor.' })
@@ -111,4 +111,14 @@ test.each([
   ],
 ] as const)('%s', (_, key, runs, range, out) => {
   expect(press(key, runs as unknown as [number, string][], range as unknown as [number, number] | undefined)).toEqual(out)
+})
+
+test.each([
+  ['inserted before the caret', 'one two', 'and one two', 4, 8],
+  ['inserted after it', 'one two', 'one two six', 4, 4],
+  ['cut before it', 'one two', 'two', 5, 1],
+  ['cut around it', 'one two six', 'one six', 6, 4],
+  ['unchanged', 'one', 'one', 2, 2],
+])('the caret stays at its place in a text that others change: %s', (_, before, after, at, to) => {
+  expect(carried(before, after, { anchor: at, focus: at })).toEqual({ anchor: to, focus: to })
 })

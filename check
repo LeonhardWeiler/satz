@@ -61,7 +61,8 @@ if run e2e || run shots; then
     [ "$(cat src/engine/key 2>/dev/null)" = "$(cd .. && wasm_key)" ] || { echo "web/dist is older than the sources and the engine changed since its wasm was built; run ./check build first" >&2; exit 1; }
     pnpm build
   fi
-  export PORT=${PORT:-$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})")}
+  free() { node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})"; }
+  export PORT=${PORT:-$(free)} RELAY=${RELAY:-$(free)}
   if run e2e; then pnpm e2e "${@:2}"; fi
   if run shots; then pnpm e2e -c shots --project=light --project='light audit' ${SHARD:+--shard="$SHARD"} "${@:2}"; fi
 fi

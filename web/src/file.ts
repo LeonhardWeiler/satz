@@ -4,6 +4,7 @@ import { firstPage, UNTITLED, type Editor } from './editor'
 import type { Typeface } from './model'
 import { PT_PER_IN, type Snapshot } from './types'
 import type { Out, Preview, Replies, Reply, Request, Task } from './exportProtocol'
+import { resume, type Shared } from './live'
 
 export type Handle = FileSystemFileHandle & {
   queryPermission(o: { mode: 'read' }): Promise<PermissionState>
@@ -11,7 +12,7 @@ export type Handle = FileSystemFileHandle & {
   move?(name: string): Promise<void>
 }
 type Saved = { bytes: Uint8Array; name: string; handle: Handle | null; dirty: boolean }
-export type Project = { id: string; name: string; at: number; thumb?: Uint8Array | undefined }
+export type Project = { id: string; name: string; at: number; thumb?: Uint8Array | undefined; live?: Shared | undefined }
 
 type Types = { description: string; accept: Record<string, string[]> }[]
 const TYPES = [{ description: 'Satz document', accept: { 'application/x-satz': ['.satz'] } }]
@@ -122,6 +123,8 @@ export async function openProject(editor: Editor, id: string) {
     return editor.fail(`Could not open ${saved.name}: ${(e as Error).message}.`)
   }
   show(editor, id)
+  const live = (await result<Project | undefined>((await store('projects')).get(id)))?.live
+  if (live) await resume(editor, live)
   await findGranted(editor)
 }
 
@@ -139,9 +142,9 @@ export async function takeOver(editor: Editor) {
   }
 }
 
-export async function begin(editor: Editor, bytes: Uint8Array, file = UNTITLED) {
+export async function begin(editor: Editor, bytes: Uint8Array, file = UNTITLED, updates: Uint8Array[] = []) {
   await flush()
-  editor.load(bytes, file)
+  editor.load(bytes, file, false, updates)
   show(editor, crypto.randomUUID())
 }
 
@@ -151,9 +154,9 @@ export function cover(engine: Editor['engine'], snapshot: Snapshot) {
 }
 
 export function autosave(editor: Editor) {
-  const file = () => `${editor.project} ${editor.dirty} ${editor.file.name}`
+  const file = () => `${editor.project} ${editor.dirty} ${editor.file.name} ${editor.live?.link}`
   const state = () => editor.engine.version() + file()
-  let last = state()
+  let last = editor.live ? '' : state()
   let timer = 0
   let seen: Uint8Array | undefined
   let base = ''
@@ -171,11 +174,12 @@ export function autosave(editor: Editor) {
       if (thumb?.id !== id || redraw) thumb = { id, state: now, png: cover(editor.engine, editor.snapshot) }
       const png = thumb.png
       if (now === last) {
-        await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png } satisfies Project, id))
+        await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png, live: editor.live?.shared() } satisfies Project, id))
         return
       }
       const files = await store('files')
       const vv = editor.engine.versionVector()
+      const live = editor.live?.shared()
       const whole = !seen || base !== file() || appended >= 100
       if (whole) {
         files.put({ bytes: editor.engine.updates(new Uint8Array()), name, handle, dirty: editor.dirty } satisfies Saved, id)
@@ -183,7 +187,7 @@ export function autosave(editor: Editor) {
       } else files.put(editor.engine.updates(seen!), [id, appended + 1])
       files.transaction.commit()
       await finished(files.transaction)
-      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png } satisfies Project, id))
+      await result((await store('projects')).put({ id, name, at: Date.now(), thumb: png, live } satisfies Project, id))
       appended = whole ? 0 : appended + 1
       base = file()
       seen = vv

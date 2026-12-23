@@ -14,3 +14,8 @@ and passes new ones on.
 - **A deleted project stays deleted.** A client creates a project only when it is shared, never
   on a reconnect.
 - A project nobody opened for 90 days is deleted.
+
+The first frame a client sends or stores is a snapshot, because a document opened from a `.satz`
+has no history to send as updates. Every update carries the file's name in its encrypted part.
+A client sends only its own edits: what it lays out after someone else's edit waits until it
+edits itself, or browsers that measure a text differently would answer each other forever.

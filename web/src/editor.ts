@@ -3,20 +3,21 @@ import { Engine } from './engine/engine'
 import { textSizing, type Command, type Props, type Container, type Modes, type Node, type Page, type Palette, type Resizing, type Scope, type Sheet, type Snapshot, type TextNode, type Typeface, type Version } from './model'
 import type { Previewed } from './exportProtocol'
 import type { Handle } from './file'
+import type { Live } from './live'
 import { patterns } from './hyph'
 import { penPath, type Anchor } from './pen'
 import type { Box } from './renderer'
 import { isCell } from './cells'
 import { index, type Entry } from './select'
 import { contours, toPath, type At, type Contour } from './vector'
-import type { Editing } from './textEdit'
+import { carried, type Editing } from './textEdit'
 import type { Format } from './Preflight'
 import { matches, NO_QUERY, type Match, type Query } from './find'
 
 export type Shape = 'rect' | 'line' | 'ellipse' | 'polygon' | 'star'
 export type Tool = 'move' | 'frame' | 'text' | 'pen' | 'eyedropper' | 'table' | Shape
 export type Pen = { id: string; anchors: Anchor[] }
-export type Dialog = 'palette' | 'help' | 'settings' | 'history' | 'glyphs'
+export type Dialog = 'palette' | 'help' | 'settings' | 'history' | 'glyphs' | 'share'
 export type Menu = { x: number; y: number; sub?: 'transform' | 'table' | 'zoom' }
 export type Viewport = { fit(): void; fitSelection(): void; zoomTo(zoom: number): void; zoomBy(factor: number): void }
 export const SHOWN = { left: false, right: false, leftNarrow: true, rightNarrow: true, ui: false, rulers: false }
@@ -175,6 +176,7 @@ export class Editor {
   readonly pointerInk: number | null = null
   readonly file = UNTITLED
   readonly project: string | null = null
+  readonly live: Live | null = null
   readonly home: boolean = false
   readonly dirty: boolean = false
   readonly status: ReactNode = ''
@@ -221,6 +223,7 @@ export class Editor {
   }
 
   load(bytes: Uint8Array, file = UNTITLED, dirty = false, updates: Uint8Array[] = []) {
+    this.live?.end()
     this.engine.load(bytes, updates)
     Object.assign(this, {
       selection: [],
@@ -255,6 +258,19 @@ export class Editor {
   merge(bytes: Uint8Array, updates: Uint8Array[], file: Editor['file'], dirty: boolean) {
     if (this.version) this.preview(null)
     if (!this.change(() => this.engine.merge(bytes, updates))) this.saved(file, dirty ? '' : this.engine.version())
+  }
+
+  receive(updates: Uint8Array[], name = this.file.name) {
+    const e = this.editing
+    const text = () => {
+      const n = e && this.nodes.get(e.id)?.node
+      return n?.kind === 'text' ? this.storyOf(n).text : ''
+    }
+    const before = text()
+    if (updates.length) this.change(() => this.engine.receive(updates))
+    if (e && this.w.editing) this.w.editing = { ...e, ...carried(before, text(), e) }
+    if (name !== this.file.name) this.w.file = { name, handle: null }
+    this.emit()
   }
 
   private resting: ReturnType<typeof setTimeout> | undefined
@@ -560,6 +576,7 @@ export class Editor {
         | 'openStyles'
         | 'home'
         | 'project'
+        | 'live'
         | 'autosaves'
         | 'autosaveFailed'
         | 'clip'

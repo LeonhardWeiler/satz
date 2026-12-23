@@ -32,7 +32,7 @@ const REFUSED: u8 = 8;
 const MAX_MESSAGE: usize = 64 << 20;
 const MAX_PRESENCE: usize = 4 << 10;
 const MAX_PROJECT: u64 = 512 << 20;
-const MAX_TOTAL: u64 = 20 << 30;
+const MAX_TOTAL: u64 = 5 << 30;
 const UNUSED: Duration = Duration::from_hours(90 * 24);
 const PING: Duration = Duration::from_secs(30);
 
@@ -199,7 +199,8 @@ fn handle(project: &Mutex<Project>, me: u32, writes: bool, f: &[u8]) -> io::Resu
         UPDATE => frame(UPDATE, &p.log.append(payload)?.to_le_bytes(), payload),
         SNAPSHOT => {
             let (seq, payload) = payload.split_first_chunk().ok_or(io::ErrorKind::InvalidData)?;
-            return p.log.compact(u64::from_le_bytes(*seq), payload);
+            p.log.compact(u64::from_le_bytes(*seq), payload)?;
+            frame(SNAPSHOT, seq, &[])
         }
         GONE => {
             p.log.delete()?;
