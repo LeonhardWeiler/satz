@@ -223,6 +223,7 @@ export class Editor {
   }
 
   load(bytes: Uint8Array, file = UNTITLED, dirty = false, updates: Uint8Array[] = []) {
+    this.live?.end()
     this.engine.load(bytes, updates)
     Object.assign(this, {
       selection: [],

@@ -42,6 +42,22 @@ test('a shared project is edited by both sides and each undoes its own edits', a
   await expect(layers(page)).toHaveCount(n)
 })
 
+test('opening the link of the open project again leaves one connection', async ({ page }) => {
+  await open(page)
+  let connections = 0
+  page.on('websocket', (s) => {
+    connections++
+    s.on('close', () => connections--)
+  })
+  const link = await share(page)
+  await autosaved(page, false)
+  const again = page.waitForEvent('websocket')
+  await page.evaluate((link) => (location.hash = new URL(link).hash), link)
+  await again
+  await expect(page.getByRole('button', { name: 'Share, Live' })).toBeVisible()
+  await expect.poll(() => connections).toBe(1)
+})
+
 test('edits made offline arrive with the next connection, also after a reload', { annotation: { type: 'errors' } }, async ({ page, browser }) => {
   let online = true
   const sockets: WebSocketRoute[] = []
