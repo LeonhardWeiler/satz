@@ -846,6 +846,7 @@ const PRINT_PPI: f64 = 300.0;
 const IMAGE_ORIGIN: &str = "image";
 
 const LAYOUT_ORIGIN: &str = "layout";
+const FONTS: &str = "fonts";
 
 const SPARES: usize = 64;
 
@@ -1372,7 +1373,8 @@ impl Doc {
         let used = self.used_images();
         let images = self.doc.get_map("images");
         let unused: Vec<_> = images.keys().filter(|h| !used.contains(h.as_str())).collect();
-        let doc = if unused.is_empty() {
+        let fonts = self.doc.get_map(FONTS);
+        let doc = if unused.is_empty() && fonts.is_empty() {
             self.doc.clone()
         } else {
             let doc = self.doc.fork();
@@ -1380,6 +1382,7 @@ impl Doc {
             for h in unused {
                 images.delete(&h).expect("delete");
             }
+            doc.get_map(FONTS).clear().expect("clear");
             doc.commit();
             doc
         };
@@ -1439,6 +1442,7 @@ impl Doc {
     pub fn load(bytes: &[u8]) -> Res<Doc> {
         let d = Doc::read(bytes)?;
         d.register_images()?;
+        d.register_fonts();
         d.finish(vec![], true)?;
         Ok(d)
     }
@@ -1458,6 +1462,7 @@ impl Doc {
         }
         d.version = format!("{:?}", d.doc.oplog_frontiers());
         d.register_images()?;
+        d.register_fonts();
         d.pending.replace(d.pages().into_iter().skip(FIRST_PAGES).collect());
         d.finish(vec![], true)?;
         Ok(d)
@@ -1519,6 +1524,14 @@ impl Doc {
             image::retain(&keep);
         }
         Ok(())
+    }
+
+    pub(super) fn register_fonts(&self) -> bool {
+        let fonts = self.doc.get_map(FONTS).get_value().into_map().unwrap_or_default();
+        text::lend_fonts(fonts.iter().filter_map(|(h, v)| match v {
+            LoroValue::Binary(b) => Some((h, b.as_slice())),
+            _ => None,
+        }))
     }
 
     fn register_images(&self) -> Res<Vec<String>> {
@@ -1630,6 +1643,9 @@ impl Doc {
     fn imported(&mut self) -> Res<()> {
         self.spares.take();
         self.register_images()?;
+        if self.register_fonts() {
+            self.changed.lock().unwrap().take();
+        }
         self.finish(vec![], true)?;
         self.version = format!("{:?}", self.doc.oplog_frontiers());
         Ok(())

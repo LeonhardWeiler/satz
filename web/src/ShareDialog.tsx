@@ -35,6 +35,7 @@ export function ShareDialog({ editor, onClose }: { editor: Editor; onClose: () =
         <>
           {live.edit ? row('Can edit', live.edit) : <p>You see the project live and can make a copy to edit it.</p>}
           {row('Can view', live.view)}
+          {live.edit && <p>Your fonts come with the project and work only in it. Check that their licences allow this.</p>}
           <footer>
             <span role="status" data-live={live.state}>
               {LIVE[live.state]}

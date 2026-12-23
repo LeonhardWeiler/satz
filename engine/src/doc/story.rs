@@ -241,6 +241,7 @@ impl Doc {
 
     pub fn remove_font(&mut self, hash: &str) -> Res<()> {
         text::remove_font(hash);
+        self.register_fonts();
         self.relayout(true)
     }
 

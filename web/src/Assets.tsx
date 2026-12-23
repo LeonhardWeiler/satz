@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { ContextMenu } from './ContextMenu'
 import { Button, Section, SectionLevel } from './controls'
 import { useEditor, type Editor } from './editor'
+import { Icon } from './icons'
 import { addFonts, canFindFonts, findFonts, readLocalFonts, relink, removeFont, useLocalFonts } from './file'
 import { Swatches } from './Swatches'
 import { TextStyles } from './Text'
@@ -13,6 +14,7 @@ import './Assets.css'
 export function Assets({ editor }: { editor: Editor }) {
   const fonts = useEditor(editor, (e) => e.snapshot.fonts)
   const missingFonts = useEditor(editor, (e) => e.snapshot.missingFonts)
+  const lentFonts = useEditor(editor, (e) => e.snapshot.lentFonts)
   const locals = useLocalFonts()
   const [fontMenu, setFontMenu] = useState<DOMRect | null>(null)
   return (
@@ -43,7 +45,13 @@ export function Assets({ editor }: { editor: Editor }) {
                 <span className="swatch-name" title={f.name}>
                   {f.name}
                 </span>
-                <Button variant="icon" label={`Remove ${f.name}`} tip="Remove font" onClick={() => void removeFont(editor, f.hash).catch((e: unknown) => editor.fail(`Could not remove ${f.name}: ${(e as Error).message}.`))} icon="minus" />
+                {lentFonts.includes(f.hash) ? (
+                  <span title="This font belongs to the shared project and works only in it">
+                    <Icon name="people" />
+                  </span>
+                ) : (
+                  <Button variant="icon" label={`Remove ${f.name}`} tip="Remove font" onClick={() => void removeFont(editor, f.hash).catch((e: unknown) => editor.fail(`Could not remove ${f.name}: ${(e as Error).message}.`))} icon="minus" />
+                )}
               </li>
             ))}
             {missingFonts.map(({ font }) => (

@@ -46,6 +46,7 @@ pub struct Typeface {
 thread_local! {
     static FONTS: RefCell<Vec<(Typeface, Rc<[u8]>)>> = RefCell::new(bundled());
     static INSTANCES: RefCell<Vec<(u32, Location)>> = RefCell::default();
+    static LENT: RefCell<Vec<String>> = RefCell::default();
 }
 
 #[cfg(not(feature = "worker"))]
@@ -127,6 +128,52 @@ pub fn typeface(bytes: &[u8]) -> Res<Typeface> {
 }
 
 pub fn add_font(bytes: &[u8]) -> Res<Typeface> {
+    let face = keep_font(bytes)?;
+    LENT.with_borrow_mut(|l| l.retain(|h| *h != face.hash));
+    Ok(face)
+}
+
+pub fn lend_fonts<'a>(fonts: impl Iterator<Item = (&'a String, &'a [u8])>) -> bool {
+    let mut gone = LENT.take();
+    let mut lent = Vec::new();
+    let mut new = false;
+    for (hash, bytes) in fonts {
+        if let Some(i) = gone.iter().position(|h| h == hash) {
+            lent.push(gone.swap_remove(i));
+        } else if !has_font(hash)
+            && let Ok(face) = keep_font(bytes)
+        {
+            new = true;
+            lent.push(face.hash);
+        }
+    }
+    for h in &gone {
+        remove_font(h);
+    }
+    LENT.set(lent);
+    new
+}
+
+pub fn lent_fonts() -> Vec<String> {
+    LENT.with_borrow(Clone::clone)
+}
+
+fn has_font(hash: &str) -> bool {
+    FONTS.with_borrow(|f| f.iter().any(|(t, b)| t.hash == hash && !b.is_empty()))
+}
+
+pub fn own_font(hash: &str) -> Option<Rc<[u8]>> {
+    if LENT.with_borrow(|l| l.iter().any(|h| h == hash)) {
+        return None;
+    }
+    FONTS.with_borrow(|f| {
+        (f.iter().skip(BUNDLED))
+            .find(|(t, b)| t.hash == hash && !b.is_empty())
+            .map(|(_, b)| b.clone())
+    })
+}
+
+fn keep_font(bytes: &[u8]) -> Res<Typeface> {
     let sfnt = match bytes.get(..4) {
         Some(b"wOFF") => wuff::decompress_woff1(bytes),
         Some(b"wOF2") => wuff::decompress_woff2(bytes),
@@ -138,11 +185,9 @@ pub fn add_font(bytes: &[u8]) -> Res<Typeface> {
         (0..FontRef::new(&sfnt).map_or(0, |f| f.maxp().map_or(0, |m| m.num_glyphs()))).collect();
     let all = subsetter::GlyphRemapper::new_from_glyphs_sorted(&glyphs);
     subsetter::subset(&sfnt, 0, &all).map_err(|_| Error::FontDamaged)?;
-    FONTS.with_borrow_mut(|f| {
-        if !f.iter().any(|(t, b)| t.hash == face.hash && !b.is_empty()) {
-            f.push((face.clone(), sfnt.into()));
-        }
-    });
+    if !has_font(&face.hash) {
+        FONTS.with_borrow_mut(|f| f.push((face.clone(), sfnt.into())));
+    }
     Ok(face)
 }
 
