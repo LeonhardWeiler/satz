@@ -260,8 +260,7 @@ impl Doc {
         }
         self.changed.lock().unwrap().take();
         self.invalidate();
-        self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        self.finish(vec![], false).map(drop)
+        self.finish(vec![], true).map(drop)
     }
 
     pub(super) fn frame_lines(&self, n: TreeID) -> Res<(Rc<Story>, Vec<text::Line>)> {
@@ -489,9 +488,13 @@ impl Doc {
     }
 
     pub(super) fn next_of(&self, id: TreeID) -> Option<TreeID> {
+        self.linked(id).filter(|&n| self.prev_of(n) == Some(id))
+    }
+
+    fn linked(&self, id: TreeID) -> Option<TreeID> {
         let v = value(&self.meta(id), NEXT)?.into_string().ok()?;
         let n = self.node(&v).ok()?;
-        (self.kind(n) == Some(NodeKind::Text)).then_some(n)
+        (n != id && self.kind(n) == Some(NodeKind::Text)).then_some(n)
     }
 
     pub(super) fn prev_of(&self, id: TreeID) -> Option<TreeID> {
@@ -505,10 +508,24 @@ impl Doc {
     }
 
     pub(super) fn links(&self) -> HashMap<TreeID, TreeID> {
-        let mut prevs = HashMap::new();
-        for n in self.texts(&self.tree.roots()) {
-            if let Some(x) = self.next_of(n).filter(|&x| x != n) {
+        let mut prevs: HashMap<TreeID, TreeID> = HashMap::new();
+        let mut texts = self.texts(&self.tree.roots());
+        texts.sort_unstable();
+        for &n in &texts {
+            if let Some(x) = self.linked(n) {
                 prevs.entry(x).or_insert(n);
+            }
+        }
+        let mut seen = HashSet::new();
+        for n in texts {
+            let mut at = n;
+            while seen.insert(at)
+                && let Some(&p) = prevs.get(&at)
+            {
+                at = p;
+                if at == n {
+                    prevs.remove(&n);
+                }
             }
         }
         prevs
@@ -522,10 +539,10 @@ impl Doc {
         let kept = nodes.is_some_and(|nodes| {
             nodes.iter().all(|&n| {
                 let shown = self.on_sheet(n);
-                let next = self.next_of(n).filter(|&x| shown && x != n);
+                let next = self.linked(n).filter(|_| shown);
                 let was: Vec<_> = prevs.iter().filter(|e| *e.1 == n).map(|e| *e.0).collect();
                 was == next.into_iter().collect::<Vec<_>>()
-                    && prevs.get(&n).is_none_or(|&p| shown && self.next_of(p) == Some(n))
+                    && prevs.get(&n).is_none_or(|&p| shown && self.linked(p) == Some(n))
             })
         });
         if !kept {
@@ -1069,20 +1086,23 @@ impl Doc {
 
     pub(super) fn delete_text_style(&self, id: &str) -> Res<Vec<String>> {
         let (i, _) = self.find::<TextStyle>("textStyles", id)?;
-        self.each(|n, _| match self.kind(n) {
-            Some(NodeKind::Text) if self.story(n) == n => {
-                let mut toc = self.text_frame_of(n).toc;
-                if toc.iter().any(|s| s == id) {
-                    toc.retain(|s| s != id);
-                    if toc.is_empty() {
-                        self.meta(n).delete(TOC)
-                    } else {
-                        self.meta(n).insert(TOC, loro(&toc)?)
-                    }?;
-                }
-                self.detach(n, None, |s| s == id)
+        self.each(|n, _| {
+            let mut toc: Vec<String> = self.json(n, TOC);
+            if toc.iter().any(|s| s == id) {
+                toc.retain(|s| s != id);
+                if toc.is_empty() {
+                    self.meta(n).delete(TOC)
+                } else {
+                    self.meta(n).insert(TOC, loro(&toc)?)
+                }?;
             }
-            _ => Ok(()),
+            match self.kind(n) {
+                Some(NodeKind::Text) if self.story(n) == n => self.detach(n, None, |s| s == id),
+                _ if value(&self.meta(n), "textStyle") == Some(id.into()) => {
+                    self.meta(n).insert("textStyle", "").map_err(err)
+                }
+                _ => Ok(()),
+            }
         })?;
         for (j, mut s) in self.list::<TextStyle>("textStyles").into_iter().enumerate() {
             if s.grep.iter().any(|g| g.style == id) {
@@ -1232,6 +1252,9 @@ mod tests {
         assert_eq!(crate::hyph::wanted(), [] as [&str; 0]);
         assert_ne!(d.render(&p), before);
         assert_eq!(d.render(&p), Doc::load(&d.save()).unwrap().render(&p));
+        set_text(&mut d, &t, "x");
+        d.apply(Command::Undo).unwrap();
+        assert_eq!(d.own_text(d.node(&t).unwrap()).unwrap().to_string(), words);
     }
 
     #[test]

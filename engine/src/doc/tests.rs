@@ -1820,6 +1820,45 @@ fn a_merged_document_keeps_the_edits_of_both_sides_and_its_undo() {
 }
 
 #[test]
+fn an_undo_after_a_merge_lays_out_what_is_left_and_can_be_redone() {
+    let (mut first, p) = empty();
+    let t = create(&mut first, &p, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
+    set_text(&mut first, &t, "a");
+    let mut second = Doc::open(&first.updates(&[]), &[]).unwrap();
+    edit(&mut first, &t, [1, 1], "\nb").unwrap();
+    edit(&mut second, &t, [0, 0], "c\nd\n").unwrap();
+    first.merge(&second.updates(&[]), &[]).unwrap();
+    let height = |d: &Doc| frames(d, &t)[0][3];
+    for (cmd, lines) in [(Command::Undo, 3.0), (Command::Redo, 4.0), (Command::Undo, 3.0)] {
+        first.apply(cmd).unwrap();
+        assert!(close(height(&first), lines * LEADING), "{}", height(&first));
+    }
+}
+
+#[test]
+fn threads_that_a_merge_joins_into_a_ring_or_a_fork_are_cut_the_same_on_both_sides() {
+    let (mut base, p) = empty();
+    let [a, b, c] = [0.0, 200.0, 400.0].map(|y| fixed_text(&mut base, &p, [0.0, y, 100.0, 100.0]));
+    for (ours, theirs) in [([&a, &b], [&b, &a]), ([&a, &c], [&b, &c])] {
+        let whole = base.updates(&[]);
+        let [mut first, mut second] = [ours, theirs].map(|[from, to]| {
+            let mut d = Doc::open(&whole, &[]).unwrap();
+            thread(&mut d, from, to).unwrap();
+            d
+        });
+        first.merge(&second.updates(&[]), &[]).unwrap();
+        second.merge(&first.updates(&[]), &[]).unwrap();
+        let links = |d: &Doc| {
+            let mut all: Vec<_> = d.links().into_iter().collect();
+            all.sort_unstable();
+            all
+        };
+        assert_eq!((links(&first).len(), links(&first)), (1, links(&second)));
+        assert_eq!(first.flows().len(), 3);
+    }
+}
+
+#[test]
 fn a_merge_keeps_what_one_side_deleted_and_the_other_uses() {
     let (mut first, p) = empty();
     let red = swatch(&mut first, "Red", process(0.0, 1.0, 1.0, 0.0), false).unwrap();

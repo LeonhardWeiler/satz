@@ -67,7 +67,7 @@ impl Doc {
 
     fn fill(&self, n: TreeID, styles: &[String], force: bool) -> Res<bool> {
         let t = self.own_text(n)?;
-        let entries = self.entries(n, styles);
+        let entries = self.entries(styles);
         let tf = self.text_frame_of(n);
         let at = (self.bounds(n)[2] - tf.inset_left - tf.inset_right).max(0.0);
         let text: Vec<_> = entries.iter().map(|(_, e, page)| format!("{e}\t{page}")).collect();
@@ -106,13 +106,13 @@ impl Doc {
         Ok(true)
     }
 
-    fn entries(&self, toc: TreeID, styles: &[String]) -> Vec<(usize, String, String)> {
+    fn entries(&self, styles: &[String]) -> Vec<(usize, String, String)> {
         let flows = self.flows();
         let mut out = Vec::new();
         for page in self.pages() {
             let mut frames = Vec::new();
             self.shown_texts(page, &mut frames);
-            frames.retain(|f| flows.get(f).is_some_and(|f| f.head != toc));
+            frames.retain(|f| flows.get(f).is_some_and(|f| !self.is_toc(f.head)));
             frames.sort_by(|a, b| {
                 let ([ax, ay, ..], [bx, by, ..]) = (self.bounds(*a), self.bounds(*b));
                 ay.total_cmp(&by).then(ax.total_cmp(&bx))
@@ -228,6 +228,29 @@ mod tests {
         assert_eq!(toc_of(&d), ("Second\t1\nIntro\t2".into(), vec![h1.clone()]));
         d.apply(Command::DeleteTextStyle { id: h1 }).unwrap();
         assert_eq!(toc_of(&d).1, Vec::<String>::new());
+    }
+
+    #[test]
+    fn tables_of_contents_leave_each_other_out_and_a_flattened_one_forgets_its_styles() {
+        let (mut d, p) = empty();
+        let h = style(&mut d, "Heading", 18.0);
+        let styled = || TextProps { text_style: Some(h.clone()), ..TextProps::default() };
+        let [a, b, c] = [0.0, 200.0, 400.0].map(|y| {
+            let t = fixed_text(&mut d, &p, [0.0, y, 200.0, 100.0]);
+            set_text(&mut d, &t, "Intro");
+            format(&mut d, &t, None, styled()).unwrap();
+            t
+        });
+        for id in [&a, &b] {
+            d.apply(Command::Toc { id: id.clone(), styles: vec![h.clone()] }).unwrap();
+            format(&mut d, id, None, styled()).unwrap();
+        }
+        let text = |d: &Doc, id: &str| d.own_text(d.node(id).unwrap()).unwrap().to_string();
+        set_text(&mut d, &c, "First");
+        assert_eq!([&a, &b].map(|id| text(&d, id)), ["First\t1", "First\t1"]);
+        d.apply(Command::Flatten { id: a.clone() }).unwrap();
+        let flat = d.meta(d.node(&a).unwrap());
+        assert!(STORY.iter().all(|&k| (k == "fills") == value(&flat, k).is_some()));
     }
 
     #[test]
