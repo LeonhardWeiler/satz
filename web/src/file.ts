@@ -411,10 +411,12 @@ export async function open(editor: Editor) {
   }
 }
 
+let input: HTMLInputElement | undefined
+
 function pick(accept: string, multiple: boolean, picked: (files: File[]) => unknown) {
-  const input = Object.assign(document.createElement('input'), { type: 'file', accept, multiple })
-  input.onchange = () => picked([...(input.files ?? [])])
-  input.click()
+  const chooser = Object.assign((input ??= document.createElement('input')), { type: 'file', accept, multiple, value: '' })
+  chooser.onchange = () => picked([...(chooser.files ?? [])])
+  chooser.click()
 }
 
 async function keep(editor: Editor, bytes: Uint8Array) {

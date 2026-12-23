@@ -315,3 +315,14 @@ test('a figma file opens with a page for each of its frames', async ({ page }) =
   await expect(page).toHaveTitle(/structure\.satz - Satz/)
   await pageCount(page, 2)
 })
+
+test('the input behind a file chooser outlives a garbage collection', async ({ page }) => {
+  await page.evaluate(() => {
+    HTMLInputElement.prototype.click = function () {
+      Object.assign(window, { picking: new WeakRef(this) })
+    }
+  })
+  await page.keyboard.press('Control+o')
+  await page.requestGC()
+  expect(await page.evaluate(() => (window as unknown as { picking: WeakRef<HTMLInputElement> }).picking.deref()?.type)).toBe('file')
+})
