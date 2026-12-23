@@ -154,6 +154,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
   const masterList = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const renaming = useEditor(editor, (e) => e.renamingPage)
+  const viewing = useEditor(editor, (e) => e.viewing)
   const setRenaming = (renamingPage: string | null) => editor.set({ renamingPage })
   const [dragging, setDragging] = useState<string[] | null>(null)
   const [drop, setDrop] = useState<{ id: string; before: boolean } | null>(null)
@@ -258,7 +259,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
   const openMenu = (e: MouseEvent, id: string, master: boolean) => {
     e.preventDefault()
     if (!selected.includes(id)) select([id])
-    setMenu({ id, master, x: e.clientX, y: e.clientY })
+    if (!viewing) setMenu({ id, master, x: e.clientX, y: e.clientY })
   }
 
   const onKey = (e: KeyboardEvent, all: string[]) => {
@@ -292,7 +293,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
       title={title}
       data-drop={drop?.id === id ? (drop.before ? 'before' : 'after') : undefined}
       data-dragging={(dragging?.includes(id) && selected.includes(id)) || undefined}
-      draggable
+      draggable={!viewing}
       onClick={(e) => click(e, id)}
       onContextMenu={(e) => openMenu(e, id, vertical)}
       onDragStart={(e) => {
@@ -343,7 +344,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
       <div className="ov-col" onPointerDown={(e) => marquee(e, masterIds, masterList.current)}>
         <header className="ov-head">
           <h2>Masters</h2>
-          <Button variant="icon" label="New master" onClick={() => addMaster(selected.at(-1) ?? current)} icon="plus" />
+          {!viewing && <Button variant="icon" label="New master" onClick={() => addMaster(selected.at(-1) ?? current)} icon="plus" />}
         </header>
         <Listbox
           ref={masterList}
@@ -395,7 +396,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
         <header className="ov-head">
           <h2>Pages</h2>
           <Field label="Columns" unit="" int min={0} max={12} zero="Auto" value={columns} onCommit={(v) => resize({ columns: v })} />
-          <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />
+          {!viewing && <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />}
         </header>
         <div className="ov-col">
           <Listbox

@@ -66,6 +66,13 @@
   white-space: nowrap;
 }
 
+.viewing {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .unkept {
   display: flex;
   flex: none;

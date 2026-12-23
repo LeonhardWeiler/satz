@@ -18,6 +18,7 @@ export function Layers({ editor }: { editor: Editor }) {
   const page = useEditor(editor, (e) => e.page)
   const selection = useEditor(editor, (e) => e.selection)
   const renaming = useEditor(editor, (e) => e.renaming)
+  const viewing = useEditor(editor, (e) => e.viewing)
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const spread = useSettings().layers === 'spread'
   const looked = useEditor(editor, (e) => e.overview && (e.overview.length === 1 ? [...e.snapshot.pages, ...e.snapshot.masters].find((p) => p.id === e.overview![0]) : undefined))
@@ -121,7 +122,7 @@ export function Layers({ editor }: { editor: Editor }) {
             onMouseEnter={() => editor.point({ hover: node.id })}
             data-dragging={dragging.includes(node.id) || undefined}
             data-drop={drop?.id === node.id ? drop.at : undefined}
-            draggable={renaming !== node.id && !isCell(node)}
+            draggable={!viewing && renaming !== node.id && !isCell(node)}
             onDragStart={(e) => {
               const ids = selection.includes(node.id) ? selection.filter((id) => !isCell(editor.nodes.get(id)!.node)) : [node.id]
               e.dataTransfer.effectAllowed = 'move'
@@ -175,26 +176,28 @@ export function Layers({ editor }: { editor: Editor }) {
                 {node.name}
               </Button>
             )}
-            <span className="acts">
-              <Button
-                variant="icon"
-                tabIndex={-1}
-                data-on={node.locked || undefined}
-                label={node.locked ? 'Unlock' : 'Lock'}
-                action="lock"
-                onClick={() => editor.apply({ type: 'set', id: node.id, locked: !node.locked })}
-                icon={node.locked ? 'lock' : 'unlock'}
-              />
-              <Button
-                variant="icon"
-                tabIndex={-1}
-                data-on={node.hidden || undefined}
-                label={node.hidden ? 'Show' : 'Hide'}
-                action="hide"
-                onClick={() => editor.apply({ type: 'set', id: node.id, hidden: !node.hidden })}
-                icon={node.hidden ? 'eyeOff' : 'eye'}
-              />
-            </span>
+            {!viewing && (
+              <span className="acts">
+                <Button
+                  variant="icon"
+                  tabIndex={-1}
+                  data-on={node.locked || undefined}
+                  label={node.locked ? 'Unlock' : 'Lock'}
+                  action="lock"
+                  onClick={() => editor.apply({ type: 'set', id: node.id, locked: !node.locked })}
+                  icon={node.locked ? 'lock' : 'unlock'}
+                />
+                <Button
+                  variant="icon"
+                  tabIndex={-1}
+                  data-on={node.hidden || undefined}
+                  label={node.hidden ? 'Show' : 'Hide'}
+                  action="hide"
+                  onClick={() => editor.apply({ type: 'set', id: node.id, hidden: !node.hidden })}
+                  icon={node.hidden ? 'eyeOff' : 'eye'}
+                />
+              </span>
+            )}
           </div>
           {open && <ul role="group">{rows(node.children, level + 1, flows(node))}</ul>}
         </li>

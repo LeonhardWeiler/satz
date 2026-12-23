@@ -10,6 +10,7 @@ import './Switcher.css'
 export function Switcher({ editor }: { editor: Editor }) {
   const snapshot = useEditor(editor, (e) => e.snapshot)
   const current = useEditor(editor, (e) => e.pageId)
+  const viewing = useEditor(editor, (e) => e.viewing)
   const spread = useSettings().layers === 'spread'
   const master = snapshot.masters.find((m) => m.id === current)
   if (master) {
@@ -41,7 +42,7 @@ export function Switcher({ editor }: { editor: Editor }) {
         <span className="switcher-total">/ {pages.length}</span>
       </span>
       <Button variant="icon" action="nextSpread" disabled={k >= spreads.length - 1} onClick={() => go(k + 1)} icon="chevron" />
-      <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />
+      {!viewing && <Button variant="icon" action="addPage" onClick={() => addPage(editor)} icon="plus" />}
     </nav>
   )
 }

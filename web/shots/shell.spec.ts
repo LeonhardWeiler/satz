@@ -253,15 +253,20 @@ test('version history', async ({ page }) => {
   await shot(page, D, '60 version history', 'Version history (Ctrl+Alt+Z)', [page.getByRole('dialog', { name: 'Version history' })])
 })
 
-test('share dialog', async ({ page }) => {
+test('share dialog', async ({ page, browser }) => {
   await start(page)
   await page.getByRole('button', { name: 'Share' }).click()
   const d = page.getByRole('dialog', { name: 'Share' })
   await shot(page, D, '06 share, not shared', 'Share dialog of a project that is not shared', [d])
-  await d.getByRole('button', { name: 'Create link' }).click()
+  await d.getByRole('button', { name: 'Create links' }).click()
   await expect(d.getByRole('status')).toHaveText('Live')
+  const link = await d.getByRole('textbox', { name: 'Can view' }).inputValue()
   await shot(page, D, '07 share, live', 'Share dialog of a shared project', [d])
   await page.keyboard.press('Escape')
   await rest(page)
   await shot(page, A, '06 shared project', 'Whole app with a shared project')
+  const viewer = await (await browser.newContext({ viewport: page.viewportSize(), deviceScaleFactor: 2 })).newPage()
+  await viewer.goto(link)
+  await viewer.getByRole('button', { name: 'Star', exact: true }).click()
+  await shot(viewer, A, '07 view only', 'Whole app for someone who may only view the project')
 })

@@ -133,6 +133,8 @@ const NODE_FIELDS = [
   ['vector', 'shape'],
 ] as const
 
+const EDITING = new Set(['tool', 'editing', 'vector', 'pen', 'placing', 'threading', 'cropping', 'renaming', 'renamingPage', 'editingSwatch', 'guide'])
+
 export class Editor {
   readonly snapshot: Snapshot
 
@@ -353,11 +355,21 @@ export class Editor {
     if (pages.size === 1 && only && only !== this.pageId) this.w.pageId = only
   }
 
+  get viewing() {
+    return !!this.live && !this.live.edit
+  }
+
+  private refused() {
+    if (this.viewing) this.fail('You can only view this project. Make a copy to edit it.')
+    return this.viewing
+  }
+
   masterOf(page: Page) {
     return this.snapshot.masters.find((m) => m.id === page.master)
   }
 
   apply(cmd: Command): string[] {
+    if (this.refused()) return []
     this.endNudge()
     if (cmd.type === 'undo' || cmd.type === 'redo') {
       this.typing = false
@@ -441,6 +453,7 @@ export class Editor {
   }
 
   setProfile(icc: Uint8Array | null) {
+    if (this.refused()) return
     this.change(() => this.engine.setProfile(icc ?? undefined))
   }
 
@@ -453,6 +466,7 @@ export class Editor {
   }
 
   loadImage(bytes: Uint8Array<ArrayBuffer>, name: string, link = false) {
+    if (this.refused()) return
     const { hash, width, height } = this.change(() => this.engine.addImage(bytes, link ? name : undefined))
     const [w, h] = [(width * PT_PER_IN) / 300, (height * PT_PER_IN) / 300]
     const fit = Math.min(1, this.page.width / w, this.page.height / h)
@@ -583,6 +597,7 @@ export class Editor {
       >
     >,
   ) {
+    if (this.viewing) patch = Object.fromEntries(Object.entries(patch).filter(([k]) => !EDITING.has(k)))
     const leaves = this.editing && patch.selection && !patch.selection.includes(this.editing.id)
     if (this.vector && ((patch.selection && !patch.selection.includes(this.vector.id)) || (patch.tool && patch.tool !== 'move'))) patch = { vector: null, ...patch }
     if (this.cropping && ((patch.selection && !patch.selection.includes(this.cropping)) || (patch.tool && patch.tool !== 'move'))) patch = { cropping: null, ...patch }
@@ -826,7 +841,7 @@ export class Editor {
   }
 
   changeable(nodes = this.selected()): Node[] {
-    return nodes.filter((n) => !n.locked)
+    return this.viewing ? [] : nodes.filter((n) => !n.locked)
   }
 
   movable(): Node[] {

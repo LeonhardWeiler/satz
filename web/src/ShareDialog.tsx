@@ -7,13 +7,24 @@ import './ShareDialog.css'
 
 export function ShareDialog({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const live = useEditor(editor, (e) => e.live)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState('')
   const start = () => void share(editor).catch((e: unknown) => editor.fail(`Could not share: ${(e as Error).message}.`))
   const copy = (link: string) =>
     navigator.clipboard.writeText(link).then(
-      () => setCopied(true),
+      () => setCopied(link),
       (e: unknown) => editor.fail(`Could not copy: ${(e as Error).message}.`),
     )
+  const row = (label: string, link: string) => (
+    <div className="share-row">
+      <span>{label}</span>
+      <div className="share-link">
+        <input className="field" aria-label={label} readOnly value={link} onFocus={(e) => e.target.select()} />
+        <Button variant="secondary" label={`Copy the link: ${label.toLowerCase()}`} onClick={() => void copy(link)}>
+          {copied === link ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+    </div>
+  )
   return (
     <Modal className="ask share-dialog" aria-label="Share" onClose={onClose}>
       <header>
@@ -22,28 +33,25 @@ export function ShareDialog({ editor, onClose }: { editor: Editor; onClose: () =
       </header>
       {live ? (
         <>
-          <p>Everyone with this link edits the project live.</p>
-          <div className="share-link">
-            <input className="field" aria-label="Link to edit" readOnly value={live.link} onFocus={(e) => e.target.select()} />
-            <Button variant="primary" onClick={() => void copy(live.link)}>
-              {copied ? 'Copied' : 'Copy'}
-            </Button>
-          </div>
+          {live.edit ? row('Can edit', live.edit) : <p>You see the project live and can make a copy to edit it.</p>}
+          {row('Can view', live.view)}
           <footer>
             <span role="status" data-live={live.state}>
               {LIVE[live.state]}
             </span>
-            <Button variant="secondary" danger disabled={live.state !== 'live'} onClick={() => void unshare(editor)}>
-              Stop sharing
-            </Button>
+            {live.edit && (
+              <Button variant="secondary" danger disabled={live.state !== 'live'} onClick={() => void unshare(editor)}>
+                Stop sharing
+              </Button>
+            )}
           </footer>
         </>
       ) : (
         <>
-          <p>Sharing gives you a link. Everyone who has it edits this project live. The server keeps the project encrypted and cannot read it; only the link opens it. A project nobody opens for 90 days is deleted there.</p>
+          <p>Sharing gives you two links, one to edit this project live and one to only view it. The server keeps the project encrypted and cannot read it; only a link opens it. A project nobody opens for 90 days is deleted there.</p>
           <div>
             <Button variant="primary" onClick={start}>
-              Create link
+              Create links
             </Button>
           </div>
         </>

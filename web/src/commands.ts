@@ -3,7 +3,7 @@ import type { Editor } from './editor'
 import type { BooleanOp, Node, Props } from './model'
 import { isCell, TABLE_ACTIONS, type TableActionId } from './cells'
 import { DATE, format, insert, PAGE_NUMBER } from './textEdit'
-import { open, placeImages } from './file'
+import { copyProject, open, placeImages } from './file'
 import { cycleFocus, quickExport, saveFile, showDialog, showPanel, togglePanel } from './session'
 import { alpha, neutral, resolve, withAlpha } from './color'
 import { scopeOf } from './editor'
@@ -17,6 +17,7 @@ export type ActionDef = {
   typing?: 'any' | 'text'
   native?: true
   danger?: boolean
+  views?: true
 }
 
 export function addPage(editor: Editor) {
@@ -128,14 +129,14 @@ const ALIGN_ACTIONS = Object.fromEntries(ALIGNS.map(([how, title, , keys]) => [a
 const STYLE = ['fills', 'strokes', 'strokeWeight', 'strokeAlign', 'join', 'cap', 'lineStyle', 'opacity', 'blend', 'effects'] as const
 
 const DEFINED = {
-  newDocument: { title: 'New document', keys: 'Ctrl Alt N', group: 'File', run: (editor) => editor.set({ starting: true }), typing: 'any' },
-  open: { title: 'Open', keys: 'Ctrl O', group: 'File', run: (editor) => void open(editor), typing: 'any' },
-  save: { title: 'Save', keys: 'Ctrl S', group: 'File', run: (editor) => saveFile(editor, false), typing: 'any' },
-  saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', run: (editor) => saveFile(editor, true), typing: 'any' },
-  share: { title: 'Share', keys: 'Ctrl Alt O', group: 'File', run: (editor) => showDialog(editor, 'share'), can: (editor) => !!editor.project, typing: 'any' },
+  newDocument: { title: 'New document', keys: 'Ctrl Alt N', group: 'File', views: true, run: (editor) => editor.set({ starting: true }), typing: 'any' },
+  open: { title: 'Open', keys: 'Ctrl O', group: 'File', views: true, run: (editor) => void open(editor), typing: 'any' },
+  save: { title: 'Save', keys: 'Ctrl S', group: 'File', views: true, run: (editor) => saveFile(editor, false), typing: 'any' },
+  saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', views: true, run: (editor) => saveFile(editor, true), typing: 'any' },
+  share: { title: 'Share', keys: 'Ctrl Alt O', group: 'File', views: true, run: (editor) => showDialog(editor, 'share'), can: (editor) => !!editor.project, typing: 'any' },
   placeImage: { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: (editor) => void placeImages(editor), typing: 'any' },
-  export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', run: (editor) => quickExport(editor), typing: 'any' },
-  preflight: { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', run: (editor) => editor.togglePreflight(), typing: 'any' },
+  export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', views: true, run: (editor) => quickExport(editor), typing: 'any' },
+  preflight: { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', views: true, run: (editor) => editor.togglePreflight(), typing: 'any' },
   pageOverview: { title: 'Page overview', keys: '.', group: 'View', run: (editor) => editor.toggleOverview() },
   showOrHideLeftPanel: { title: 'Show or hide left panel', keys: 'Alt 1', group: 'View', run: (editor) => togglePanel(editor, 'left'), typing: 'any' },
   showOrHideRightPanel: { title: 'Show or hide right panel', keys: 'Alt 2', group: 'View', run: (editor) => togglePanel(editor, 'right'), typing: 'any' },
@@ -149,10 +150,10 @@ const DEFINED = {
   zoomTo100: { title: 'Zoom to 100%', keys: 'Ctrl 0', group: 'View', run: (editor) => editor.viewport?.zoomTo(1) },
   zoomIn: { title: 'Zoom in', keys: 'Ctrl +', group: 'View', run: (editor) => editor.viewport?.zoomBy(1.25) },
   zoomOut: { title: 'Zoom out', keys: 'Ctrl -', group: 'View', run: (editor) => editor.viewport?.zoomBy(1 / 1.25) },
-  nextSpread: { title: 'Next spread', keys: 'PgDn', group: 'Pages', run: (editor) => jump(editor, (k) => k + 1) },
-  previousSpread: { title: 'Previous spread', keys: 'PgUp', group: 'Pages', run: (editor) => jump(editor, (k) => k - 1) },
-  firstSpread: { title: 'First spread', keys: 'Home', group: 'Pages', run: (editor) => jump(editor, () => 0) },
-  lastSpread: { title: 'Last spread', keys: 'End', group: 'Pages', run: (editor) => jump(editor, (_, n) => n - 1) },
+  nextSpread: { title: 'Next spread', keys: 'PgDn', group: 'Pages', views: true, run: (editor) => jump(editor, (k) => k + 1) },
+  previousSpread: { title: 'Previous spread', keys: 'PgUp', group: 'Pages', views: true, run: (editor) => jump(editor, (k) => k - 1) },
+  firstSpread: { title: 'First spread', keys: 'Home', group: 'Pages', views: true, run: (editor) => jump(editor, () => 0) },
+  lastSpread: { title: 'Last spread', keys: 'End', group: 'Pages', views: true, run: (editor) => jump(editor, (_, n) => n - 1) },
   addPage: { title: 'Add page', keys: 'Ctrl Alt P', group: 'Pages', run: addPage, typing: 'any' },
   deleteSelectedPages: {
     title: 'Delete selected pages',
@@ -207,7 +208,7 @@ const DEFINED = {
   redo: { title: 'Redo', keys: 'Ctrl Shift Z', group: 'Edit', run: (editor) => history(editor, 'redo'), typing: 'text' },
   versionHistory: { title: 'Version history', keys: 'Ctrl Alt Z', group: 'Edit', run: (editor) => showDialog(editor, 'history'), typing: 'any' },
   findAndReplace: { title: 'Find and replace', keys: 'Ctrl F', group: 'Edit', run: (editor) => editor.set({ finding: true }), typing: 'any' },
-  copy: { title: 'Copy', keys: 'Ctrl C', group: 'Edit', can: selected, native: true, run: copy },
+  copy: { title: 'Copy', keys: 'Ctrl C', group: 'Edit', views: true, can: selected, native: true, run: copy },
   cut: {
     title: 'Cut',
     keys: 'Ctrl X',
@@ -222,8 +223,8 @@ const DEFINED = {
   paste: { title: 'Paste', keys: 'Ctrl V', group: 'Edit', native: true, run: (editor) => editor.paste() },
   duplicate: { title: 'Duplicate', keys: 'Ctrl D', group: 'Edit', can: movable, run: (editor) => editor.duplicate(editor.selection) },
   delete: { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => movable(editor) || !!editor.guide, run: remove, danger: true },
-  selectAll: { title: 'Select all', keys: 'Ctrl A', group: 'Edit', can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
-  selectNone: { title: 'Select none', keys: '', group: 'Edit', run: (editor) => editor.set({ selection: [] }) },
+  selectAll: { title: 'Select all', keys: 'Ctrl A', group: 'Edit', views: true, can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
+  selectNone: { title: 'Select none', keys: '', group: 'Edit', views: true, run: (editor) => editor.set({ selection: [] }) },
   group: { title: 'Group', keys: 'Ctrl G', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },
   frameSelection: { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: true }) }) },
   ungroup: {
@@ -338,6 +339,7 @@ const DEFINED = {
   },
   ...BOOLEAN_ACTIONS,
   ...ALIGN_ACTIONS,
+  makeCopy: { title: 'Make a copy', keys: '', group: 'File', views: true, run: (editor) => void copyProject(editor), typing: 'any' },
   colorModeCmykOrRgb: {
     title: 'Color mode CMYK or RGB',
     keys: '',
@@ -380,14 +382,15 @@ export const ACTIONS = Object.fromEntries(Object.entries(DEFINED).map(([id, a]) 
 export const ACTION_LIST: Action[] = Object.values(ACTIONS)
 export const actionOf = (id: string): Action | undefined => (Object.hasOwn(ACTIONS, id) ? ACTIONS[id as ActionId] : undefined)
 
-export const ONLY_WHEN_ABLE = new Set<ActionId>(['resetToMaster', ...(Object.keys(TABLE_ACTIONS) as TableActionId[]), ...BOOLEANS.map((b) => b[0])])
+const ONLY_WHEN_ABLE = new Set<ActionId>(['resetToMaster', ...(Object.keys(TABLE_ACTIONS) as TableActionId[]), ...BOOLEANS.map((b) => b[0])])
 
 const GROUP_CAN: Record<string, (editor: Editor) => boolean> = {
   Arrange: selected,
   Text: (editor) => !!editor.editing || editor.selected().some((n) => n.kind === 'text'),
 }
 
-export const able = (editor: Editor, a: ActionDef) => (a.can ?? GROUP_CAN[a.group])?.(editor) ?? true
+export const able = (editor: Editor, a: ActionDef) => (!editor.viewing || a.views || a.group === 'View') && ((a.can ?? GROUP_CAN[a.group])?.(editor) ?? true)
+export const offered = (editor: Editor, a: Action) => able(editor, a) || !(editor.viewing || ONLY_WHEN_ABLE.has(a.id))
 
 export type MenuEntry = ActionId | 'Transform' | 'Table' | null
 
