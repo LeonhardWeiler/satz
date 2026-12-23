@@ -7,7 +7,7 @@ out = pathlib.Path(__file__).resolve().parent.parent / "web/e2e/seconds.json"
 
 
 def api(path, raw=False):
-    r = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout
+    r = subprocess.run(["gh", "api", "--allow-escape-sequences", path], check=True, capture_output=True, text=True).stdout
     return r if raw else json.loads(r)
 
 
