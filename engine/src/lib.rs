@@ -341,6 +341,25 @@ impl Engine {
         Ok(self.settled().retain_images()?)
     }
 
+    #[wasm_bindgen(js_name = goLive)]
+    pub fn go_live(&mut self, known: &[u8]) {
+        self.settled_mut().go_live(known);
+    }
+
+    pub fn shared(&self) -> Vec<u8> {
+        self.doc.shared()
+    }
+
+    pub fn share(&mut self, all: bool) -> Option<Vec<u8>> {
+        self.settled_mut().share(all)
+    }
+
+    pub fn receive(&mut self, updates: Vec<Uint8Array>) -> Result<(), JsValue> {
+        let updates: Vec<Vec<u8>> = updates.into_iter().map(|u| u.to_vec()).collect();
+        self.settled_mut().receive(&updates)?;
+        Ok(self.settled().retain_images()?)
+    }
+
     pub fn version(&self) -> String {
         self.doc.version()
     }

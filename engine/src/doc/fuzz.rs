@@ -414,8 +414,121 @@ fn run(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
     }
 }
 
+struct Peer {
+    d: Doc,
+    seen: usize,
+}
+
+#[derive(Default)]
+struct Relay {
+    base: usize,
+    snapshot: Vec<u8>,
+    log: Vec<(usize, Vec<u8>)>,
+}
+
+impl Relay {
+    fn since(&self, seen: usize, me: usize) -> Vec<Vec<u8>> {
+        let old = (seen < self.base).then(|| self.snapshot.clone());
+        let new = self.log[seen.max(self.base)..].iter().filter(|u| u.0 != me);
+        old.into_iter().chain(new.map(|u| u.1.clone())).collect()
+    }
+
+    fn join(&self, me: usize) -> Peer {
+        let all = self.since(0, me);
+        let mut d = Doc::open(&all[0], &all[1..]).unwrap();
+        d.settle_pages(None).unwrap();
+        d.go_live(&[]);
+        d.receive(&all).unwrap();
+        Peer { d, seen: self.log.len() }
+    }
+
+    fn exchange(&mut self, peers: &mut [Peer], me: usize, all: bool) {
+        let Peer { d, seen } = &mut peers[me];
+        let new = self.since(*seen, me);
+        if !new.is_empty() {
+            d.receive(&new).unwrap();
+        }
+        self.log.extend(d.share(all).map(|u| (me, u)));
+        *seen = self.log.len();
+        assert!(d.share(false).is_none());
+        if all {
+            (self.base, self.snapshot) = (self.log.len(), d.updates(&[]));
+        }
+    }
+}
+
+fn live(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
+    AUDIT.set(false);
+    let mut f = Fuzz { seed: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1, pools: HashMap::new() };
+    let mut peers = vec![Peer { d: start(), seen: 0 }];
+    let mut relay = Relay::default();
+    relay.exchange(&mut peers, 0, true);
+    peers.extend((1..3).map(|me| relay.join(me)));
+    for _ in 0..steps {
+        let me = f.rand(peers.len());
+        act(&mut f, types, &mut peers[me].d);
+        if f.rand(2) == 0 {
+            let all = f.rand(10) == 0;
+            relay.exchange(&mut peers, me, all);
+        }
+        if f.rand(10) == 0 {
+            meet(&mut peers, &mut relay);
+        }
+    }
+    meet(&mut peers, &mut relay);
+}
+
+fn meet(peers: &mut [Peer], relay: &mut Relay) {
+    for me in (0..peers.len()).chain(0..peers.len()) {
+        relay.exchange(peers, me, false);
+    }
+    for me in 0..peers.len() {
+        relay.exchange(peers, me, false);
+    }
+    let sent = relay.log.len();
+    for me in 0..peers.len() {
+        relay.exchange(peers, me, false);
+    }
+    assert_eq!(relay.log.len(), sent, "the peers go on answering each other");
+    let shown = |d: &Doc| {
+        let mut s = serde_json::to_value(&*d.snapshot()).unwrap();
+        for own in ["canUndo", "canRedo", "images", "links"] {
+            s.as_object_mut().unwrap().remove(own);
+        }
+        s
+    };
+    let all = shown(&peers[0].d);
+    for d in peers.iter().map(|p| &p.d).chain([&relay.join(peers.len()).d]) {
+        assert_eq!(apart(&all, &shown(d), ""), None);
+        d.check_file().unwrap();
+        d.check_refs();
+        assert_eq!(apart(&all, &shown(&Doc::load(&d.save()).unwrap()), ""), None, "saved");
+    }
+}
+
+fn apart(a: &Json, b: &Json, at: &str) -> Option<String> {
+    match (a, b) {
+        (Json::Object(x), Json::Object(y)) if x.keys().eq(y.keys()) => {
+            x.iter().find_map(|(k, v)| apart(v, &y[k], &format!("{at}.{k}")))
+        }
+        (Json::Array(x), Json::Array(y)) if x.len() == y.len() => {
+            (x.iter().zip(y).enumerate()).find_map(|(i, (v, w))| apart(v, w, &format!("{at}.{i}")))
+        }
+        _ => (a != b).then(|| format!("{at}: {a} and {b}")),
+    }
+}
+
 #[test]
 fn fuzz() {
+    fuzzed(run);
+}
+
+#[test]
+fn fuzz_live() {
+    fuzzed(live);
+}
+
+fn fuzzed(run: fn(&HashMap<String, Ty>, u64, usize)) {
     let env = |k| std::env::var(k).ok().map(|v| v.parse::<u64>().unwrap());
     let steps = env("STEPS").unwrap_or(40) as usize;
     let seeds = env("SEED").map_or(1..=env("SEEDS").unwrap_or(48), |s| s..=s);
