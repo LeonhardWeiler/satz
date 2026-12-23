@@ -13,8 +13,8 @@ Satz keeps every document in the browser and autosaves it while you work. It ask
 
 ## Working together
 
-- **Start:** Ctrl Alt O or the people button shares the project and gives a link. Everyone who has it edits live; undo takes back only your own edits. The dot on the button is filled while you are connected.
-- **Hard to find:** without a connection you go on working, and your edits are sent with the next one. Opening the link again leads to the copy in your browser. "Stop sharing" ends the link for everyone and each keeps their copy. The server deletes a project nobody opened for 90 days; the copies stay.
+- **Start:** Ctrl Alt O or the people button shares the project and gives 2 links. With one, others edit live; with the other they only see it live. Undo takes back only your own edits. The dot on the button is filled while you are connected.
+- **Hard to find:** without a connection you go on working, and your edits are sent with the next one. Opening the link again leads to the copy in your browser. Who only views can use "Make a copy" to get an own project that is not shared; it is also in the command palette. "Stop sharing" ends both links for everyone and each keeps their copy. The server deletes a project nobody opened for 90 days; the copies stay.
 
 ## Pages, spreads and masters
 

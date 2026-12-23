@@ -7,6 +7,8 @@ and passes new ones on.
 - **The link is the secret.** Id, key and write secret derive from it in the browser. The relay
   gets the id and, from whoever may edit, the write secret, of which it stores the hash. So it
   can refuse a viewer's writes, but it cannot read or check what an editor writes.
+- **The link to view holds the key but not the write secret**, which derives from the link to edit
+  only. `Editor.apply` refuses the commands of a viewer; what a changed client sends, the relay does.
 - **Clients compact.** Only they can read the log, so one of them sends a snapshot that covers
   the log up to a number. What came after that number stays.
 - **A reader behind the snapshot gets the snapshot**, and one ahead of the log gets everything:
