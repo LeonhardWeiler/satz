@@ -77,7 +77,7 @@ impl<'a> Tail<'a> {
         }
         let [p, q] = changes::common(&o.text, text);
         let head = o.text[..p].rfind('\n').and_then(|h| {
-            let h16 = utf16_of(text, h);
+            let h16 = utf16_of(text, h) + 1;
             let (mut end, mut kept) = (0, 0);
             for (x, y) in o.spans.iter().zip(spans) {
                 if end >= h16 {
@@ -87,7 +87,7 @@ impl<'a> Tail<'a> {
                     return None;
                 }
                 if x.attrs.keep_next {
-                    kept = (end + x.len).min(h16);
+                    kept = (end + x.len).min(h16 - 1);
                 }
                 end += x.len;
             }
@@ -1886,6 +1886,16 @@ mod tests {
         let a = fixed_text(&mut d, &p1, [0.0, 0.0, 100.0, 2.0 * LEADING + 1.0]);
         set_text(&mut d, &a, "Hi\nHi\nHi\nHi");
         assert!(flow(&d, &a).5);
+    }
+
+    #[test]
+    fn an_empty_line_that_shrinks_until_it_fits_is_no_longer_overset() {
+        let (mut d, p1) = empty();
+        let a = fixed_text(&mut d, &p1, [0.0, 0.0, 100.0, 2.0]);
+        set_text(&mut d, &a, "\n");
+        assert!(flow(&d, &a).5);
+        format(&mut d, &a, None, sized(0.5)).unwrap();
+        assert!(!flow(&d, &a).5);
     }
 
     #[test]
