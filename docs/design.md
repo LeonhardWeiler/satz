@@ -9,6 +9,7 @@ titles are enforced by `web/src/design.test.ts` and `web/src/commands.test.ts`; 
 
 - The document is the content; the chrome is quiet. Colour belongs to the page, the UI
   is grey with one accent.
+- The interface is in English only and is not translated.
 - One way per thing: one control per value, one look per role, one place per action.
 - Flat: no gradients, no glows, no textures. Depth only for things that float.
 - Show what is used, hide what is rare behind a section, a tab or a menu; never a
