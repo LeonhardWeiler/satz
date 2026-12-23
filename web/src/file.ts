@@ -156,7 +156,7 @@ export function cover(engine: Editor['engine'], snapshot: Snapshot) {
 export function autosave(editor: Editor) {
   const file = () => `${editor.project} ${editor.dirty} ${editor.file.name} ${editor.live?.link}`
   const state = () => editor.engine.version() + file()
-  let last = state()
+  let last = editor.live ? '' : state()
   let timer = 0
   let seen: Uint8Array | undefined
   let base = ''

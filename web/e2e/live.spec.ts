@@ -30,6 +30,8 @@ test('a shared project is edited by both sides and each undoes its own edits', a
   await open(page)
   const other = await visit(browser, await share(page))
   const n = await layers(page).count()
+  await autosaved(other, false)
+  await other.reload()
   await expect(layers(other)).toHaveCount(n)
   await rect(page, 20)
   await expect(layers(other)).toHaveCount(n + 1)
