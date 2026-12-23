@@ -73,12 +73,17 @@ pub struct Engine {
     sent: Option<Rc<Snapshot>>,
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(start)]
+fn start() {
+    console_error_panic_hook::set_once();
+}
+
 #[cfg(not(feature = "worker"))]
 #[wasm_bindgen]
 impl Engine {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Engine {
-        console_error_panic_hook::set_once();
         Engine::default()
     }
 

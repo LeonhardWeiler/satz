@@ -17,11 +17,11 @@ test('a drawn table takes text cell by cell, keeps an empty cell left with Escap
   await expect(layers.getByRole('button', { name: 'C3', exact: true })).toBeVisible()
 
   const editor = page.getByRole('textbox', { name: 'Text editor' })
-  await page.mouse.dblclick(...(await screen(page, 25, 23)))
+  await page.mouse.dblclick(...(await screen(page, 35, 25)))
   await expect(editor).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(layers.getByRole('button', { name: 'A1', exact: true })).toBeVisible()
-  await page.mouse.dblclick(...(await screen(page, 25, 23)))
+  await page.mouse.dblclick(...(await screen(page, 35, 25)))
   await expect(editor).toBeFocused()
   await page.keyboard.type('a')
   await page.keyboard.press('Tab')
