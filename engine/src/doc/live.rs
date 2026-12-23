@@ -144,6 +144,36 @@ mod tests {
         assert_eq!(page(&b).children[0].w, width);
     }
 
+    fn pages_after(d: Doc, one: Command, other: Command) -> Vec<String> {
+        let (mut a, mut b) = pair(d);
+        a.apply(one).unwrap();
+        b.apply(other).unwrap();
+        let sent = [&mut a, &mut b].map(|d| d.share(false).unwrap());
+        a.receive(&sent[1..]).unwrap();
+        b.receive(&sent[..1]).unwrap();
+        while pass(&mut b, &mut a) | pass(&mut a, &mut b) {}
+        let pages = |d: &Doc| d.snapshot().pages.iter().map(|p| p.id.clone()).collect::<Vec<_>>();
+        assert_eq!(pages(&a), pages(&b));
+        assert_eq!(pages(&a), pages(&Doc::load(&b.save()).unwrap()));
+        pages(&a)
+    }
+
+    #[test]
+    fn a_page_one_side_takes_back_while_the_other_moves_it_is_gone() {
+        let (mut d, p) = empty();
+        let new = add_page(&mut d, None);
+        let moved = Command::MovePages { ids: vec![new], index: 0 };
+        assert_eq!(pages_after(d, Command::Undo, moved), [p]);
+    }
+
+    #[test]
+    fn a_page_stays_when_each_side_deletes_another() {
+        let (mut d, p) = empty();
+        let new = add_page(&mut d, None);
+        let [one, other] = [&p, &new].map(|p| Command::DeletePages { ids: vec![p.clone()] });
+        assert_eq!(pages_after(d, one, other).len(), 1);
+    }
+
     #[test]
     fn a_swatch_deleted_while_others_use_it_comes_back_once() {
         let (mut d, p) = empty();

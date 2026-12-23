@@ -1604,6 +1604,7 @@ impl Doc {
 
     pub(super) fn keep_used(&self, mut lost: Entries) -> Res<bool> {
         self.drop_doubles()?;
+        self.keep_a_page()?;
         let now = self.palette_entries();
         lost.retain(|id, _| !now.contains_key(id));
         let left =
@@ -1629,6 +1630,24 @@ impl Doc {
             self.put(name, None, v)?;
         }
         Ok(self.doc.get_pending_txn_len() > 0)
+    }
+
+    fn keep_a_page(&self) -> Res<()> {
+        for r in self.tree.roots() {
+            if self.kind(r).is_none() {
+                self.remove(r)?;
+            }
+        }
+        if self.pages().is_empty()
+            && let Some(p) = (self.tree.roots().into_iter())
+                .filter(|&r| self.kind(r) == Some(NodeKind::Trash))
+                .flat_map(|t| self.children(t))
+                .filter(|&n| self.kind(n) == Some(NodeKind::Page))
+                .min()
+        {
+            self.tree.mov_to(p, TreeParentId::Root, 0)?;
+        }
+        Ok(())
     }
 
     fn drop_doubles(&self) -> Res<()> {
