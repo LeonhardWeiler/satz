@@ -1,0 +1,18 @@
+.participants {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 4px;
+  font-size: 11px;
+}
+
+.participant {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--on-who);
+  font-weight: 600;
+  cursor: pointer;
+}

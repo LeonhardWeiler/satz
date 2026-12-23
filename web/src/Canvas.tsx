@@ -6,6 +6,7 @@ import { radii, rounded } from './model'
 import { penPath } from './pen'
 import { rowOf, setGap, type Row } from './align'
 import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, upright } from './handles'
+import { drawOthers } from './presence'
 import { Renderer, fitView, HANDLE, type Box, type View } from './renderer'
 import { marqueed, pick, type Entry } from './select'
 import { edgeScroll } from './scroll'
@@ -161,6 +162,7 @@ export function Canvas({ editor }: { editor: Editor }) {
   const area = useRef<HTMLTextAreaElement>(null)
   const marks = useRef<SVGSVGElement>(null)
   const ghost = useRef<HTMLImageElement>(null)
+  const others = useRef<HTMLDivElement>(null)
   const [composing, setComposing] = useState(false)
   const editing = useEditor(editor, (e) => e.editing !== null)
   const overview = useEditor(editor, (e) => e.overview !== null)
@@ -541,6 +543,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         if (g.getAttribute('src') !== image.url) g.src = image.url
         Object.assign(g.style, { left: `${view.x + (cursor.x - image.w / 2) * view.zoom}px`, top: `${view.y + (cursor.y - image.h / 2) * view.zoom}px`, width: `${image.w * view.zoom}px`, height: `${image.h * view.zoom}px` })
       }
+      drawOthers(others.current!, editor, view)
       const page = pointer ? pageAt(toDoc(pointer), editor.sheets) : undefined
       const target = !alt || !sel || drag || ed || pen || editor.tool !== 'move' ? undefined : (hovered ?? (page && { x: page.x, y: 0, w: page.width, h: page.height }))
       if (target) measures = measure(sel!, target, snapsNow().others)
@@ -1066,6 +1069,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         return
       }
       if (!drag) return track()
+      editor.pointer = p
       if (drag.kind !== 'pan' && drag.kind !== 'guide' && !(drag.kind === 'move' && !drag.active) && !(drag.kind === 'draw' && !drag.moved)) {
         held = e
         edge.move(e)
@@ -1484,6 +1488,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         <canvas ref={ref} className="canvas" aria-label="Page canvas" tabIndex={-1} data-tool="move" />
         <svg ref={marks} className="marks" aria-hidden="true" />
         <img ref={ghost} className="ghost-image" alt="" hidden />
+        <div ref={others} className="others" aria-hidden="true" />
         {editing && (
           <textarea
             ref={(el) => {

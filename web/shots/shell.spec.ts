@@ -269,4 +269,7 @@ test('share dialog', async ({ page, browser }) => {
   await viewer.goto(link)
   await viewer.getByRole('button', { name: 'Star', exact: true }).click()
   await shot(viewer, A, '07 view only', 'Whole app for someone who may only view the project')
+  await viewer.mouse.move(900, 700)
+  await expect(page.locator('.other-pointer')).toHaveCount(1)
+  await shot(page, A, '08 others', 'Whole app with someone else in the project')
 })

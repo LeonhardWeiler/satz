@@ -9,6 +9,7 @@ export const MAX_LENGTH = 20000 * MM
 
 const KEY = 'satz.settings'
 const DEFAULTS = {
+  name: '',
   unit: 'mm' as Unit,
   theme: 'system' as 'system' | 'light' | 'dark',
   screenMm: 96 / 25.4,

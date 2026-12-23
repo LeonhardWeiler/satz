@@ -45,3 +45,52 @@
   opacity: 0.6;
   pointer-events: none;
 }
+
+.others {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.others > * {
+  position: absolute;
+}
+
+.others span {
+  position: absolute;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--who);
+  color: var(--on-who);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.other-frame {
+  outline: 1px solid var(--who);
+}
+
+.other-caret {
+  width: 2px;
+  background: var(--who);
+}
+
+.other-caret span {
+  bottom: 100%;
+}
+
+.other-pointer::before {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 16px;
+  background: var(--who);
+  clip-path: polygon(0 0, 100% 66%, 50% 70%, 20% 100%);
+}
+
+.other-pointer span {
+  top: 16px;
+  left: 8px;
+}

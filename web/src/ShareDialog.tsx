@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Button } from './controls'
+import { Button, NameInput } from './controls'
 import { useEditor, type Editor } from './editor'
 import { LIVE, share, unshare } from './live'
 import { Modal } from './Popover'
+import { setSettings, useSettings } from './settings'
 import './ShareDialog.css'
 
 export function ShareDialog({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const live = useEditor(editor, (e) => e.live)
+  const { name } = useSettings()
   const [copied, setCopied] = useState('')
   const start = () => void share(editor).catch((e: unknown) => editor.fail(`Could not share: ${(e as Error).message}.`))
   const copy = (link: string) =>
@@ -33,6 +35,12 @@ export function ShareDialog({ editor, onClose }: { editor: Editor; onClose: () =
       </header>
       {live ? (
         <>
+          <div className="share-row">
+            <span>Your name</span>
+            <div className="field">
+              <NameInput label="Your name" value={name} blank onCommit={(name) => setSettings({ name: name.slice(0, 40) })} />
+            </div>
+          </div>
           {live.edit ? row('Can edit', live.edit) : <p>You see the project live and can make a copy to edit it.</p>}
           {row('Can view', live.view)}
           {live.edit && <p>Your fonts come with the project and work only in it. Check that their licences allow this.</p>}

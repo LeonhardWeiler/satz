@@ -4,6 +4,7 @@ import { textSizing, type Command, type Props, type Container, type Modes, type 
 import type { Previewed } from './exportProtocol'
 import type { Handle } from './file'
 import type { Live } from './live'
+import type { Other } from './presence'
 import { patterns } from './hyph'
 import { penPath, type Anchor } from './pen'
 import type { Box } from './renderer'
@@ -179,6 +180,7 @@ export class Editor {
   readonly file = UNTITLED
   readonly project: string | null = null
   readonly live: Live | null = null
+  readonly others: ReadonlyMap<number, Other> = new Map()
   readonly home: boolean = false
   readonly dirty: boolean = false
   readonly status: ReactNode = ''
@@ -850,6 +852,14 @@ export class Editor {
 
   selected(): Node[] {
     return this.selection.flatMap((id) => this.nodes.get(id)?.node ?? [])
+  }
+
+  meet(others: Editor['others']) {
+    const seen = (m: Editor['others']) => JSON.stringify([...m].map(([id, o]) => [id, o.name, o.page]))
+    const moved = seen(others) === seen(this.others)
+    this.w.others = others
+    if (moved) this.point({})
+    else this.emit()
   }
 
   point(patch: Partial<Pick<Editor, 'hover' | 'pointerInk' | 'dragging'>>) {

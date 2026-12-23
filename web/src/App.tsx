@@ -9,6 +9,7 @@ import { Find } from './Find'
 import { autosave, autosaving, drop, flush, placeImages, show, type Handle } from './file'
 import { Icon } from './icons'
 import { LIVE } from './live'
+import { Others } from './Others'
 import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
 import { isError, Preflight } from './Preflight'
@@ -268,6 +269,7 @@ export function App({ editor }: { editor: Editor }) {
             <Icon name={issues.length ? 'warn' : 'ok'} />
             {issues.length > 0 && (errors || issues.length)}
           </Button>
+          <Others editor={editor} />
           <Button variant="tool" className="share" label={live ? `Share, ${LIVE[live]}` : 'Share'} tip={live ? LIVE[live] : 'Share'} data-live={live} action="share" onClick={() => showDialog(editor, 'share')} icon="people" />
           <Button variant="primary" tip={errors ? 'Export: shows the errors first' : 'Export every page'} action="export" onClick={() => quickExport(editor)}>
             Export

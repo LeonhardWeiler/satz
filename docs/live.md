@@ -9,6 +9,8 @@ and passes new ones on.
   can refuse a viewer's writes, but it cannot read or check what an editor writes.
 - **The link to view holds the key but not the write secret**, which derives from the link to edit
   only. `Editor.apply` refuses the commands of a viewer; what a changed client sends, the relay does.
+- **Presence is not stored.** Pointer, selection, caret and name are encrypted like an update and
+  only passed on. They go out while someone else is there; a newcomer's first one is answered at once.
 - **Fonts are lent.** The document's `fonts` map holds the added fonts a shared project uses.
   They leave the engine with the project and are stripped when a file is saved, because
   a licence that lets someone work with a font seldom lets them pass it on.
