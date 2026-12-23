@@ -101,7 +101,10 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
     if (!unsaved.length && !inbox.length) known = engine.shared()
   }
   const send = (all = false) => {
-    const { file: { name }, dirty } = editor
+    const {
+      file: { name },
+      dirty,
+    } = editor
     const data = engine.share(all) ?? (name === named ? null : new Uint8Array())
     if (!dirty && editor.dirty) editor.saved(editor.file, engine.version())
     if (!data) return false

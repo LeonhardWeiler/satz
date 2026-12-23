@@ -9,6 +9,9 @@ and passes new ones on.
   can refuse a viewer's writes, but it cannot read or check what an editor writes.
 - **The link to view holds the key but not the write secret**, which derives from the link to edit
   only. `Editor.apply` refuses the commands of a viewer; what a changed client sends, the relay does.
+- **Fonts are lent.** The document's `fonts` map holds the added fonts a shared project uses.
+  They leave the engine with the project and are stripped when a file is saved, because
+  a licence that lets someone work with a font seldom lets them pass it on.
 - **Clients compact.** Only they can read the log, so one of them sends a snapshot that covers
   the log up to a number. What came after that number stays.
 - **A reader behind the snapshot gets the snapshot**, and one ahead of the log gets everything:
