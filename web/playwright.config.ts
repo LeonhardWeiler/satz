@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import os from 'node:os'
-import { readdirSync } from 'node:fs'
+import { mkdtempSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import seconds from './e2e/seconds.json' with { type: 'json' }
 
@@ -8,6 +8,7 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['WA
 
 const port = process.env.PORT ?? '4173'
 const url = `http://localhost:${port}/`
+const relay = process.env.RELAY ?? '4180'
 
 const chrome = (args: string[]) => ({ ...devices['Desktop Chrome'], launchOptions: { env, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...args] } })
 
@@ -43,8 +44,8 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: { env } }, testMatch: ['file.spec.ts', 'offline.spec.ts', 'start.spec.ts', 'webgl.spec.ts'].filter((f) => !mine || mine.includes(f)) },
     { name: 'perf', use: chrome([]), testMatch: 'perf.spec.ts', timeout: 600_000 },
   ],
-  webServer: {
-    command: `pnpm preview --port ${port} --strictPort`,
-    url,
-  },
+  webServer: [
+    { command: `pnpm preview --port ${port} --strictPort`, url, env: { RELAY: relay } },
+    { command: `../relay/target/x86_64-unknown-linux-musl/release/relay 127.0.0.1:${relay} ${mkdtempSync(join(os.tmpdir(), 'satz-relay-'))}`, port: Number(relay) },
+  ],
 })

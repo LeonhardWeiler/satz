@@ -8,6 +8,16 @@ export const DATE = '\u0019'
 
 export type Editing = { id: string; anchor: number; focus: number }
 
+export function carried(before: string, after: string, { anchor, focus }: Pick<Editing, 'anchor' | 'focus'>) {
+  const shorter = Math.min(before.length, after.length)
+  let head = 0
+  while (head < shorter && before[head] === after[head]) head++
+  let tail = 0
+  while (tail < shorter - head && before.at(-1 - tail) === after.at(-1 - tail)) tail++
+  const move = (at: number) => (at <= head ? at : at >= before.length - tail ? at + after.length - before.length : Math.min(at, after.length - tail))
+  return { anchor: move(anchor), focus: move(focus) }
+}
+
 const words = new Intl.Segmenter(undefined, { granularity: 'word' })
 const graphemes = new Intl.Segmenter()
 export const MAC = /Mac|iP/.test(navigator.platform)

@@ -11,6 +11,11 @@ Satz keeps every document in the browser and autosaves it while you work. It ask
 - **Figma files** open with a page for each frame and component; layers outside of them share 1 page. Text becomes outlines, components and instances become plain layers. Noise, glass, inner shadows and background blurs are left out; a message names them. A file with several pages is placed with its pages next to each other.
 - **Hard to find:** only 1 Satz tab autosaves, whichever documents are open. Another tab shows "Not autosaving" until the first one closes, then it takes over and merges what the first tab saved in the same document with its own edits. Ctrl Alt Z opens the version history, and restoring a version is one undo step.
 
+## Working together
+
+- **Start:** Ctrl Alt O or the people button shares the project and gives a link. Everyone who has it edits live; undo takes back only your own edits. The dot on the button is filled while you are connected.
+- **Hard to find:** without a connection you go on working, and your edits are sent with the next one. Opening the link again leads to the copy in your browser. "Stop sharing" ends the link for everyone and each keeps their copy. The server deletes a project nobody opened for 90 days; the copies stay.
+
 ## Pages, spreads and masters
 
 - **Start:** `.` opens the page overview; Ctrl Alt P adds a page. PgUp, PgDn, Home and End move between spreads.

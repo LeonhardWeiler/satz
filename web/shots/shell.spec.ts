@@ -252,3 +252,16 @@ test('version history', async ({ page }) => {
   await page.keyboard.press('Control+Alt+z')
   await shot(page, D, '60 version history', 'Version history (Ctrl+Alt+Z)', [page.getByRole('dialog', { name: 'Version history' })])
 })
+
+test('share dialog', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Share' }).click()
+  const d = page.getByRole('dialog', { name: 'Share' })
+  await shot(page, D, '06 share, not shared', 'Share dialog of a project that is not shared', [d])
+  await d.getByRole('button', { name: 'Create link' }).click()
+  await expect(d.getByRole('status')).toHaveText('Live')
+  await shot(page, D, '07 share, live', 'Share dialog of a shared project', [d])
+  await page.keyboard.press('Escape')
+  await rest(page)
+  await shot(page, A, '06 shared project', 'Whole app with a shared project')
+})

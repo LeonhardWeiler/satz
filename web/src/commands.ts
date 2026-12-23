@@ -132,6 +132,7 @@ const DEFINED = {
   open: { title: 'Open', keys: 'Ctrl O', group: 'File', run: (editor) => void open(editor), typing: 'any' },
   save: { title: 'Save', keys: 'Ctrl S', group: 'File', run: (editor) => saveFile(editor, false), typing: 'any' },
   saveAs: { title: 'Save as', keys: 'Ctrl Shift S', group: 'File', run: (editor) => saveFile(editor, true), typing: 'any' },
+  share: { title: 'Share', keys: 'Ctrl Alt O', group: 'File', run: (editor) => showDialog(editor, 'share'), can: (editor) => !!editor.project, typing: 'any' },
   placeImage: { title: 'Place image', keys: 'Ctrl Shift K', group: 'File', run: (editor) => void placeImages(editor), typing: 'any' },
   export: { title: 'Export', keys: 'Ctrl Shift E', group: 'File', run: (editor) => quickExport(editor), typing: 'any' },
   preflight: { title: 'Preflight', keys: 'Ctrl Alt Y', group: 'File', run: (editor) => editor.togglePreflight(), typing: 'any' },

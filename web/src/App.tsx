@@ -8,6 +8,7 @@ import { CLIP, useEditor, type Editor } from './editor'
 import { Find } from './Find'
 import { autosave, autosaving, drop, flush, placeImages, show, type Handle } from './file'
 import { Icon } from './icons'
+import { LIVE } from './live'
 import { ignored, isTyping, keysOf, onKey, watchKey } from './keys'
 import { Layers } from './Layers'
 import { isError, Preflight } from './Preflight'
@@ -48,6 +49,7 @@ const part = <P extends { onClose: () => void }>(load: () => Promise<ComponentTy
   )
 const Settings = part(() => import('./SettingsDialog').then((m) => m.Settings))
 const History = part(() => import('./History').then((m) => m.History))
+const Share = part(() => import('./ShareDialog').then((m) => m.ShareDialog))
 const Overview = part(() => import('./Overview').then((m) => m.Overview))
 const Palette = part(() => import('./Palette').then((m) => m.Palette))
 
@@ -76,6 +78,7 @@ export function App({ editor }: { editor: Editor }) {
   const issues = useEditor(editor, (e) => e.snapshot.preflight)
   const errors = issues.filter(isError).length
   const home = useEditor(editor, (e) => e.home)
+  const live = useEditor(editor, (e) => e.live?.state)
 
   const exporting = useEditor(editor, (e) => e.exporting)
   const starting = useEditor(editor, (e) => e.starting)
@@ -249,6 +252,7 @@ export function App({ editor }: { editor: Editor }) {
             <Icon name={issues.length ? 'warn' : 'ok'} />
             {issues.length > 0 && (errors || issues.length)}
           </Button>
+          <Button variant="tool" className="share" label={live ? `Share, ${LIVE[live]}` : 'Share'} tip={live ? LIVE[live] : 'Share'} data-live={live} action="share" onClick={() => showDialog(editor, 'share')} icon="people" />
           <Button variant="primary" tip={errors ? 'Export: shows the errors first' : 'Export every page'} action="export" onClick={() => quickExport(editor)}>
             Export
           </Button>
@@ -264,6 +268,7 @@ export function App({ editor }: { editor: Editor }) {
       {finding && <Find editor={editor} />}
       <Suspense>
         {dialog === 'palette' && <Palette editor={editor} onClose={() => editor.set({ dialog: null })} />}
+        {dialog === 'share' && <Share editor={editor} onClose={() => editor.set({ dialog: null })} />}
         {dialog === 'history' && <History editor={editor} onClose={() => editor.set({ dialog: null })} />}
         {(dialog === 'settings' || dialog === 'help') && <Settings page={dialog === 'help' ? 'shortcuts' : 'general'} onClose={() => editor.set({ dialog: null })} />}
       </Suspense>

@@ -1,0 +1,92 @@
+import type { Browser, Page, WebSocketRoute } from '@playwright/test'
+import { autosaved, drag, expect, open, screen, test } from './util'
+
+const layers = (page: Page) => page.getByRole('tree', { name: 'Layers' }).getByRole('treeitem')
+
+async function share(page: Page) {
+  await page.getByRole('button', { name: 'Share' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share' })
+  await dialog.getByRole('button', { name: 'Create link' }).click()
+  await expect(dialog.getByRole('status')).toHaveText('Live')
+  const link = await dialog.getByLabel('Link to edit').inputValue()
+  await page.keyboard.press('Escape')
+  return link
+}
+
+async function visit(browser: Browser, link: string) {
+  const page = await (await browser.newContext()).newPage()
+  await page.setViewportSize({ width: 1448, height: 1160 })
+  await page.goto(link)
+  await expect(page.getByRole('button', { name: 'Share, Live' })).toBeVisible()
+  return page
+}
+
+async function rect(page: Page, x: number) {
+  await page.keyboard.press('r')
+  await drag(page, await screen(page, x, 150), await screen(page, x + 15, 165))
+}
+
+test('a shared project is edited by both sides and each undoes its own edits', async ({ page, browser }) => {
+  await open(page)
+  const other = await visit(browser, await share(page))
+  const n = await layers(page).count()
+  await expect(layers(other)).toHaveCount(n)
+  await rect(page, 20)
+  await expect(layers(other)).toHaveCount(n + 1)
+  await rect(other, 60)
+  await expect(layers(page)).toHaveCount(n + 2)
+  await page.keyboard.press('Control+z')
+  await expect(layers(other)).toHaveCount(n + 1)
+  await expect(layers(page)).toHaveCount(n + 1)
+  await other.keyboard.press('Control+z')
+  await expect(layers(page)).toHaveCount(n)
+})
+
+test('edits made offline arrive with the next connection, also after a reload', { annotation: { type: 'errors' } }, async ({ page, browser }) => {
+  let online = true
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/\/live\//, (ws) => {
+    if (!online) return void ws.close()
+    sockets.push(ws)
+    ws.connectToServer()
+  })
+  await open(page)
+  const other = await visit(browser, await share(page))
+  const n = await layers(page).count()
+  const live = page.getByRole('button', { name: 'Share, Live' })
+  for (const reload of [false, true]) {
+    const before = await layers(page).count()
+    online = false
+    for (const ws of sockets.splice(0)) await ws.close()
+    await expect(page.getByRole('button', { name: 'Share, Offline' })).toBeVisible()
+    await rect(page, 20)
+    await rect(other, 60)
+    await expect(layers(page)).toHaveCount(before + 1)
+    if (reload) {
+      await autosaved(page)
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Share, Offline' })).toBeVisible()
+    }
+    online = true
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    await expect(live).toBeVisible()
+    await expect(layers(page)).toHaveCount(before + 2)
+    await expect(layers(other)).toHaveCount(before + 2)
+  }
+  await expect(layers(other)).toHaveCount(n + 4)
+})
+
+test('a project that is no longer shared stays with everyone, the link ends', { annotation: { type: 'errors' } }, async ({ page, browser }) => {
+  await open(page)
+  const link = await share(page)
+  const other = await visit(browser, link)
+  const n = await layers(page).count()
+  await page.getByRole('button', { name: 'Share, Live' }).click()
+  await page.getByRole('button', { name: 'Stop sharing' }).click()
+  await page.getByRole('button', { name: 'Stop sharing' }).last().click()
+  await expect(other.getByRole('status')).toHaveText(/no longer shared/)
+  await expect(layers(other)).toHaveCount(n)
+  const late = await (await browser.newContext()).newPage()
+  await late.goto(link)
+  await expect(late.getByRole('status')).toHaveText(/it is no longer shared/)
+})
