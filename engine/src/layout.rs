@@ -49,6 +49,16 @@ pub struct Sizing {
     pub vertical: Size,
 }
 
+impl Sizing {
+    pub fn fixed(self, side: &str) -> bool {
+        match side {
+            "w" => self.horizontal == Size::Fixed,
+            "h" => self.vertical == Size::Fixed,
+            _ => true,
+        }
+    }
+}
+
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

@@ -71,7 +71,8 @@ impl Doc {
                 _ => (v * scale).clamp(0.0, MAX_LENGTH),
             };
             match prop.as_str() {
-                "w" => frame[2] = v,
+                "w" | "h" if !self.layout(id).sizing.fixed(&prop) => {}
+                "w" => frame[2] = self.table_width(id, v)?,
                 "h" if self.table(id).is_none() => frame[3] = v,
                 "h" => {}
                 _ if num(&m, &prop) != v => {
@@ -550,6 +551,9 @@ impl Doc {
                 t.unmark_utf16(0..t.len_utf16(), &prop)?;
             }
         }
+        if variable.is_some() {
+            self.fix_size(n, [prop == "w", prop == "h"])?;
+        }
         let mut bindings = self.bindings(n);
         match variable {
             Some(v) => bindings.insert(prop, v),
@@ -1017,6 +1021,36 @@ mod tests {
         let copy = all.iter().find(|x| x.id == copy).unwrap();
         assert_eq!(copy.values.get(&mode), Some(&Value::Number(2.0)));
         assert!(d.apply(Command::DuplicateVariable { id: "x".into() }).is_err());
+    }
+
+    #[test]
+    fn a_bound_side_is_fixed_and_a_table_scales_its_columns_to_it() {
+        let (mut d, p) = empty();
+        let (c, light) = collection(&mut d, "Sizes");
+        let v = variable(&mut d, &c, "Width", Value::Number(60.0)).unwrap();
+        let table = create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
+        let sizes = Table { columns: vec![15.0, 30.0, 45.0], rows: vec![20.0; 3] };
+        let Table { columns, rows } = sizes;
+        d.apply(Command::SizeTable { id: table.clone(), columns, rows }).unwrap();
+        let t = create(&mut d, &p, NewKind::Text, [0.0, 200.0, 0.0, 0.0]);
+        set_text(&mut d, &t, "Hi");
+        for id in [&table, &t] {
+            bind(&mut d, id, "w", Some(&v)).unwrap();
+        }
+        let table_of = |d: &Doc| d.table(d.node(&table).unwrap()).unwrap().columns;
+        let width = |d: &Doc, id: &str| d.bounds(d.node(id).unwrap())[2];
+        for (mm, columns) in [(60.0, [10.0, 20.0, 30.0]), (120.0, [20.0, 40.0, 60.0])] {
+            set_value(&mut d, &v, &light, Value::Number(mm)).unwrap();
+            assert!([&table, &t].iter().all(|id| (width(&d, id) - mm * MM).abs() < 1e-6));
+            let apart = |(a, b): (f64, f64)| (a - b * MM).abs();
+            assert!(table_of(&d).into_iter().zip(columns).map(apart).all(|v| v < 0.01));
+        }
+        set_value(&mut d, &v, &light, Value::Number(0.0)).unwrap();
+        set_value(&mut d, &v, &light, Value::Number(60.0)).unwrap();
+        assert!((width(&d, &table) - 60.0 * MM).abs() < 1e-6);
+        let hug = Sizing { horizontal: Size::Hug, vertical: Size::Hug };
+        set(&mut d, &t, Props { sizing: Some(hug), ..Props::default() });
+        assert!(d.bindings(d.node(&t).unwrap()).is_empty() && width(&d, &t) < 60.0);
     }
 
     #[test]

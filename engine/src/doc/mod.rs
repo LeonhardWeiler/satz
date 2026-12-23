@@ -1432,8 +1432,7 @@ impl Doc {
     pub fn load(bytes: &[u8]) -> Res<Doc> {
         let d = Doc::read(bytes)?;
         d.register_images()?;
-        d.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        d.finish(vec![], false)?;
+        d.finish(vec![], true)?;
         Ok(d)
     }
 
@@ -1453,8 +1452,7 @@ impl Doc {
         d.version = format!("{:?}", d.doc.oplog_frontiers());
         d.register_images()?;
         d.pending.replace(d.pages().into_iter().skip(FIRST_PAGES).collect());
-        d.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        d.finish(vec![], false)?;
+        d.finish(vec![], true)?;
         Ok(d)
     }
 
@@ -1470,8 +1468,7 @@ impl Doc {
             self.pending.take();
             self.changed.lock().unwrap().take();
             self.invalidate();
-            self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-            self.finish(vec![], false)?;
+            self.finish(vec![], true)?;
             return Ok(false);
         };
         let start = now_ms();
@@ -1487,8 +1484,7 @@ impl Doc {
         if let Some(nodes) = self.changed.lock().unwrap().as_mut() {
             nodes.extend(&next);
         }
-        self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        self.finish(vec![], false)?;
+        self.finish(vec![], true)?;
         self.pace.set((now_ms() - start) / next.len().max(1) as f64);
         Ok(!self.pending.borrow().is_empty())
     }
@@ -1610,8 +1606,7 @@ impl Doc {
     fn imported(&mut self) -> Res<()> {
         self.spares.take();
         self.register_images()?;
-        self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
-        self.finish(vec![], false)?;
+        self.finish(vec![], true)?;
         self.version = format!("{:?}", self.doc.oplog_frontiers());
         Ok(())
     }
@@ -2060,7 +2055,7 @@ impl Doc {
         self.doc.commit();
     }
 
-    fn finish(&self, out: Vec<String>, history: bool) -> Res<Vec<String>> {
+    fn finish(&self, out: Vec<String>, aside: bool) -> Res<Vec<String>> {
         let icc = value(&self.doc.get_map("document"), "profile");
         if color::use_profile(match &icc {
             Some(LoroValue::Binary(b)) => Some(b),
@@ -2068,9 +2063,15 @@ impl Doc {
         }) {
             image::forget(&[]);
         }
-        if self.doc.get_pending_txn_len() > 0 {
-            self.commit();
-        }
+        let commit = || {
+            if self.doc.get_pending_txn_len() > 0 {
+                if aside {
+                    self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
+                }
+                self.commit();
+            }
+        };
+        commit();
         self.purge();
         self.numbers.take();
         self.check_links();
@@ -2086,11 +2087,11 @@ impl Doc {
         let reach = loop {
             let reach = self.reach();
             let todo: Vec<_> = (self.tree.roots().into_iter())
-                .filter(|p| !history && !done.contains(p) && self.is_sheet(*p) && self.laid(*p))
+                .filter(|p| !done.contains(p) && self.is_sheet(*p) && self.laid(*p))
                 .filter(|p| reach.as_ref().is_none_or(|r| r.roots.contains(p)))
                 .collect();
             let heads = reach.as_ref().map_or_else(|| self.heads(), |r| r.heads.clone());
-            if todo.is_empty() && (history || heads.is_subset(&placed)) {
+            if todo.is_empty() && heads.is_subset(&placed) {
                 break reach;
             }
             for p in todo {
@@ -2101,17 +2102,17 @@ impl Doc {
             let moved = self.place_anchored(&heads)?;
             placed.extend(heads);
             let settled = self.pending.borrow().is_empty();
-            let changed = moved | (!history && settled && self.refresh_tocs()?);
+            let changed = moved | (settled && self.refresh_tocs()?);
             debug_assert!(!changed || rounds < 8, "layout did not settle in 8 rounds");
             if changed && rounds < 8 {
                 rounds += 1;
                 done.clear();
             }
-            self.commit();
+            commit();
             self.purge();
         };
         #[cfg(debug_assertions)]
-        if !history && reach.is_some() {
+        if reach.is_some() {
             for p in self.tree.roots().into_iter().filter(|&p| self.is_sheet(p) && self.laid(p)) {
                 self.settle(p, &Modes::new(), &palette)?;
                 self.lay_out(p)?;
@@ -2119,7 +2120,7 @@ impl Doc {
             self.place_anchored(&self.heads())?;
             assert_eq!(self.doc.get_pending_txn_len(), 0, "a page left out lays out otherwise");
         }
-        if history || !self.pending.borrow().is_empty() {
+        if !self.pending.borrow().is_empty() {
             self.tocs.take();
         }
         self.palette.replace(Some(palette));
@@ -2689,22 +2690,11 @@ impl Doc {
         Ok(vec![id.to_string()])
     }
 
-    fn reframe(&self, id: &str, x: f64, y: f64, w: f64, h: f64, crop: bool) -> Res<Vec<String>> {
-        let id = self.layer(id)?;
-        check_frame([x, y, w, h])?;
-        let fills: Vec<Fill> = self.json(id, "fills");
-        let cropped = crop && fills.iter().any(|f| f.kind == FillKind::Image);
-        if cropped && (w <= 0.0 || h <= 0.0) {
-            return Err(Error::CropToNothing);
-        }
-        let was = self.bounds(id);
-        let [.., ow, oh] = was;
-        self.unbind(id, |p| p == "w" && w != ow || p == "h" && h != oh)?;
+    pub(super) fn fix_size(&self, id: TreeID, [w, h]: [bool; 2]) -> Res<()> {
         let old = self.layout(id).sizing;
         let mut sizing = old;
-        for (size, changed) in [(&mut sizing.horizontal, w != ow), (&mut sizing.vertical, h != oh)]
-        {
-            if changed {
+        for (size, fixed) in [(&mut sizing.horizontal, w), (&mut sizing.vertical, h)] {
+            if fixed {
                 *size = Size::Fixed;
             }
         }
@@ -2717,6 +2707,21 @@ impl Doc {
         if sizing != old {
             self.meta(id).insert(SIZING, loro(sizing)?)?;
         }
+        Ok(())
+    }
+
+    fn reframe(&self, id: &str, x: f64, y: f64, w: f64, h: f64, crop: bool) -> Res<Vec<String>> {
+        let id = self.layer(id)?;
+        check_frame([x, y, w, h])?;
+        let fills: Vec<Fill> = self.json(id, "fills");
+        let cropped = crop && fills.iter().any(|f| f.kind == FillKind::Image);
+        if cropped && (w <= 0.0 || h <= 0.0) {
+            return Err(Error::CropToNothing);
+        }
+        let was = self.bounds(id);
+        let [.., ow, oh] = was;
+        self.unbind(id, |p| p == "w" && w != ow || p == "h" && h != oh)?;
+        self.fix_size(id, [w != ow, h != oh])?;
         if self.table(id).is_some() {
             self.scale_table(id, w, h)?;
         }
@@ -2774,7 +2779,8 @@ impl Doc {
             }
         }
         self.set(id, props)?;
-        self.unbind(id, |p| !set[p].is_null())?;
+        let sizing = self.layout(id).sizing;
+        self.unbind(id, |p| !set[p].is_null() || !sizing.fixed(p))?;
         Ok(vec![])
     }
 
@@ -2968,6 +2974,10 @@ impl Doc {
         let m = self.meta(id);
         if self.kind(id) == Some(NodeKind::Text) {
             m.delete("text")?;
+            for k in STORY.into_iter().filter(|&k| k != "fills") {
+                m.delete(k)?;
+            }
+            self.unbind(id, |p| p != "fills" && STORY.contains(&p))?;
             m.insert(KIND, NodeKind::Shape.as_str())?;
             self.kinds.lock().unwrap().remove(&id);
             self.set(id, Props { sizing: Some(Sizing::default()), ..Props::default() })?;

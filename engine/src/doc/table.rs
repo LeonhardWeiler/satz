@@ -12,13 +12,25 @@ pub struct Table {
     pub rows: Vec<f64>,
 }
 
+const LEAST_COLUMN: f64 = 1e-3;
+
 impl Table {
     fn sound(&self) -> bool {
         let ok = |v: &f64, min: f64| v.is_finite() && *v >= min && *v <= MAX_LENGTH;
         !self.columns.is_empty()
             && !self.rows.is_empty()
-            && self.columns.iter().all(|v| ok(v, 1e-3))
+            && self.columns.iter().all(|v| ok(v, LEAST_COLUMN))
             && self.rows.iter().all(|v| ok(v, 0.0))
+    }
+}
+
+fn widen(columns: &mut [f64], w: f64) {
+    let n = columns.len() as f64;
+    let spare = columns.iter().sum::<f64>() - n * LEAST_COLUMN;
+    let more = (w - n * LEAST_COLUMN).max(0.0);
+    for c in columns {
+        let share = if spare > 1e-9 { (*c - LEAST_COLUMN) / spare } else { 1.0 / n };
+        *c = LEAST_COLUMN + share * more;
     }
 }
 
@@ -322,14 +334,25 @@ impl Doc {
             return Ok(());
         };
         let rows = self.row_heights(id, &t)?;
-        let (sw, sh): (f64, f64) = (t.columns.iter().sum(), rows.iter().sum());
+        let sh: f64 = rows.iter().sum();
         if w > 0.0 {
-            t.columns.iter_mut().for_each(|c| *c = (*c * w / sw).max(1e-3));
+            widen(&mut t.columns, w);
         }
         if h > 0.0 && sh > 0.0 {
             t.rows = rows.iter().map(|r| r * h / sh).collect();
         }
         self.meta(id).insert(TABLE, loro(&t)?).map_err(err)
+    }
+
+    pub(super) fn table_width(&self, id: TreeID, w: f64) -> Res<f64> {
+        let Some(mut t) = self.table(id) else {
+            return Ok(w);
+        };
+        if (t.columns.iter().sum::<f64>() - w).abs() > 1e-9 {
+            widen(&mut t.columns, w);
+            self.meta(id).insert(TABLE, loro(&t)?)?;
+        }
+        Ok(t.columns.iter().sum())
     }
 
     pub(super) fn lay_out_table(&self, id: TreeID, t: &Table) -> Res<()> {
