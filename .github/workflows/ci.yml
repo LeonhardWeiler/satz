@@ -92,7 +92,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [rust, e2e]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     env:
@@ -113,3 +113,5 @@ jobs:
             https://gitlab.com/api/v4/projects/87242023/trigger/pipeline
         env:
           GITLAB_TRIGGER_TOKEN: ${{ secrets.GITLAB_TRIGGER_TOKEN }}
+      - name: wait until the site serves this build
+        run: until curl -fsS https://satz.coprime.tech/sw.js | cmp dist/sw.js -; do sleep 15; done

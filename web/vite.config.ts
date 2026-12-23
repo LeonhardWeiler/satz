@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 
 const base = '/'
 const CHUNK_BUDGET = 600
+const LICENSES = 'licenses.txt'
 const MEDIA = 'A media query goes through media.ts.'
 const GLOBALS: Record<string, string> = {
   localStorage: 'Stored data goes through load and store in settings.ts.',
@@ -52,6 +53,19 @@ export default defineConfig({
       },
     },
     {
+      name: 'licenses',
+      apply: 'build',
+      generateBundle: {
+        order: 'post',
+        handler(_, bundle) {
+          const npm = bundle[LICENSES]
+          if (npm?.type !== 'asset') return this.error(`${LICENSES} is missing`)
+          const files = ['../LICENSE', '../engine/fonts/OFL.txt', '../engine/fonts/DMMono-OFL.txt', 'src/fonts/OFL.txt', 'src/hyph/LICENSE.txt', 'src/engine/licenses.txt']
+          npm.source = [...files.map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')), npm.source].join(`\n${'-'.repeat(80)}\n\n`)
+        },
+      },
+    },
+    {
       name: 'service-worker',
       apply: 'build',
       generateBundle(_, bundle) {
@@ -67,6 +81,7 @@ export default defineConfig({
     },
   ],
   build: {
+    license: { fileName: LICENSES },
     chunkSizeWarningLimit: CHUNK_BUDGET,
   },
   server: { fs: { allow: ['..'] } },

@@ -62,6 +62,7 @@
         };
         web = cargo // {
           packages = cargo.packages ++ (with pkgs; [
+            cargo-about
             wasm-pack
             wasm-bindgen-cli
             binaryen
