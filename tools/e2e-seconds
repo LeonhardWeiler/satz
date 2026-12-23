@@ -7,12 +7,12 @@ out = pathlib.Path(__file__).resolve().parent.parent / "web/e2e/seconds.json"
 
 
 def api(path, raw=False):
-    r = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout
+    r = subprocess.run(["gh", "api", "--allow-escape-sequences", path], check=True, capture_output=True, text=True).stdout
     return r if raw else json.loads(r)
 
 
 run = sys.argv[1] if len(sys.argv) > 1 else api(f"repos/{repo}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1")["workflow_runs"][0]["id"]
-line = re.compile(r"✓ +\d+ \[chromium\] › e2e/([^:]+):\d+:\d+ › .* \(([\d.]+)(m?s)\)$")
+line = re.compile(r"✓ +\d+ \[(?:chromium|firefox)\] › e2e/([^:]+):\d+:\d+ › .* \(([\d.]+)(m?s)\)$")
 seconds = Counter()
 for job in api(f"repos/{repo}/actions/runs/{run}/jobs?per_page=100")["jobs"]:
     if job["name"].startswith("e2e"):

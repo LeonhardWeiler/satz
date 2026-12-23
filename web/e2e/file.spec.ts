@@ -135,6 +135,7 @@ test('the first autosave asks the browser to keep the projects, and the projects
     navigator.storage.persist = () => Promise.resolve((kept = true))
   })
   await page.reload()
+  await expect(page.getByLabel('Zoom')).not.toHaveText('0%')
   expect(await kept()).toBe(false)
   await addPage(page)
   await expect.poll(kept).toBe(true)
@@ -268,14 +269,14 @@ test('an autosave the browser refuses says so', async ({ page }) => {
   await expect(page.getByText('Not autosaving')).toBeVisible()
 })
 
-test('an export worker that breaks says the export failed', async ({ page }) => {
+test('an export worker that breaks says the export failed', { annotation: { type: 'errors' } }, async ({ page }) => {
   await page.route(/exportWorker[^/]*\.js$/, (r) => r.fulfill({ contentType: 'text/javascript', body: "onmessage = () => { throw new Error('trap') }" }))
   await open(page)
   await (await exportButton(page)).click()
   await expect(page.getByText(/^Could not export the PDF: .*trap/)).toBeVisible()
 })
 
-test('an export worker that fails at startup is replaced by the next export', async ({ page }) => {
+test('an export worker that fails at startup is replaced by the next export', { annotation: { type: 'errors' } }, async ({ page }) => {
   let first = true
   await page.route(/exportWorker[^/]*\.js$/, (r) => {
     if (!first) return r.continue()
@@ -313,4 +314,15 @@ test('a figma file opens with a page for each of its frames', async ({ page }) =
   await choose(page, `${import.meta.dirname}/../../engine/testdata/structure.fig`)
   await expect(page).toHaveTitle(/structure\.satz - Satz/)
   await pageCount(page, 2)
+})
+
+test('the input behind a file chooser outlives a garbage collection', async ({ page }) => {
+  await page.evaluate(() => {
+    HTMLInputElement.prototype.click = function () {
+      Object.assign(window, { picking: new WeakRef(this) })
+    }
+  })
+  await page.keyboard.press('Control+o')
+  await page.requestGC()
+  expect(await page.evaluate(() => (window as unknown as { picking: WeakRef<HTMLInputElement> }).picking.deref()?.type)).toBe('file')
 })
