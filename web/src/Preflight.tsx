@@ -35,7 +35,9 @@ const problem = (i: Issue, editor: Editor) =>
                   ? `${length(i.distance)} from the trim`
                   : i.problem === 'missingGlyph'
                     ? `The font lacks ${JSON.stringify(i.character)}`
-                    : 'RGB color'
+                    : i.problem === 'wide'
+                      ? 'Text wider than its frame'
+                      : 'RGB color'
 
 export const isError = (i: Issue) => ['overset', 'missingFont', 'missingImage', 'missingGlyph', 'shortOfBleed', 'ink'].includes(i.problem)
 const options = (values: number[], unit: string, zero: string, v: number) => Object.fromEntries([...new Set([0, ...values, v])].map((n) => [String(n), n ? `${n} ${unit}` : zero]))

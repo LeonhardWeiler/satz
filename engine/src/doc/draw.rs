@@ -79,6 +79,7 @@ pub enum Problem {
     Gamut,
     Ink { ink: f64 },
     MissingGlyph { character: String },
+    Wide,
     NearTrim { distance: f64 },
 }
 
@@ -460,10 +461,13 @@ fn visit(n: &Node, p: &Page, area: Option<Area>, snap: &Snapshot, out: &mut Vec<
         .collect();
     let mut children: &[Rc<Node>] = &[];
     match &n.kind {
-        Kind::Text { story, overset, frame, .. } => {
+        Kind::Text { story, overset, frame, placed, .. } => {
             colors.extend(frame.column_rule.as_ref().map(|r| &r.color));
             if let Some(words) = *overset {
                 problems.push(Problem::Overset { words });
+            }
+            if placed.wide {
+                problems.push(Problem::Wide);
             }
             let head = TreeID::try_from(story.as_str()).ok().filter(|_| *story == n.id);
             if let Some(content) = head.and_then(|h| snap.stories.get(&h)) {
@@ -2005,7 +2009,14 @@ mod tests {
         assert_eq!(content(&d), "a\nb\nc\nd\te\u{18}");
         assert_eq!(problems(&d), []);
         set_text(&mut d, &t, "a 漢");
-        assert_eq!(problems(&d), [(t, Problem::MissingGlyph { character: "漢".into() })]);
+        assert_eq!(problems(&d), [(t.clone(), Problem::MissingGlyph { character: "漢".into() })]);
+        set_text(&mut d, &t, "a\u{ad}b\u{200b}c");
+        assert_eq!(problems(&d), []);
+        set_text(&mut d, &t, &format!("a {} {}", "b".repeat(20), " ".repeat(300)));
+        assert_eq!(problems(&d), []);
+        let narrow = fixed_text(&mut d, &p, [20.0, 440.0, 60.0, 80.0]);
+        set_text(&mut d, &narrow, &format!("a {} b", "b".repeat(20)));
+        assert_eq!(problems(&d), [(narrow, Problem::Wide)]);
     }
 
     #[test]
