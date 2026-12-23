@@ -8,7 +8,7 @@ const MAX = 60 << 20
 const TAIL = 256 << 10
 
 export type Shared = { secret: string; id: string; seq: number; known: Uint8Array }
-export type Live = { link: string; state: keyof typeof LIVE; shared: () => Shared; end: () => void; remove: () => void }
+export type Live = { edit: string | undefined; view: string; state: keyof typeof LIVE; shared: () => Shared; end: () => void; remove: () => void }
 
 export const LIVE = { connecting: 'Connecting…', live: 'Live', offline: 'Offline, your edits are sent later' } as const
 
@@ -31,12 +31,13 @@ async function derive(secret: Uint8Array<ArrayBuffer>, info: string, bytes: numb
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: utf8.encode(info) }, key, bytes * 8))
 }
 
-async function keys(link: string) {
-  const secret = Uint8Array.fromBase64(link.replace('edit=', ''), { alphabet: 'base64url' })
+export async function keys(link: string) {
+  const edits = link.startsWith('edit=')
+  const secret = Uint8Array.fromBase64(link.slice(5), { alphabet: 'base64url' })
   if (secret.length !== 16) throw new Error('the link is incomplete')
-  const view = await derive(secret, 'view', 16)
-  const [id, key, write] = await Promise.all([derive(view, 'id', 16), derive(view, 'key', 32), derive(secret, 'write', 32)])
-  return { id: id.toHex(), key: await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt', 'decrypt']), write }
+  const view = edits ? await derive(secret, 'view', 16) : secret
+  const [id, key, write] = await Promise.all([derive(view, 'id', 16), derive(view, 'key', 32), edits ? derive(secret, 'write', 32) : null])
+  return { id: id.toHex(), key: await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt', 'decrypt']), write, view: `view=${base64(view)}` }
 }
 type Keys = Awaited<ReturnType<typeof keys>>
 
@@ -56,7 +57,7 @@ async function unseal(key: CryptoKey, kind: number, b: Uint8Array<ArrayBuffer>) 
 function dial({ id, write }: Keys, since: number, create: boolean, heard: (frame: Uint8Array<ArrayBuffer>) => Promise<void> | void, closed: (e: Error) => void) {
   const socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/live/${id}`)
   socket.binaryType = 'arraybuffer'
-  socket.onopen = () => socket.send(join([HELLO, +create], number(since), write))
+  socket.onopen = () => socket.send(join([HELLO, +create], number(since), write ?? []))
   let work = Promise.resolve()
   socket.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
     work = work
@@ -116,7 +117,7 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
   const flush = () => {
     clearTimeout(timer)
     timer = undefined
-    if (!ended && caughtUp && !editor.version) send()
+    if (!ended && caughtUp && k.write && !editor.version) send()
   }
   const compact = () => {
     if (unsaved.length || inbox.length || tail < Math.max(TAIL, whole) || send(true)) return
@@ -197,7 +198,8 @@ function connect(editor: Editor, project: string, { secret, id, ...at }: Shared,
   const online = () => editor.live?.state === 'offline' && open()
 
   const live: Live = {
-    link: `${location.origin}/#${secret}`,
+    edit: k.write ? `${location.origin}/#${secret}` : undefined,
+    view: `${location.origin}/#${k.view}`,
     state: 'connecting',
     shared: () => ({ secret, id, seq, known }),
     end: () => {
@@ -234,12 +236,9 @@ export async function unshare(editor: Editor) {
   if (await ask('Stop sharing? The link stops working and the project is deleted on the server. Everyone keeps their own copy.', 'Stop sharing')) editor.live?.remove()
 }
 
-export async function resume(editor: Editor, shared: Shared) {
-  const { project } = editor
-  const k = await keys(shared.secret)
-  if (!project || editor.project !== project) return
+export function resume(editor: Editor, shared: Shared, k: Keys) {
   editor.engine.goLive(shared.known)
-  connect(editor, project, shared, k, !shared.seq)
+  connect(editor, editor.project!, shared, k, !shared.seq)
 }
 
 const fetched = (k: Keys) =>
@@ -262,14 +261,14 @@ const fetched = (k: Keys) =>
     )
   })
 
-export const isLink = (hash: string) => hash.startsWith('#edit=')
+export const isLink = (hash: string) => /^#(edit|view)=/.test(hash)
 
 export async function follow(editor: Editor, hash: string) {
   try {
     const secret = hash.slice(1)
     const k = await keys(secret)
     const own = (await projects()).find((p) => p.live?.id === k.id)
-    if (own) return await openProject(editor, own.id)
+    if (own) return await openProject(editor, own.id, k.write ? secret : undefined)
     const all = await fetched(k)
     const updates = all.flatMap((i) => (i.data?.length ? [i.data] : []))
     const [first, ...rest] = updates

@@ -3,12 +3,12 @@ import { autosaved, drag, expect, open, screen, test } from './util'
 
 const layers = (page: Page) => page.getByRole('tree', { name: 'Layers' }).getByRole('treeitem')
 
-async function share(page: Page) {
+async function share(page: Page, what = 'Can edit') {
   await page.getByRole('button', { name: 'Share' }).click()
   const dialog = page.getByRole('dialog', { name: 'Share' })
-  await dialog.getByRole('button', { name: 'Create link' }).click()
+  await dialog.getByRole('button', { name: 'Create links' }).click()
   await expect(dialog.getByRole('status')).toHaveText('Live')
-  const link = await dialog.getByLabel('Link to edit').inputValue()
+  const link = await dialog.getByRole('textbox', { name: what }).inputValue()
   await page.keyboard.press('Escape')
   return link
 }
@@ -105,4 +105,46 @@ test('a project that is no longer shared stays with everyone, the link ends', { 
   const late = await (await browser.newContext()).newPage()
   await late.goto(link)
   await expect(late.getByRole('status')).toHaveText(/it is no longer shared/)
+})
+
+test('the link to view shows the project live and changes nothing until it is copied', async ({ page, browser }) => {
+  await open(page)
+  await rect(page, 20)
+  const viewer = await visit(browser, await share(page, 'Can view'))
+  const n = await layers(page).count()
+  await expect(layers(viewer)).toHaveCount(n)
+  await expect(viewer.getByRole('toolbar', { name: 'Tools' })).toBeHidden()
+  await rect(viewer, 60)
+  const [x, y] = await screen(viewer, 27, 157)
+  await viewer.mouse.click(x, y)
+  await expect(viewer.getByRole('treeitem', { selected: true })).toHaveCount(1)
+  await expect(viewer.getByRole('complementary', { name: 'Properties' }).getByRole('textbox').first()).toBeDisabled()
+  await drag(viewer, [x, y], [x + 50, y + 50])
+  await viewer.keyboard.press('Delete')
+  await viewer.keyboard.press('Control+d')
+  await rect(page, 100)
+  await expect(layers(viewer)).toHaveCount(n + 1)
+  await expect(layers(page)).toHaveCount(n + 1)
+
+  await viewer.reload()
+  await expect(viewer.getByText('View only')).toBeVisible()
+  await viewer.getByRole('button', { name: 'Make a copy' }).click()
+  await expect(viewer.getByRole('heading', { name: 'copy' })).toBeVisible()
+  await rect(viewer, 60)
+  await expect(layers(viewer)).toHaveCount(n + 2)
+  await expect(layers(page)).toHaveCount(n + 1)
+})
+
+test('the link to edit turns a viewed project into an edited one', async ({ page, browser }) => {
+  await open(page)
+  const viewer = await visit(browser, await share(page, 'Can view'))
+  await page.getByRole('button', { name: 'Share, Live' }).click()
+  const edit = await page.getByRole('textbox', { name: 'Can edit' }).inputValue()
+  await page.keyboard.press('Escape')
+  await autosaved(viewer, false)
+  await viewer.evaluate((link) => (location.hash = new URL(link).hash), edit)
+  await expect(viewer.getByRole('toolbar', { name: 'Tools' })).toBeVisible()
+  const n = await layers(page).count()
+  await rect(viewer, 60)
+  await expect(layers(page)).toHaveCount(n + 1)
 })

@@ -984,12 +984,16 @@ input[type='range']:focus-visible::-moz-range-thumb {
   border-left: 1px solid var(--border);
 }
 
-.left > *,
-.right > * {
+.app fieldset {
+  display: contents;
+}
+
+:is(.left, .right) > *,
+:is(.left, .right) > fieldset > * {
   min-width: 160px;
 }
 
-.left > .panel {
+:is(.left, .left > fieldset) > .panel {
   flex: 0 1 auto;
 }
 

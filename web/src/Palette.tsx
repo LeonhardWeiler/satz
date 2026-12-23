@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react'
-import { able, ACTION_LIST, ONLY_WHEN_ABLE } from './commands'
+import { able, ACTION_LIST, offered } from './commands'
 import { keysOf } from './keys'
 import { Chip, ink, NO_SCOPE } from './ColorPicker'
 import type { Editor } from './editor'
@@ -38,7 +38,7 @@ const flat = (nodes: Node[]): Node[] => nodes.flatMap((n) => [n, ...('children' 
 function items(editor: Editor): Item[] {
   const { pages, swatches, textStyles, colorMode } = editor.snapshot
   return [
-    ...ACTION_LIST.filter((a) => !ONLY_WHEN_ABLE.has(a.id) || able(editor, a)).map((a) => ({ id: a.id, group: 'Commands', title: a.title, keys: keysOf(a), off: !able(editor, a), run: () => a.run(editor) })),
+    ...ACTION_LIST.filter((a) => offered(editor, a)).map((a) => ({ id: a.id, group: 'Commands', title: a.title, keys: keysOf(a), off: !able(editor, a), run: () => a.run(editor) })),
     ...pages.flatMap((p) =>
       flat(p.children).map((n) => ({
         id: n.id,

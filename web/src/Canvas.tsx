@@ -254,7 +254,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       return pages.reduce((a, b) => (away(b) < away(a) ? b : a))
     }
     const guideAt = (p: Point) => {
-      if (!editor.grids || editor.preflight) return undefined
+      if (!editor.grids || editor.preflight || editor.viewing) return undefined
       for (const s of editor.sheets) {
         for (const axis of ['x', 'y'] as const) {
           const index = s.guides[axis].findIndex((g) => Math.abs((axis === 'x' ? s.x + g : g) - p[axis]) < HIT / view.zoom)
@@ -263,7 +263,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       }
     }
     const fromRuler = (axis: 'x' | 'y') => (e: PointerEvent) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || editor.viewing) return
       editor.set({ grids: true })
       editor.point({ dragging: true })
       canvas.setPointerCapture(e.pointerId)
@@ -299,7 +299,7 @@ export function Canvas({ editor }: { editor: Editor }) {
     }
     const ports = () => {
       const [n] = editor.selected()
-      if (editor.tool !== 'move' || editor.selection.length !== 1 || editor.editing || n?.kind !== 'text') return undefined
+      if (editor.viewing || editor.tool !== 'move' || editor.selection.length !== 1 || editor.editing || n?.kind !== 'text') return undefined
       if (n.sizing.horizontal === 'hug' && n.sizing.vertical === 'hug' && !n.prev && !n.next) return undefined
       const p = portsOf(view, editor.shown(n))
       return { node: n, out: p.out, in: n.prev || n.next ? p.in : undefined }
@@ -322,7 +322,7 @@ export function Canvas({ editor }: { editor: Editor }) {
     const handles = () => {
       const selected = editor.selected()
       const nodes = selected.map(placed)
-      if ((editor.tool !== 'move' && drag?.kind !== 'draw') || !nodes.length || editor.editing || editor.vector) return {}
+      if (editor.viewing || (editor.tool !== 'move' && drag?.kind !== 'draw') || !nodes.length || editor.editing || editor.vector) return {}
       const one = nodes.length === 1 ? selected[0] : undefined
       const n = one && placed(one)
       const line = n && ends(n)
@@ -511,7 +511,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           accent: (accent ||= getComputedStyle(canvas).getPropertyValue('--select')),
           bad: (bad ||= getComputedStyle(canvas).getPropertyValue('--bad')),
           pasteboard: !editor.preflight,
-          selection: [...(editor.selection.length > 1 || ed || drag?.kind === 'marquee' ? editor.selected() : []), ...selectedCells(editor)].map(outline),
+          selection: [...(editor.selection.length > 1 || editor.viewing || ed || drag?.kind === 'marquee' ? editor.selected() : []), ...selectedCells(editor)].map(outline),
           editing: !!ed,
           hover: image && cursor ? { x: cursor.x - image.w / 2, y: cursor.y - image.h / 2, w: image.w, h: image.h } : over && outline(over),
           marquee,
@@ -636,7 +636,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       return hit
     }
     const swaps = () => {
-      if (editor.tool !== 'move' || editor.editing || editor.vector) return []
+      if (editor.viewing || editor.tool !== 'move' || editor.editing || editor.vector) return []
       const one = editor.selection.length === 1 && editor.selected()[0]
       const nodes = editor.selection.length > 1 ? editor.selected().filter((n) => !isCell(n)) : one && (one.kind === 'group' || (one.kind === 'frame' && one.direction !== 'none')) ? one.children.filter((n) => !n.hidden && !n.absolute) : []
       return nodes.length < 2

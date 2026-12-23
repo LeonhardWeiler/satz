@@ -17,8 +17,14 @@
   margin: 12px 0 16px;
 }
 
-.share-dialog .share-link {
-  margin-bottom: 16px;
+.share-row {
+  margin: 12px 0 16px;
+}
+
+.share-link {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .share-link input {

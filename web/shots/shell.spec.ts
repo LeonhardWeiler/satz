@@ -258,7 +258,7 @@ test('share dialog', async ({ page }) => {
   await page.getByRole('button', { name: 'Share' }).click()
   const d = page.getByRole('dialog', { name: 'Share' })
   await shot(page, D, '06 share, not shared', 'Share dialog of a project that is not shared', [d])
-  await d.getByRole('button', { name: 'Create link' }).click()
+  await d.getByRole('button', { name: 'Create links' }).click()
   await expect(d.getByRole('status')).toHaveText('Live')
   await shot(page, D, '07 share, live', 'Share dialog of a shared project', [d])
   await page.keyboard.press('Escape')

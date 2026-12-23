@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { NARROW, useMedia } from './media'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, NameInput, Tabs } from './controls'
-import { able, ACTIONS, MENU, ONLY_WHEN_ABLE, type ActionId } from './commands'
+import { ACTIONS, MENU, offered, type ActionId } from './commands'
 import { actionItem, ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
 import { Find } from './Find'
@@ -79,6 +79,7 @@ export function App({ editor }: { editor: Editor }) {
   const errors = issues.filter(isError).length
   const home = useEditor(editor, (e) => e.home)
   const live = useEditor(editor, (e) => e.live?.state)
+  const viewing = useEditor(editor, (e) => e.viewing)
 
   const exporting = useEditor(editor, (e) => e.exporting)
   const starting = useEditor(editor, (e) => e.starting)
@@ -187,7 +188,7 @@ export function App({ editor }: { editor: Editor }) {
     <main className={['app', narrow && 'narrow', hidden[at('left')] && 'no-left', hidden[at('right')] && 'no-right', hidden.ui && 'no-ui', hidden.rulers && 'no-rulers'].filter(Boolean).join(' ')}>
       <div className="left" inert={off('left')}>
         <Edge side="left" />
-        <div className="brand" title="Double-click to rename" onDoubleClick={() => setRenaming(true)} onBlur={() => setRenaming(false)}>
+        <div className="brand" title="Double-click to rename" onDoubleClick={() => setRenaming(!viewing)} onBlur={() => setRenaming(false)}>
           <Button className="mark" label="Projects" onClick={() => void flush().then(() => show(editor, null))} />
           {renaming ? (
             <>
@@ -203,7 +204,13 @@ export function App({ editor }: { editor: Editor }) {
           {unkept}
         </div>
         <Tabs label="Left panel" tabs={['Layers', 'Assets'] as const} value={tab} onChange={(tab) => editor.set({ tab })} />
-        {tab === 'Layers' ? <Layers editor={editor} /> : <Assets editor={editor} />}
+        {tab === 'Layers' ? (
+          <Layers editor={editor} />
+        ) : (
+          <fieldset disabled={viewing}>
+            <Assets editor={editor} />
+          </fieldset>
+        )}
       </div>
       <header className="bar" inert={hidden.ui}>
         <div className="bar-side">
@@ -217,7 +224,16 @@ export function App({ editor }: { editor: Editor }) {
               <span className="sep" />
             </>
           )}
-          {!overview && <Toolbar editor={editor} onPlaceImage={() => void placeImages(editor)} />}
+          {viewing ? (
+            <>
+              <span className="viewing">View only</span>
+              <Button variant="secondary" onClick={() => ACTIONS.makeCopy.run(editor)}>
+                Make a copy
+              </Button>
+            </>
+          ) : (
+            !overview && <Toolbar editor={editor} onPlaceImage={() => void placeImages(editor)} />
+          )}
         </div>
         <div className="bar-mid">{!overview && <Switcher editor={editor} />}</div>
         <div className="bar-side end">
@@ -237,7 +253,7 @@ export function App({ editor }: { editor: Editor }) {
           <Button variant="tool" className="palette-button" tip="Search commands, layers and pages" action="commandPalette" onClick={() => showDialog(editor, 'palette')} icon="search" />
           <Button variant="tool" className="toggle" action="pageOverview" aria-pressed={overview} onClick={() => editor.toggleOverview()} icon="pages" />
           <span className="sep" />
-          <Button variant="tool" action="versionHistory" onClick={() => showDialog(editor, 'history')} icon="clock" />
+          {!viewing && <Button variant="tool" action="versionHistory" onClick={() => showDialog(editor, 'history')} icon="clock" />}
           <Button variant="tool" action="settings" onClick={() => showDialog(editor, 'settings')} icon="settings" />
           <Button
             variant="tool"
@@ -262,7 +278,13 @@ export function App({ editor }: { editor: Editor }) {
       <Suspense>{overview && <Overview editor={editor} onClose={() => editor.set({ overview: null })} />}</Suspense>
       <div className="right" inert={off('right')}>
         <Edge side="right" />
-        {preflight ? <Preflight editor={editor} exporting={exporting} onExport={(format, pages) => exportAs(editor, format, pages)} /> : <Properties key={picked} editor={editor} />}
+        {preflight ? (
+          <Preflight editor={editor} exporting={exporting} onExport={(format, pages) => exportAs(editor, format, pages)} />
+        ) : (
+          <fieldset disabled={viewing}>
+            <Properties key={picked} editor={editor} />
+          </fieldset>
+        )}
       </div>
       {starting && <Start editor={editor} onClose={() => editor.set({ starting: false })} />}
       {finding && <Find editor={editor} />}
@@ -279,7 +301,7 @@ export function App({ editor }: { editor: Editor }) {
           label="Actions"
           onClose={() => setMenu(null)}
           items={MENU[menu.sub ?? (selected ? 'selected' : 'none')]
-            .filter((t) => !t || t === 'Transform' || (t === 'Table' ? MENU.table : [t]).some((t) => t && t !== 'Transform' && t !== 'Table' && (!ONLY_WHEN_ABLE.has(t) || able(editor, ACTIONS[t]))))
+            .filter((t) => !t || t === 'Transform' || (t === 'Table' ? MENU.table : [t]).some((t) => t && t !== 'Transform' && t !== 'Table' && offered(editor, ACTIONS[t])))
             .map((title) => {
               if (title === 'Transform' || title === 'Table') return { label: title, run: () => setTimeout(() => setMenu({ ...menu, sub: title.toLowerCase() as 'transform' | 'table' })), keys: '›' }
               const a = title && ACTIONS[title]

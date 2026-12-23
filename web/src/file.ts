@@ -4,7 +4,7 @@ import { firstPage, UNTITLED, type Editor } from './editor'
 import type { Typeface } from './model'
 import { PT_PER_IN, type Snapshot } from './types'
 import type { Out, Preview, Replies, Reply, Request, Task } from './exportProtocol'
-import { resume, type Shared } from './live'
+import { keys, resume, type Shared } from './live'
 
 export type Handle = FileSystemFileHandle & {
   queryPermission(o: { mode: 'read' }): Promise<PermissionState>
@@ -113,18 +113,20 @@ export function show(editor: Editor, id: string | null) {
   editor.set(id ? { project: id, home: false } : { home: true })
 }
 
-export async function openProject(editor: Editor, id: string) {
+export async function openProject(editor: Editor, id: string, secret?: string) {
   await flush()
   const saved = await stored(id).catch(() => undefined)
   if (!saved) return editor.fail('Could not open the project: it is not in this browser.')
+  const kept = (await result<Project | undefined>((await store('projects')).get(id)))?.live
+  const live = kept && { ...kept, secret: secret ?? kept.secret }
+  const k = live && (await keys(live.secret))
   try {
     editor.load(saved.bytes, { name: saved.name, handle: saved.handle }, saved.dirty, saved.updates)
   } catch (e) {
     return editor.fail(`Could not open ${saved.name}: ${(e as Error).message}.`)
   }
   show(editor, id)
-  const live = (await result<Project | undefined>((await store('projects')).get(id)))?.live
-  if (live) await resume(editor, live)
+  if (live) resume(editor, live, k!)
   await findGranted(editor)
 }
 
@@ -148,15 +150,17 @@ export async function begin(editor: Editor, bytes: Uint8Array, file = UNTITLED, 
   show(editor, crypto.randomUUID())
 }
 
+export const copyProject = (editor: Editor) => begin(editor, editor.engine.updates(new Uint8Array()), { name: editor.file.name.replace(/(\.satz)?$/, ' copy.satz'), handle: null })
+
 export function cover(engine: Editor['engine'], snapshot: Snapshot) {
   const p = firstPage(snapshot)
   return engine.png(p.id, (240 * PT_PER_IN) / Math.max(p.width, p.height))
 }
 
 export function autosave(editor: Editor) {
-  const file = () => `${editor.project} ${editor.dirty} ${editor.file.name} ${editor.live?.link}`
+  const file = () => `${editor.project} ${editor.dirty} ${editor.file.name} ${editor.live?.edit ?? editor.live?.view}`
   const state = () => editor.engine.version() + file()
-  let last = state()
+  let last = editor.live ? '' : state()
   let timer = 0
   let seen: Uint8Array | undefined
   let base = ''
@@ -444,6 +448,7 @@ async function placeImage(editor: Editor, file: File, handle: Handle | null = nu
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (!imports(file.name) && handle && editor.snapshot.linkImages) {
       const hash = editor.loadImage(bytes, file.name, true)
+      if (!hash) return
       return await result((await store('links')).put(handle, hash))
     }
     if (!imports(file.name)) return void editor.loadImage(bytes, file.name)
