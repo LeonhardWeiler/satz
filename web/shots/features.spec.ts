@@ -11,7 +11,7 @@ test('table', async ({ page }) => {
   await rest(page)
   await shot(page, F, '01 table', 'A drawn table, selected')
   await shot(page, F, '02 table section', 'Properties of a table', ['right'])
-  await page.mouse.dblclick(...(await screen(page, 25, 23)))
+  await page.mouse.dblclick(...(await screen(page, 35, 25)))
   await page.keyboard.type('Launch')
   await page.keyboard.press('Tab')
   await page.keyboard.type('21 December')
