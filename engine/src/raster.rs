@@ -33,6 +33,10 @@ pub fn png(ops: &[Op], ppi: f32) -> Option<Vec<u8>> {
     crate::image::encode(px.data(), (px.width(), px.height()))
 }
 
+fn margin(w: f32, h: f32) -> f32 {
+    (((w - h).powi(2) + 4.0 * MAX_PIXELS).sqrt() - w - h).max(0.0) / 4.0
+}
+
 pub fn rasterize(ops: &[Op], [x, y, w, h]: [f32; 4], ppi: f32, images: Images) -> Option<Pixmap> {
     let scale = fit(w, h, ppi) / PT_PER_IN;
     let mut px =
@@ -247,14 +251,17 @@ fn render(px: &mut Pixmap, ops: &[Op], t: Transform, clip: Option<&Mask>, images
                 let (lo, hi) = moves.iter().fold(([0.0f32; 2], [0.0f32; 2]), |(lo, hi), m| {
                     ([lo[0].min(m[0]), lo[1].min(m[1])], [hi[0].max(m[0]), hi[1].max(m[1])])
                 });
+                let (w, h) = (px.width() as f32, px.height() as f32);
+                let most = margin(w, h);
+                let past = |d: f32| (d + pad).min(most);
                 let area = extent(&ops[i + 1..end])
                     .and_then(|[x, y, w, h]| tiny_skia::Rect::from_xywh(x, y, w, h)?.transform(t))
                     .and_then(|r| {
                         tiny_skia::Rect::from_ltrb(
-                            (r.left() + lo[0] - pad).max(0.0),
-                            (r.top() + lo[1] - pad).max(0.0),
-                            (r.right() + hi[0] + pad).min(px.width() as f32),
-                            (r.bottom() + hi[1] + pad).min(px.height() as f32),
+                            (r.left() + lo[0] - pad).max(-past(hi[0])),
+                            (r.top() + lo[1] - pad).max(-past(hi[1])),
+                            (r.right() + hi[0] + pad).min(w + past(-lo[0])),
+                            (r.bottom() + hi[1] + pad).min(h + past(-lo[1])),
                         )?
                         .round_out()
                     });
@@ -535,6 +542,34 @@ mod tests {
         let p = px.pixel(6, 2).unwrap();
         assert_eq!((p.red(), p.alpha()), (255, 255));
         assert_eq!(px.pixel(2, 2).unwrap().red(), 0);
+    }
+
+    #[test]
+    fn a_blur_and_a_shadow_take_in_what_lies_past_the_page() {
+        let blurred = |blur, shadows, x| {
+            let ops = [
+                Op::PushLayer { opacity: 1.0, blend: Blend::Normal, blur, shadows },
+                Op::FillPath { paint: BLACK, path: rect(x, -100.0, 150.0, 300.0) },
+                Op::PopLayer,
+            ];
+            let px = rasterize(&ops, [0.0, 0.0, 100.0, 100.0], 72.0, &|id, _| image::pixmap(id));
+            alpha(&px.unwrap(), 0, 50)
+        };
+        let shadow = |blur| {
+            vec![Shadow {
+                offset: [200.0, 0.0],
+                blur,
+                color: [1.0, 0.0, 0.0, 1.0],
+                ink: crate::color::Ink::Rgb,
+            }]
+        };
+        assert_eq!(blurred(16.0, vec![], -100.0), 255);
+        assert_eq!(blurred(0.0, shadow(0.0), -300.0), 255);
+        assert_eq!(blurred(0.0, shadow(16.0), -300.0), 255);
+        for (w, h) in [(100.0, 100.0), (4000.0, 300.0), (8192.0, 8192.0), (20000.0, 5000.0)] {
+            let m = margin(w, h);
+            assert!(m == 0.0 || ((w + 2.0 * m) * (h + 2.0 * m) / MAX_PIXELS - 1.0).abs() < 1e-3);
+        }
     }
 
     #[test]
