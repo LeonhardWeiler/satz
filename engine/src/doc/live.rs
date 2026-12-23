@@ -18,11 +18,34 @@ impl Doc {
         self.live.known.encode()
     }
 
+    fn embed_fonts(&mut self) {
+        let snap = self.snapshot();
+        let spans = snap.stories.values().flat_map(|s| &s.spans).map(|s| &s.attrs);
+        let styles = snap.palette.text_styles.iter().map(|s| &s.attrs);
+        let used: HashSet<_> =
+            spans.chain(styles).filter_map(|a| Some(&a.font.as_ref()?.hash)).collect();
+        let fonts = self.doc.get_map(FONTS);
+        for hash in used {
+            if fonts.get(hash).is_none()
+                && let Some(bytes) = text::own_font(hash)
+            {
+                fonts.insert(hash, bytes.to_vec()).expect("insert");
+            }
+        }
+        if self.doc.get_pending_txn_len() > 0 {
+            self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
+            self.commit();
+            self.version = format!("{:?}", self.doc.oplog_frontiers());
+        }
+    }
+
     pub fn share(&mut self, all: bool) -> Option<Vec<u8>> {
         let now = self.doc.oplog_vv();
         if self.live.known.includes_vv(&now) || !all && self.live.quiet == now {
             return None;
         }
+        self.embed_fonts();
+        let now = self.doc.oplog_vv();
         let known = &self.live.known;
         let new = self.updates(&if known.is_empty() { vec![] } else { known.encode() });
         self.live = Live { known: now.clone(), quiet: now };
@@ -82,6 +105,43 @@ mod tests {
         assert!(pass(&mut a, &mut b));
         assert!(!pass(&mut b, &mut a));
         assert_eq!(page(&b).children.len(), 2);
+    }
+
+    #[test]
+    fn a_font_travels_with_the_shared_project_and_stays_in_it() {
+        let (mut d, _) = empty();
+        let t = text(&mut d, "Hello");
+        let face = d.add_font(MONO).unwrap();
+        let props = TextProps { font: Some(face.clone()), ..TextProps::default() };
+        format(&mut d, &t, None, props).unwrap();
+        let sent = d.share(true).unwrap();
+        assert!(!d.save().windows(64).any(|w| w == &MONO[4096..4160]));
+
+        text::remove_font(&face.hash);
+        let theirs = Doc::open(&sent, &[]).unwrap();
+        assert_eq!(theirs.snapshot().missing_fonts, []);
+        assert_eq!(theirs.snapshot().lent_fonts, std::slice::from_ref(&face.hash));
+        assert_eq!(text::own_font(&face.hash), None);
+
+        let copy = Doc::load(&theirs.save()).unwrap();
+        assert_eq!(copy.snapshot().missing_fonts[0].font, face);
+        assert_eq!(copy.snapshot().lent_fonts, [] as [String; 0]);
+    }
+
+    #[test]
+    fn a_font_that_arrives_sets_its_text_again() {
+        let (mut d, _) = empty();
+        let t = text(&mut d, "Hello");
+        let (mut a, mut b) = pair(d);
+        let face = a.add_font(MONO).unwrap();
+        let props = TextProps { font: Some(face.clone()), ..TextProps::default() };
+        format(&mut a, &t, None, props).unwrap();
+        let width = page(&a).children[0].w;
+        let sent = a.share(false).unwrap();
+        text::remove_font(&face.hash);
+        b.receive(&[sent]).unwrap();
+        assert_eq!(b.snapshot().missing_fonts, []);
+        assert_eq!(page(&b).children[0].w, width);
     }
 
     #[test]

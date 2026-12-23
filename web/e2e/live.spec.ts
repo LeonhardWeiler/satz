@@ -1,7 +1,8 @@
 import type { Browser, Page, WebSocketRoute } from '@playwright/test'
-import { autosaved, drag, expect, open, screen, test } from './util'
+import { assets, autosaved, choose, drag, expect, open, screen, test } from './util'
 
 const layers = (page: Page) => page.getByRole('tree', { name: 'Layers' }).getByRole('treeitem')
+const fonts = (page: Page) => page.getByRole('region', { name: 'Fonts' })
 
 async function share(page: Page, what = 'Can edit') {
   await page.getByRole('button', { name: 'Share' }).click()
@@ -149,4 +150,32 @@ test('the link to edit turns a viewed project into an edited one', async ({ page
   const n = await layers(page).count()
   await rect(viewer, 60)
   await expect(layers(page)).toHaveCount(n + 1)
+})
+
+test('a font added by one side sets the text of the other and stays in the project', async ({ page, browser }) => {
+  await open(page)
+  await assets(page)
+  const chooser = page.waitForEvent('filechooser')
+  await fonts(page).getByRole('button', { name: 'Add font' }).click()
+  await page.getByRole('menuitem', { name: 'Font files…' }).click()
+  await (await chooser).setFiles(new URL('../../engine/fonts/DMMono-Regular.ttf', import.meta.url).pathname)
+  await expect(fonts(page)).toContainText('DM Mono Regular')
+  const other = await visit(browser, await share(page))
+  await page.getByRole('tab', { name: 'Layers' }).click()
+  await layers(page)
+    .getByRole('button', { name: /^Satz sets type/ })
+    .click()
+  await choose(page.getByRole('combobox', { name: 'Font', exact: true }), 'DM Mono')
+  await assets(other)
+  await expect(fonts(other).getByRole('listitem')).toHaveText(['Source Serif 4', 'DM Mono Regular'])
+  await expect(fonts(other).getByRole('button', { name: /^Remove/ })).toHaveCount(0)
+  await expect(fonts(other).locator('.missing')).toHaveCount(0)
+  await autosaved(other)
+  await other.reload()
+  await assets(other)
+  await expect(fonts(other)).toContainText('DM Mono Regular')
+  await other.getByRole('button', { name: 'Projects' }).click()
+  await other.getByRole('button', { name: 'Sample' }).click()
+  await assets(other)
+  await expect(fonts(other).getByRole('listitem')).toHaveText(['Source Serif 4'])
 })

@@ -150,7 +150,7 @@ export async function begin(editor: Editor, bytes: Uint8Array, file = UNTITLED, 
   show(editor, crypto.randomUUID())
 }
 
-export const copyProject = (editor: Editor) => begin(editor, editor.engine.updates(new Uint8Array()), { name: editor.file.name.replace(/(\.satz)?$/, ' copy.satz'), handle: null })
+export const copyProject = (editor: Editor) => begin(editor, editor.engine.save(), { name: editor.file.name.replace(/(\.satz)?$/, ' copy.satz'), handle: null })
 
 export function cover(engine: Editor['engine'], snapshot: Snapshot) {
   const p = firstPage(snapshot)

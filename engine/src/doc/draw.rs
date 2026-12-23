@@ -41,6 +41,7 @@ pub struct Snapshot {
     pub palette: Palette,
     pub fonts: Vec<Typeface>,
     pub axes: BTreeMap<String, Vec<text::Axis>>,
+    pub lent_fonts: Vec<String>,
     pub missing_fonts: Vec<MissingFont>,
     pub images: BTreeMap<String, image::Space>,
     pub links: BTreeMap<String, String>,
@@ -869,6 +870,7 @@ impl Doc {
         let document = self.doc.get_map("document");
         let mut snap = Snapshot {
             fonts: text::fonts(),
+            lent_fonts: text::lent_fonts(),
             axes: text::axes(),
             missing_fonts,
             images: self
