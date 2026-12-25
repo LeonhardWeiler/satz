@@ -56,6 +56,10 @@ budgets in `check` are a regression gate, not a target: each is the size measure
 rounded up to 10 kB. A change that grows past one sets it to the new size plus 3 % and updates
 these numbers.
 
+`wasm-opt -O1` instead of `-O`, 2026-12-25: lean 10.31 MB, 3.92 MB gzip (from 9.94 and 3.92); io
+7.29 MB, 2.63 MB gzip (from 6.93 and 2.68). It takes a quarter of the time and the lean module runs
+faster in Node: `sample()` 34 ms instead of 76, `save` of the booklet 4 instead of 8.
+
 Start, 2026-12-13, after #353 and #363 (`bench_start` native release; `tools/wasm-start` lean
 WASM in Node, 5 runs): a blank document on a fresh thread takes 1.3 ms natively, the colour
 transforms 9.2 ms and only for CMYK, the sample 10.4 ms. In WASM, compile and instantiate take
@@ -94,6 +98,9 @@ Measured and not done:
   hash; the heavy document has no shadows and rasterizing runs in the worker.
 - Inks per dirty rect and an N-channel blitter: inks run in the worker in 31 ms.
 - PDF fonts: krilla always subsets. Image encoding in workers: images are encoded once.
+- LTO (2026-12-25): Cargo leaves it out while the crate is also an `rlib`. As a `cdylib` alone the lean
+  module gets 0.13 MB larger with fat LTO and 1.3 MB with thin (16 codegen units).
+- 16 codegen units: 2 % larger and no faster to build on the 4 threads of a CI runner.
 - `wasm-opt -O3` and `talc`: no change beyond noise, +57 and +63 KB WASM.
 - Font and FOGRA51 out of the WASM: 0.5 of 9.2 MB, both needed at start or for CMYK.
 - Full engine only: 3.9 MB gzip less on a first visit, but the first render waits 1.2 MB

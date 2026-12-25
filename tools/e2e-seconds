@@ -12,12 +12,12 @@ def api(path, raw=False):
 
 
 run = sys.argv[1] if len(sys.argv) > 1 else api(f"repos/{repo}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1")["workflow_runs"][0]["id"]
-line = re.compile(r"✓ +\d+ \[(?:chromium|firefox)\] › e2e/([^:]+):\d+:\d+ › .* \(([\d.]+)(m?s)\)$")
+line = re.compile(r"✓ +\d+ \[(chromium|firefox)\] › e2e/([^:]+):\d+:\d+ › .* \(([\d.]+)(m?s)\)$")
 seconds = Counter()
 for job in api(f"repos/{repo}/actions/runs/{run}/jobs?per_page=100")["jobs"]:
     if job["name"].startswith("e2e"):
         for text in api(f"repos/{repo}/actions/jobs/{job['id']}/logs", raw=True).splitlines():
             if m := line.search(text):
-                seconds[m[1]] += float(m[2]) / (1000 if m[3] == "ms" else 1)
+                seconds[f"{m[1]}/{m[2]}"] += float(m[3]) / (1000 if m[4] == "ms" else 1)
 out.write_text(json.dumps({f: round(s) for f, s in sorted(seconds.items())}, indent=2) + "\n")
 print(f"{len(seconds)} files, {sum(seconds.values()):.0f} s of run {run} into {out}")
