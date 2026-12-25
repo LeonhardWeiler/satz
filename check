@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 stage=${1-all}
-case $stage in all|build|rust|web|e2e|shots) ;; *) echo "unknown stage: $stage (all, build, rust, web, e2e or shots)" >&2; exit 2 ;; esac
+case $stage in all|build|quick|rust|web|e2e|shots) ;; *) echo "unknown stage: $stage (all, build, quick, rust, web, e2e or shots)" >&2; exit 2 ;; esac
 run() { [ "$stage" = all ] || [ "$stage" = "$1" ] || { [ "$stage" = build ] && [ "$1" != e2e ] && [ "$1" != shots ]; }; }
 if run rust; then
   export CARGO_BUILD_WARNINGS=deny
@@ -18,19 +18,30 @@ if run rust; then
   (cd relay && cargo fmt --check && cargo clippy --all-targets && cargo test)
 fi
 wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
-if run web; then
+pack() {
+  mkdir -p target/io
+  wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack "$@" -- --no-default-features &
+  CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack "$@" -- --features worker
+  wait $!
+  [ "$stage" = quick ] && [ -f web/src/engine/licenses.txt ] || cargo about generate -m engine/Cargo.toml -c engine/about.toml -o web/src/engine/licenses.txt engine/about.hbs
+}
+if [ "$stage" = quick ] || run web; then
   (cd relay && cargo build --release --target x86_64-unknown-linux-musl)
+fi
+if [ "$stage" = quick ]; then
+  key=$(wasm_key)
+  pack --profile quick --no-opt
+  echo "$key" > web/src/engine/key
+  exit
+fi
+if run web; then
   key=$(wasm_key)
   wasm=${XDG_CACHE_HOME:-$HOME/.cache}/satz/wasm-$key.tar
   if [ -f "$wasm" ]; then
     tar -xf "$wasm" -C web/src
     touch "$wasm"
   else
-    mkdir -p target/io
-    wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack -- --no-default-features &
-    CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack -- --features worker
-    wait $!
-    cargo about generate -m engine/Cargo.toml -c engine/about.toml -o web/src/engine/licenses.txt engine/about.hbs
+    pack
     mkdir -p "${wasm%/*}"
     tar -cf "$wasm.$$" -C web/src engine engine-io
     mv "$wasm.$$" "$wasm"

@@ -25,6 +25,12 @@ opt-level = 3
 [profile.release.package.loro-internal]
 opt-level = 3
 
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 256
+incremental = true
+
 [profile.test]
 opt-level = 1
 debug = "line-tables-only"
