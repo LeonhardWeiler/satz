@@ -2,10 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 stage=${1-all}
-case $stage in all|build|quick|rust|web|e2e|shots) ;; *) echo "unknown stage: $stage (all, build, quick, rust, web, e2e or shots)" >&2; exit 2 ;; esac
+case $stage in all|build|quick|rust|fuzz|web|e2e|shots) ;; *) echo "unknown stage: $stage (all, build, quick, rust, fuzz, web, e2e or shots)" >&2; exit 2 ;; esac
 run() { [ "$stage" = all ] || [ "$stage" = "$1" ] || { [ "$stage" = build ] && [ "$1" != e2e ] && [ "$1" != shots ]; }; }
+if run rust || run fuzz; then export CARGO_BUILD_WARNINGS=deny; fi
 if run rust; then
-  export CARGO_BUILD_WARNINGS=deny
   ! grep -rnE '(^|[^:\\])//|(^|[[:space:];{}(),])/\*' engine/src relay/src web/src web/e2e web/lint web/shots web/*.ts web/*.js --include=*.rs --include=*.ts --include=*.tsx --include=*.js --include=*.css --exclude-dir=engine --exclude-dir=engine-io || { echo "comments are not allowed" >&2; exit 1; }
   ! grep -nE '(^|\s)#(\s|$)' check flake.nix Cargo.toml engine/Cargo.toml relay/Cargo.toml .github/workflows/*.yml || { echo "comments are not allowed" >&2; exit 1; }
   cargo fmt --check
@@ -13,25 +13,31 @@ if run rust; then
   cargo clippy -p engine --no-default-features
   cargo clippy -p engine --features worker
   cargo test
-  cargo test --profile fuzz --lib fuzz
   cargo deny check -D warnings bans
   (cd relay && cargo fmt --check && cargo clippy --all-targets && cargo test)
 fi
+if run fuzz; then cargo test --profile fuzz --lib fuzz; fi
 wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
 pack() {
-  mkdir -p target/io
+  mkdir -p target/io web/src/engine
   wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack "$@" -- --no-default-features &
+  local lean=$!
   CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack "$@" -- --features worker
-  wait $!
-  [ "$stage" = quick ] && [ -f web/src/engine/licenses.txt ] || cargo about generate -m engine/Cargo.toml -c engine/about.toml -o web/src/engine/licenses.txt engine/about.hbs
+  wait $lean
+  local licenses
+  licenses=target/licenses-$(cat Cargo.lock flake.lock engine/Cargo.toml engine/about.toml engine/about.hbs | sha256sum | cut -c1-16).txt
+  [ -f "$licenses" ] || cargo about generate -m engine/Cargo.toml -c engine/about.toml -o "$licenses" engine/about.hbs
+  cp "$licenses" web/src/engine/licenses.txt
 }
 if [ "$stage" = quick ] || run web; then
-  (cd relay && cargo build --release --target x86_64-unknown-linux-musl)
+  (cd relay && cargo build --release --target x86_64-unknown-linux-musl) &
+  relay=$!
 fi
 if [ "$stage" = quick ]; then
   key=$(wasm_key)
   pack --profile quick --no-opt
   echo "$key" > web/src/engine/key
+  wait $relay
   exit
 fi
 if run web; then
@@ -48,13 +54,14 @@ if run web; then
     find "${wasm%/*}" -name 'wasm-*.tar' -mtime +7 -delete
   fi
   echo "$key" > web/src/engine/key
-  for f in engine/engine_bg:10150000 engine-io/engine_io_bg:6950000; do
+  for f in engine/engine_bg:10650000 engine-io/engine_io_bg:7500000; do
     size=$(stat -c %s "web/src/${f%:*}.wasm")
     [ "$size" -le "${f#*:}" ] || { echo "${f%:*}.wasm is $size bytes, over the budget of ${f#*:}" >&2; exit 1; }
     [ -z "${GITHUB_STEP_SUMMARY-}" ] || echo "${f%:*}.wasm: $size of ${f#*:} bytes" >> "$GITHUB_STEP_SUMMARY"
   done
+  wait $relay
 fi
-[ "$stage" = rust ] && exit
+case $stage in rust|fuzz) exit ;; esac
 cd web
 [ pnpm-lock.yaml -nt node_modules/.modules.yaml ] && pnpm install --frozen-lockfile
 if run web; then

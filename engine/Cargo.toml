@@ -8,6 +8,9 @@ license = "ISC"
 crate-type = ["cdylib", "rlib"]
 doctest = false
 
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O1"]
+
 [features]
 default = ["io"]
 worker = ["io"]
