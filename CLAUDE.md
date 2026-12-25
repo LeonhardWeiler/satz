@@ -7,10 +7,10 @@ engine's lockfile and cache keys; `docs/live.md` says how it works.
 
 ## Checks
 
-`nix develop -c ./check` runs what CI runs. `./check build` stops before Playwright (`rust` and `web` are its two halves),
+`nix develop -c ./check` runs what CI runs. `./check build` stops before Playwright (`rust`, `fuzz` and `web` are its parts),
 `./check e2e [args]` runs only Playwright against `web/dist`, rebuilt first when a web source is newer;
 `./check shots [args]` does the same for the captures in `web/shots`, in light only, written to `$SHOTS` or `/tmp/satz-shots`.
-`./check quick` builds the wasm for `pnpm -C web dev` and `./check e2e` in seconds: incremental, without LTO and `wasm-opt`,
+`./check quick` builds the wasm for `pnpm -C web dev` and `./check e2e` in seconds: incremental, in many codegen units and without `wasm-opt`,
 so its size and speed are not those of a release.
 Before a commit: `./check build` and the affected specs; CI runs the full `./check` on the PR.
 `./check web` also checks formatting (`vp fmt` in `web` writes it), copies (jscpd) and unused exports (knip).
@@ -22,9 +22,9 @@ files hashed by its key in `check` are unchanged; a file the engine includes fro
 belongs in that key.
 Advisories and yanked crates are checked weekly and when a lockfile changes, in a workflow of its own, so a new advisory blocks no other PR.
 The specs named in the `firefox` project of `web/playwright.config.ts` run in Firefox too.
-CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files by their seconds in `web/e2e/seconds.json`;
+CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files of each browser by their seconds in `web/e2e/seconds.json`;
 `tools/e2e-seconds [run]` measures them again from a CI run, worth it when a spec file is added or grows.
-`cargo test --profile fuzz --lib fuzz` sends random commands without debug assertions, as the released engine runs;
+`./check fuzz` (`cargo test --profile fuzz --lib fuzz`) sends random commands without debug assertions, as the released engine runs;
 `SEEDS=600` runs more seeds, `SEED=7 VERBOSE=1` prints the commands of one.
 `SATZ_WRITE_FIXTURES=1 cargo test fixture` writes the generated files in `web/src`
 (`types.ts`, `testdata`, `unicode-names.txt`); `cargo test` fails when one is stale.
