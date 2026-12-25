@@ -27,7 +27,7 @@
             out=''${XDG_CACHE_HOME:-$HOME/.cache}/satz/out/$key
             if [ ! -d "$out" ]; then
               mkdir -p "''${out%/*}"
-              cp -rT "$OUT_DIR" "$out.$$"
+              cp -rT --preserve=timestamps "$OUT_DIR" "$out.$$"
               mv -T "$out.$$" "$out" 2>/dev/null || :
             fi
             export OUT_DIR=$out
