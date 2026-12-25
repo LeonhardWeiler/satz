@@ -19,12 +19,12 @@ fi
 if run fuzz; then cargo test --profile fuzz --lib fuzz; fi
 wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
 pack() {
+  local lean licenses
   mkdir -p target/io web/src/engine
   wasm-pack build engine --target web --out-dir ../web/src/engine --no-pack "$@" -- --no-default-features &
-  local lean=$!
+  lean=$!
   CARGO_TARGET_DIR=$PWD/target/io wasm-pack build engine --target web --out-dir ../web/src/engine-io --out-name engine_io --no-pack "$@" -- --features worker
   wait $lean
-  local licenses
   licenses=target/licenses-$(cat Cargo.lock flake.lock engine/Cargo.toml engine/about.toml engine/about.hbs | sha256sum | cut -c1-16).txt
   [ -f "$licenses" ] || cargo about generate -m engine/Cargo.toml -c engine/about.toml -o "$licenses" engine/about.hbs
   cp "$licenses" web/src/engine/licenses.txt
