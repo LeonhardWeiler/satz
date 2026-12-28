@@ -501,6 +501,18 @@ export async function drop(editor: Editor, files: File[], handles: Promise<Handl
   }
 }
 
+export function receive(editor: Editor) {
+  const from = window.opener as Window | null
+  if (!from) return
+  const hear = ({ source, origin, data }: MessageEvent<unknown>) => {
+    if (source !== from || !(data instanceof File) || !data.name.toLowerCase().endsWith('.satz')) return
+    removeEventListener('message', hear)
+    void ask(`Let ${origin} open ${data.name}?`, 'Open').then((yes) => void (yes && drop(editor, [data])))
+  }
+  addEventListener('message', hear)
+  from.postMessage('satz-ready', '*')
+}
+
 type LocalFont = { fullName: string; family: string; style: string; postscriptName: string; blob(): Promise<Blob> }
 const local = globalThis as { queryLocalFonts?: () => Promise<LocalFont[]> }
 export const canFindFonts = !!local.queryLocalFonts

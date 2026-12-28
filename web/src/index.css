@@ -1366,6 +1366,7 @@ input[type='checkbox']:active {
 .ask p {
   margin: 0 0 24px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .ask div {
