@@ -1661,6 +1661,10 @@ dialog::backdrop {
   opacity: 0;
 }
 
+.home-card .icon-button:hover {
+  background: linear-gradient(var(--hover) 0 0) var(--raised);
+}
+
 .home-card:is(:hover, :focus-within) .icon-button {
   opacity: 1;
 }

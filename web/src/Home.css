@@ -27,10 +27,10 @@
 }
 
 .home-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1136px);
+  place-content: start center;
   overflow: auto;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
   padding: 32px;
 }
 
