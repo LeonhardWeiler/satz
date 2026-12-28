@@ -247,6 +247,42 @@ test('a dropped document opens and a dropped image is placed with a click', asyn
   await expect(page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'earthrise.jpg' })).toBeVisible()
 })
 
+test('a page that opened Satz hands over one document, which opens after a question', async ({ page, baseURL }) => {
+  const { buffer } = await save(page)
+  await page.route('http://localhost/', (r) => r.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto('http://localhost/')
+  const popup = page.waitForEvent('popup')
+  await page.evaluate((url) => {
+    const satz = window.open(url)!
+    const ready = () => new Promise<void>((done) => addEventListener('message', (e) => e.source === satz && e.data === 'satz-ready' && done()))
+    Object.assign(window, { satz, ready, first: ready() })
+  }, baseURL!)
+  const satz = await popup
+  const hand = () =>
+    page.evaluate(
+      (bytes) => {
+        const { satz } = window as unknown as { satz: Window }
+        for (const name of ['font.ttf', 'handed.satz', 'second.satz']) satz.postMessage(new File([new Uint8Array(bytes)], name), '*')
+      },
+      [...buffer],
+    )
+  const question = satz.locator('.ask')
+  await page.evaluate(() => (window as unknown as { first: Promise<void> }).first)
+  await satz.evaluate(() => postMessage(new File([], 'stranger.satz'), '*'))
+  await hand()
+  await expect(question).toHaveCount(1)
+  await expect(question).toContainText('Let http://localhost open handed.satz?')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toHaveCount(0)
+  await expect(satz.getByRole('dialog', { name: 'Projects' })).toBeVisible()
+  const again = page.evaluate(() => (window as unknown as { ready: () => Promise<void> }).ready())
+  await satz.reload()
+  await again
+  await hand()
+  await question.getByRole('button', { name: 'Open' }).click()
+  await expect(satz).toHaveTitle('handed.satz - Satz')
+})
+
 test('an image dropped on the projects screen is refused with what the screen takes', async ({ page }) => {
   await page.getByRole('button', { name: 'Projects' }).click()
   await expect(page.getByRole('dialog', { name: 'Projects' })).toBeVisible()

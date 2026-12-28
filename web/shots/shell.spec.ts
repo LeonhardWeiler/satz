@@ -235,6 +235,19 @@ test('dialogs more', async ({ page }) => {
   await shot(page, D, '45 find, current match on the canvas', 'Current match on the canvas')
 })
 
+test('question for a handed over file', async ({ page, baseURL }) => {
+  await page.route('http://localhost/', (r) => r.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto('http://localhost/')
+  const popup = page.waitForEvent('popup')
+  await page.evaluate((url) => {
+    const satz = window.open(url)!
+    addEventListener('message', (e) => e.data === 'satz-ready' && satz.postMessage(new File([], 'booklet.satz'), url))
+  }, baseURL!)
+  const satz = await popup
+  await expect(satz.locator('.ask')).toBeVisible()
+  await shot(satz, D, '08 file from another page', 'Question before a file from another page opens', [satz.locator('.ask')])
+})
+
 test('narrow window', async ({ page }) => {
   await start(page, { w: 900, h: 800 })
   await page.keyboard.press('Alt+1')

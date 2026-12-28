@@ -4,7 +4,7 @@ import init, { Engine } from './engine/engine'
 import { App } from './App'
 import { Button, restorePanels } from './controls'
 import { Editor, onTrap } from './editor'
-import { openProject, show, storedFonts, takeOver, upgrade, warm } from './file'
+import { openProject, receive, show, storedFonts, takeOver, upgrade, warm } from './file'
 import { follow, isLink } from './live'
 import { followBrowser } from './settings'
 import { shades } from './shade'
@@ -80,6 +80,7 @@ try {
       <App editor={editor} />
     </StrictMode>,
   )
+  receive(editor)
   warm()
   if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(console.error)
 } catch (e) {
