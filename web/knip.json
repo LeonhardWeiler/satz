@@ -2,5 +2,5 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["shots/playwright.config.ts", "shots/*.spec.ts"],
   "ignoreBinaries": ["mutool"],
-  "ignoreDependencies": ["jscpd"]
+  "ignoreDependencies": ["jscpd", "oxlint-tsgolint"]
 }

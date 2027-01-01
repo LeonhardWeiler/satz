@@ -102,6 +102,7 @@ export default defineConfig({
       'jsx-a11y/no-autofocus': 'off',
       'jsx-a11y/prefer-tag-over-role': 'off',
       'jsx-a11y/label-has-associated-control': ['error', { controlComponents: ['NameInput'] }],
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { roles: ['separator'] }],
       'eslint/no-control-regex': 'off',
       'eslint/no-shadow': 'off',
       'eslint/no-await-in-loop': 'off',

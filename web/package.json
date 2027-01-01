@@ -25,8 +25,9 @@
     "@vitejs/plugin-react": "^6.3.0",
     "jscpd": "5.4.3",
     "knip": "6.55.0",
+    "oxlint-tsgolint": "7.1.2000",
     "pngjs": "^7.0.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
-    "vite-plus": "1.7.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0"
   }
 }

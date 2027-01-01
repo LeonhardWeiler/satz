@@ -70,7 +70,6 @@
             pnpm
             typescript
           ]);
-          OXLINT_TSGOLINT_PATH = "${pkgs.tsgolint}/bin/tsgolint";
         };
       in {
         devShells.default = pkgs.mkShell (e2e // web // {
