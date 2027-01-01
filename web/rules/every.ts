@@ -1,0 +1,206 @@
+import { chromium, type Page } from '@playwright/test'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism, freemem, tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { build, preview } from 'vite'
+import type * as survey from './survey.ts'
+import type { Act, Todo } from './survey.ts'
+
+declare const every: typeof survey
+
+const WALK = 250
+const TRIES = 4
+const SLOW = 60_000
+const NAMES: Record<string, string> = { Ctrl: 'Control', Del: 'Delete', PgDn: 'PageDown', PgUp: 'PageUp' }
+const keys = [...readFileSync('src/commands.ts', 'utf8').matchAll(/keys: '([^']+)'/g)]
+  .map(([, k]) => k!)
+  .filter((k) => !/^Ctrl (Shift |Alt )?[OS]$/.test(k))
+  .map((k) =>
+    k
+      .replace(/[^ ]+/g, (k) => NAMES[k] ?? k)
+      .replace(/[A-Z]$/, (k) => k.toLowerCase())
+      .replaceAll(' ', '+')
+      .replace(/\+\+$/, '++'),
+  )
+
+const replay = process.argv[2] === 'replay' ? (JSON.parse(readFileSync(process.argv[3]!, 'utf8')) as Todo[]) : undefined
+const limit = Number(process.env.LIMIT ?? Infinity)
+const count = replay ? 1 : Number(process.env.WORKERS ?? Math.max(1, Math.min(Math.floor(availableParallelism() / 2), Math.floor(freemem() / 1e9))))
+const traces = process.env.TRACES ?? mkdtempSync(join(tmpdir(), 'satz-every-'))
+mkdirSync(traces, { recursive: true })
+
+const built = await build({ configFile: false, logLevel: 'silent', build: { write: false, minify: false, lib: { entry: 'rules/survey.ts', formats: ['iife'], name: 'every' } } })
+const chunk = [built].flat()[0]
+if (!chunk || !('output' in chunk)) throw new Error('the survey was not built')
+const script = `${chunk.output[0].code}\nglobalThis.every = every`
+const port = Number(process.env.PORT)
+const server = await preview({ preview: { port, strictPort: true }, logLevel: 'silent' })
+const browser = await chromium.launch({ args: ['--disable-gpu', '--disable-gpu-compositing'] })
+
+const done = new Set<string>()
+const taken = new Set<string>()
+const hidden = new Set<string>()
+const at = new Map<string, Map<string, Todo>>()
+const edges = new Map<string, Map<string, string>>()
+const failed = new Map<string, number>()
+const faults = new Map<string, { fault: string; trace: string; path: string[] }>()
+let steps = 0
+
+const open = (state: string) => [...(at.get(state)?.values() ?? [])].find((t) => !done.has(t.pair) && !taken.has(t.pair))
+
+function route(from: string) {
+  const back = new Map<string, [string, string] | null>([[from, null]])
+  for (const state of back.keys()) {
+    if (state !== from && open(state) && (failed.get(state) ?? 0) < TRIES) {
+      const path: string[] = []
+      for (let s = state; back.get(s); s = back.get(s)![0]) path.unshift(back.get(s)![1])
+      return { state, path }
+    }
+    for (const [pair, to] of edges.get(state) ?? []) if (!back.has(to)) back.set(to, [state, pair])
+  }
+}
+
+async function perform(page: Page, act: Todo) {
+  const spot = await page.evaluate((pair) => every.aim(pair), act.pair)
+  const { how, text = '' } = act
+  if (how === 'key') return page.keyboard.press(text)
+  if (how === 'paste') return page.evaluate((text) => every.paste(text), text)
+  if (how === 'out') return page.evaluate(() => every.out())
+  if (!spot) return void hidden.add(act.pair)
+  const { x, y } = spot
+  if (how === 'click') return page.mouse.click(x, y)
+  if (how === 'double') return page.mouse.dblclick(x, y)
+  if (how === 'right') return page.mouse.click(x, y, { button: 'right' })
+  if (how === 'shift' || how === 'alt') await page.keyboard.down(how === 'shift' ? 'Shift' : 'Alt')
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  if (how === 'drag' || how === 'alt') await page.mouse.move(x + 34, y + 27, { steps: 4 })
+  await page.mouse.up()
+  if (how === 'shift' || how === 'alt') await page.keyboard.up(how === 'shift' ? 'Shift' : 'Alt')
+  if (how === 'fill' || how === 'escape') {
+    await page.keyboard.press('Control+a')
+    await (text ? page.keyboard.insertText(text) : page.keyboard.press('Delete'))
+    await page.keyboard.press(how === 'fill' ? 'Enter' : 'Escape')
+  }
+  if (how === 'leave') await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+}
+
+async function fresh() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] })
+  const page = await context.newPage()
+  page.setDefaultTimeout(SLOW)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text()) && errors.push(m.text()))
+  page.on('dialog', (d) => void d.accept())
+  page.on('filechooser', () => {})
+  context.on('page', (p) => void p.close())
+  await page.addInitScript(script)
+  await page.addInitScript(() => {
+    const given = () => Promise.reject(new DOMException('', 'AbortError'))
+    Object.assign(window, { showOpenFilePicker: given, showSaveFilePicker: given })
+  })
+  await page.goto(`http://localhost:${port}`)
+  await page.getByRole('dialog', { name: 'Projects' }).getByRole('button', { name: 'Sample' }).click()
+  await page.waitForFunction(() => every.ready())
+  return { page, errors, context }
+}
+
+const within = <T>(work: Promise<T>) => {
+  let timer: NodeJS.Timeout
+  return Promise.race([work, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`the page hangs for ${SLOW / 1000} seconds`)), SLOW)))]).finally(() => clearTimeout(timer))
+}
+
+async function walk(): Promise<boolean> {
+  const { page, errors, context } = await fresh()
+  const path: Todo[] = []
+  let acted = false
+  let goal: { state: string; path: string[] } | undefined
+  let last: { state: string; pair: string } | undefined
+  try {
+    while (path.length < WALK && steps < limit) {
+      const { state, todo } = await within(page.evaluate((keys) => every.survey(keys), keys))
+      const known = at.get(state) ?? new Map<string, Todo>()
+      at.set(state, known)
+      for (const t of todo) known.set(t.pair, t)
+      if (last) {
+        const to = edges.get(last.state) ?? new Map<string, string>()
+        edges.set(last.state, to.set(last.pair, state))
+      }
+      let act = replay ? replay[path.length] : todo.find((t) => !done.has(t.pair) && !taken.has(t.pair))
+      if (replay && !act) return false
+      if (act) {
+        if (goal?.state === state) failed.delete(state)
+        goal = undefined
+      } else {
+        if (goal && !goal.path.length) goal = void failed.set(goal.state, (failed.get(goal.state) ?? 0) + 1)
+        goal ??= route(state)
+        if (!goal) return acted
+        const pair = goal.path.shift()
+        act = todo.find((t) => t.pair === pair)
+        if (!act) {
+          failed.set(goal.state, (failed.get(goal.state) ?? 0) + 1)
+          goal = undefined
+          if (pair && last) edges.get(state)?.delete(pair)
+          continue
+        }
+      }
+      taken.add(act.pair)
+      path.push(act)
+      steps++
+      const found: Record<string, string> = {}
+      try {
+        await within(perform(page, act))
+        Object.assign(found, await within(page.evaluate((act) => every.verdict(act as Act), act)))
+      } catch (e) {
+        found.running = (e as Error).message.split('\n')[0]!
+      }
+      if (errors.length) found.errors = errors.splice(0).join('\n')
+      if (!done.has(act.pair)) acted = true
+      done.add(act.pair)
+      taken.delete(act.pair)
+      for (const [rule, fault] of Object.entries(found)) {
+        const id = `${rule}: ${act.pair}`
+        if (replay) console.log(`${path.length}. ${id}\n  ${fault.slice(0, 600)}`)
+        if (faults.has(id)) continue
+        const trace = join(traces, `${faults.size + 1}.json`)
+        writeFileSync(trace, JSON.stringify(path))
+        faults.set(id, { fault, trace, path: path.slice(-6).map((t) => t.pair) })
+      }
+      if (found.running || found.shown || found.busy) return true
+      last = { state, pair: act.pair }
+    }
+    return true
+  } finally {
+    await context.close()
+  }
+}
+
+const left = () => [...at].flatMap(([state, todo]) => [...todo.keys()].filter((p) => !done.has(p)).map((p) => `${state} :: ${p}`))
+const began = Date.now()
+const unreached = () => [...new Set(left().map((l) => l.split(' :: ')[1]!))]
+const told = ([id, { fault, trace, path }]: [string, { fault: string; trace: string; path: string[] }]) => `${id}\n  ${fault.slice(0, 500)}\n  replay ${basename(trace)}\n  ${path.join('\n  ')}`
+const report = () => {
+  const broken: Record<string, string> = {}
+  for (const f of faults) broken[f[0].split(':')[0]!] ??= told(f)
+  writeFileSync(join(traces, 'report.json'), JSON.stringify({ broken, faults: Object.fromEntries(faults), unreached: unreached(), hidden: [...hidden], states: [...at.keys()] }, null, 1))
+  console.log(`${Math.round((Date.now() - began) / 1000)} s: ${done.size} tried in ${at.size} states, ${unreached().length} open, ${faults.size} faults, ${steps} steps`)
+}
+const clock = setInterval(report, 30_000)
+await Promise.all(
+  Array.from({ length: count }, async () => {
+    let empty = 0
+    while (empty < 2 && steps < limit) {
+      const acted = await walk()
+      if (replay) return
+      empty = acted ? 0 : empty + 1
+    }
+  }),
+)
+clearInterval(clock)
+await browser.close()
+await server.close()
+report()
+for (const f of faults) console.log(`\nbroken: ${told(f)}`)
+console.log(`\n${unreached().length} seen but not reached again, ${hidden.size} covered, all in ${traces}/report.json`)
+process.exitCode = faults.size ? 1 : 0

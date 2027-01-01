@@ -206,8 +206,10 @@ export function Bindable({ editor, id, prop, title, label, children }: { editor:
   const unit = field.unit
   const create = () => {
     const number = (unit === '%' ? field.value! / 100 : field.value!) / ((BINDABLE as Record<string, number>)[prop] ?? 1)
-    const [made] = editor.apply({ type: 'addVariable', name: { next: title }, value: { number } })
-    if (made) bind(made)
+    editor.batch(() => {
+      const [made] = editor.apply({ type: 'addVariable', name: { next: title }, value: { number } })
+      if (made) bind(made)
+    })
   }
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)

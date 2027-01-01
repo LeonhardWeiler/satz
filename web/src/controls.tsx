@@ -5,7 +5,7 @@ import { ACTIONS, type ActionId } from './commands'
 import { keyName } from './keys'
 import { MAC } from './textEdit'
 import { ContextMenu } from './ContextMenu'
-import { evalExpr, limits, round, step } from './field'
+import { evalExpr, limits, round, step, within } from './field'
 import { Icon, type IconName } from './icons'
 import { Popover, type Anchor } from './Popover'
 import type { Typeface } from './model'
@@ -196,10 +196,7 @@ export function Field({
   const per = given === 'length' ? UNITS[lengths] : 1
   const title = name && unit ? `${name} in ${unit}` : (name ?? unit)
   const shown = value === null ? null : round(value / per, digits)
-  const put = (v: number) => {
-    const c = zero && v === 0 ? 0 : Math.min(max / per, Math.max(min / per, v))
-    onCommit?.((int ? Math.round(c) : round(c, digits)) * per)
-  }
+  const put = (v: number) => onCommit?.(zero && v === 0 ? 0 : within(v, min, max, per, int ? 0 : digits))
   const edit = !readOnly && onCommit && shown !== null
   const cur = shown ?? 0
   const [atMin, atMax] = limits(cur, min, max, per, digits)

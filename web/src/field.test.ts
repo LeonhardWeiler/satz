@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { MM } from './types'
-import { UNITS, evalExpr, limits, round, step } from './field'
+import { UNITS, evalExpr, limits, round, step, within } from './field'
 
 describe('evalExpr', () => {
   it('reads numbers with a comma or a point', () => {
@@ -53,5 +53,13 @@ describe('limits', () => {
     expect(at(min)).toEqual([true, false])
     expect(at(max)).toEqual([false, true])
     expect(at((min + max) / 2)).toEqual([false, false])
+  })
+})
+
+describe('within', () => {
+  it.each(Object.entries(UNITS))('rounds to a value the engine takes in %s', (_, per) => {
+    expect(within(-3.5, 1, 14400, per, 2)).toBe(1)
+    expect(within(1e9, 1, 14400, per, 2)).toBe(14400)
+    expect(within(12.345, 1, 14400, per, 2)).toBeCloseTo(round(12.345, 2) * per)
   })
 })

@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["shots/playwright.config.ts", "shots/*.spec.ts", "rules/rules.ts", "rules/run.ts"],
+  "entry": ["shots/playwright.config.ts", "shots/*.spec.ts", "rules/rules.ts", "rules/run.ts", "rules/every.ts", "rules/survey.ts"],
   "ignoreBinaries": ["mutool"],
   "ignoreDependencies": ["jscpd"]
 }

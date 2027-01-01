@@ -40,4 +40,6 @@ export const step = (e: { shiftKey: boolean; altKey: boolean }, int?: boolean) =
 
 export const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits
 
+export const within = (v: number, min: number, max: number, per: number, digits: number) => Math.min(max, Math.max(min, round(v, digits) * per))
+
 export const limits = (shown: number, min: number, max: number, per: number, digits: number) => [shown <= round(min / per, digits), shown >= round(max / per, digits)]
