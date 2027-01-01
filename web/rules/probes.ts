@@ -1,7 +1,7 @@
 import { registerCustomAction } from '@antithesishq/bombadil/browser'
 import type { Editor } from '../src/editor'
 import type { Node } from '../src/types'
-import { all, differ, doc, editorOf, fields, flat, judge, keep, layers, modal, page, press, resting, status, type, typing, until } from './page.ts'
+import { all, differ, doc, editorOf, fields, flat, judge, keep, laidOut, layers, modal, page, press, resting, status, type, typing, until } from './page.ts'
 
 const probe = (name: string, run: (e: Editor, at: number) => unknown) => {
   const action = registerCustomAction(name, async (_document: Document, _window: Window, at: number) => {
@@ -13,10 +13,12 @@ const probe = (name: string, run: (e: Editor, at: number) => unknown) => {
 
 const pick = <T>(items: T[], at: number) => items[at % items.length]
 const free = (e: Editor) => resting(e) && !modal() && !typing()
-const settle = () => {
+const settle = async () => {
   const on = document.activeElement
   if (on instanceof HTMLElement && typing()) on.blur()
+  await until(() => false, 2)
 }
+const loose = (e: Editor) => e.movable().length === e.selection.length && e.selected().every((n) => ![n.cell, n.anchored, n.overrideOf, e.nodes.get(n.id)?.parent].some(Boolean))
 const history = (shift: boolean) => press('z', { code: 'KeyZ', ctrl: true, shift, on: document.body })
 
 export const undo = probe('undo', (e, at) => {
@@ -57,7 +59,7 @@ export const blurred = probe('blurred', async (e) => {
 export const leave = probe('leave', async (e, at) => {
   const field = pick(fields(), at)
   if (!field || !resting(e)) return
-  settle()
+  await settle()
   const was = doc(e)
   field.focus()
   field.blur()
@@ -68,7 +70,8 @@ export const leave = probe('leave', async (e, at) => {
 export const escape = probe('escape', async (e, at) => {
   const field = pick(fields(), at) as HTMLInputElement | undefined
   if (!field || !resting(e) || field.closest('.palette')) return
-  settle()
+  await settle()
+  if (!document.contains(field) || field.ariaInvalid === 'true') return
   const was = doc(e)
   const value = field.value
   field.focus()
@@ -80,10 +83,9 @@ export const escape = probe('escape', async (e, at) => {
 })
 
 export const takes = probe('takes', async (e) => {
-  const [node] = e.selected()
+  await settle()
   const field = fields().find((f) => f.ariaLabel?.startsWith('X in ')) as HTMLInputElement | undefined
-  if (!node || !field || !resting(e) || e.selection.length > 1 || field.dataset.mixed || !e.movable().length) return
-  settle()
+  if (!field || !resting(e) || e.selection.length !== 1 || !loose(e)) return
   const was = doc(e)
   field.focus()
   type(field, `${parseFloat(field.value) + 3}`)
@@ -136,9 +138,10 @@ export const closes = probe('closes', async (e) => {
 })
 
 export const preview = probe('preview', async (e, at) => {
-  if (e.home || !e.project || modal() || e.version || e.dragging || typing() === !e.editing) return
+  if (e.home || !e.project || !laidOut(e) || modal() || e.version || e.dragging || typing() === !e.editing) return
   press('z', { code: 'KeyZ', ctrl: true, alt: true })
   if (!(await until(() => document.querySelector('.history'), 60))) return judge('preview', 'the version history did not open')
+  judge('preview', e.editing ? 'the text is still edited behind the version history' : null)
   const state = () => JSON.stringify([e.pageId, e.back, e.selection])
   const was = doc(e)
   const view = state()
@@ -148,7 +151,9 @@ export const preview = probe('preview', async (e, at) => {
     judge('preview', (await until(() => e.version, 60)) ? null : 'no preview')
   }
   all('.history [aria-label=Close]')[0]!.click()
-  judge('preview', (await until(() => !e.version && !modal(), 60)) ? (differ(was, doc(e)) ?? differ(view, state())) : 'the preview stays')
+  if (!(await until(() => !e.version && !modal(), 60))) return judge('preview', 'the preview stays')
+  judge('preview', state() === view ? null : `${view} became ${state()}`)
+  if (await until(() => laidOut(e), 60)) judge('preview', differ(was, doc(e)))
 })
 
 export const menu = probe('menu', async (e, at) => {
@@ -168,7 +173,7 @@ const box = (n: Node) => JSON.stringify([n.x, n.y, n.w, n.h, n.rotation])
 
 export const locked = probe('locked', async (e, at) => {
   const nodes = e.selected()
-  if (!free(e) || !nodes.length || e.overview || e.vector || e.cropping || !e.movable().length || nodes.some((n) => [n.cell, n.anchored, n.overrideOf, e.nodes.get(n.id)?.parent].some(Boolean))) return
+  if (!free(e) || layers().length || !nodes.length || e.overview || e.vector || e.cropping || !loose(e)) return
   document.querySelector<HTMLElement>('.canvas')!.focus()
   const moved = () => nodes.some((n) => e.nodes.get(n.id) && box(e.nodes.get(n.id)!.node) !== box(n))
   const act = () => (at % 2 ? press('H', { code: 'KeyH', shift: true }) : press('ArrowRight', { shift: at % 4 > 1 }))
@@ -209,17 +214,17 @@ export const command = probe('command', async (e, at) => {
   const options = all('.pal-it') as HTMLButtonElement[]
   const chord = (o: HTMLElement) => /^((?:Ctrl|Alt|Shift)\+)+([A-Z])$/.exec([...o.querySelectorAll('kbd')].map((k) => k.textContent).join())
   const round = Math.floor(at / WORDS.length)
-  const off = round % 2 ? undefined : options.filter((o) => o.disabled).flatMap((o) => chord(o) ?? [])[0]
+  const off = round % 2 ? undefined : options.filter((o) => o.disabled).flatMap((o) => chord(o)?.[0] ?? [])
   const option = pick(
     options.filter((o) => !o.disabled && !LEAVES.test(o.querySelector('.pal-t')!.textContent)),
     round >> 1,
   )
-  if (off || !option) {
+  if (off?.length || !option) {
     press('Escape')
     await until(() => !modal(), 10)
-    if (off) {
-      press(off.at(-1)!.toLowerCase(), { code: `Key${off.at(-1)}`, ctrl: off.includes('Ctrl+'), shift: off.includes('Shift+'), alt: off.includes('Alt+'), on: document.body })
-      judge('disabled', differ(was, doc(e)))
+    for (const keys of off ?? []) {
+      press(keys.at(-1)!.toLowerCase(), { code: `Key${keys.at(-1)}`, ctrl: keys.includes('Ctrl+'), shift: keys.includes('Shift+'), alt: keys.includes('Alt+'), on: document.body })
+      judge('disabled', differ(was, doc(e)) ?? (e.statusError && e.status !== told ? `${keys}: ${status(e)}` : null))
     }
     return
   }
@@ -248,7 +253,7 @@ export const reopen = probe('reopen', async (e, at) => {
 
 export const reload = probe('reload', async (e) => {
   if (!free(e) || !e.project) return
-  settle()
+  await settle()
   window.dispatchEvent(new PageTransitionEvent('pagehide'))
   await until(() => false, 30)
   if (!free(e)) return

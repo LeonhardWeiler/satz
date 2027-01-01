@@ -35,10 +35,11 @@ type Fiber = { child: Fiber | null; memoizedProps: { editor?: Editor } | null }
 const TEXT = 'input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), textarea'
 
 let verdicts: Verdict[] = []
-let before: string | null = null
+let before: { project: string | null; was: string } | null = null
 let tabbed = false
 let installed = false
 let touched = false
+let cancelled = false
 let listening = 0
 export const page = { down: false, cancels: false, gesture: null as { before: string; after: string } | null, urls: new Set<string>() }
 
@@ -80,8 +81,8 @@ export const modal = () => [...document.querySelectorAll<HTMLDialogElement>('dia
 export const layers = () => all('dialog[open], .popover')
 export const fields = () => all(TEXT, modal() ?? document).filter((el) => !el.matches(':disabled, :read-only, .text-input'))
 export const typing = () => !!document.activeElement?.matches(TEXT)
-const laidOut = (e: Editor) => !e.engine.wantedPatterns().length
-export const resting = (e: Editor) => laidOut(e) && e.groups === 0 && !e.editing && !e.pen && !e.version && !e.dragging && !e.home && !e.snapshot.pages.some((p) => p.pending)
+export const laidOut = (e: Editor) => !e.engine.wantedPatterns().length && !e.snapshot.pages.some((p) => p.pending)
+export const resting = (e: Editor) => laidOut(e) && e.groups === 0 && !e.editing && !e.pen && !e.version && !e.dragging && !e.home
 export const flat = (nodes: Node[]): Node[] => nodes.flatMap((n) => [n, ...('children' in n ? flat(n.children) : [])])
 
 const KEPT = 'satz-rules-kept'
@@ -92,7 +93,8 @@ function kept(e: Editor) {
   if (!text || ((!e.project || !laidOut(e)) && performance.now() < 15_000)) return
   sessionStorage.removeItem(KEPT)
   const { project, was } = JSON.parse(text) as { project: string; was: string }
-  if (e.project !== project || !touched) judge('reload', e.project === project ? differ(was, doc(e)) : `the project did not open after a reload: ${status(e)}`)
+  if (!touched && e.project === project && laidOut(e)) judge('reload', differ(was, doc(e)))
+  if (!e.project && (e.statusError || !touched)) judge('reload', `the project did not open after a reload: ${status(e)}`)
 }
 
 const frame = () => new Promise((done) => requestAnimationFrame(done))
@@ -154,18 +156,22 @@ function install() {
     'pointerdown',
     () => {
       page.down = true
+      cancelled = false
       page.gesture = null
       const e = editorOf()
-      before = e && resting(e) && !typing() && !modal() ? doc(e) : null
+      before = e && resting(e) && !typing() && !modal() ? { project: e.project, was: doc(e) } : null
     },
     true,
   )
+  for (const t of ['pointermove', 'pointerup']) addEventListener(t, (e) => cancelled && e.isTrusted && e.stopImmediatePropagation(), true)
   addEventListener(
     'pointermove',
     (e) => {
       if (!page.cancels || !e.isTrusted || !e.buttons || !(e.target instanceof Element)) return
       page.cancels = false
       page.down = false
+      cancelled = true
+      e.stopImmediatePropagation()
       e.target.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId, bubbles: true }))
       if (e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId)
     },
@@ -215,7 +221,7 @@ function invariants(e: Editor) {
   }
 
   const el = document.activeElement
-  if (tabbed && el instanceof HTMLElement && el !== document.body && !el.matches('dialog, .canvas')) {
+  if (tabbed && el instanceof HTMLElement && el !== document.body && !el.matches('dialog, .canvas, .text-input')) {
     const r = el.getBoundingClientRect()
     judge('focus', ringed(el) && r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth ? null : where(el))
   }
@@ -226,7 +232,8 @@ function invariants(e: Editor) {
   of('modes', e.vector, (m) => kind(m.id) === 'shape')
   of('modes', e.cropping, (id) => e.nodes.has(id))
   of('modes', e.renaming, (id) => e.nodes.has(id))
-  if (e.selection.length) judge('modes', e.selection.every((id) => e.nodes.has(id)) ? null : e.selection.join())
+  const gone = e.selection.find((id) => !e.nodes.has(id))
+  if (e.selection.length) judge('modes', gone === undefined ? null : `the selected layer ${gone} ${e.lookup(gone) ? 'is on another page' : 'is gone'}`)
 
   const rows = [...document.querySelectorAll<HTMLElement>('.layers:not([inert]) [role=treeitem][data-id]')]
   if (rows.length && e.selection.length) judge('panels', where(rows.find((r) => (r.ariaSelected === 'true') !== e.selection.includes(r.dataset.id!))))
@@ -243,7 +250,7 @@ export function look() {
   if (!installed) install()
   const e = editorOf()
   if (before !== null && !page.down) {
-    if (e && doc(e) !== before) page.gesture = { before, after: doc(e) }
+    if (e && e.project === before.project && !e.snapshot.canRedo && doc(e) !== before.was) page.gesture = { before: before.was, after: doc(e) }
     before = null
   }
   if (e) {
