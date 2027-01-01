@@ -337,7 +337,12 @@ fn start() -> Doc {
 }
 
 fn show(d: &Doc) {
-    for p in &d.snapshot().pages {
+    let s = d.snapshot();
+    let mut rows = HashSet::new();
+    for issue in &s.preflight {
+        assert!(rows.insert(json!(issue).to_string()), "listed twice: {issue:?}");
+    }
+    for p in &s.pages {
         d.render(&p.id);
         d.png(&p.id, 9.0);
         d.inks(&p.id, 9.0);
