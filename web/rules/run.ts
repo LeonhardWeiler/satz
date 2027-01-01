@@ -20,7 +20,7 @@ mkdirSync(out, { recursive: true })
 const port = Number(process.env.PORT)
 const server = await preview({ preview: { port, strictPort: true }, logLevel: 'error' })
 const CHROME = `${globSync(`${process.env.PLAYWRIGHT_BROWSERS_PATH}/chromium_headless_shell-*`)[0]}/chrome-headless-shell-linux64/chrome-headless-shell`
-const options = ['--chrome-variant', 'headless-shell', '--no-screenshots', '--width', '1280', '--height', '800', '--output-path-overwrite']
+const options = ['--chrome-variant', 'headless-shell', '--no-sandbox', '--no-screenshots', '--width', '1280', '--height', '800', '--output-path-overwrite']
 
 const runs = await Promise.all(
   Array.from({ length: count }, async (_, i) => {
