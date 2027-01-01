@@ -1980,6 +1980,7 @@ impl Doc {
                     _ => Ok(()),
                 }?;
                 if matches!(cmd, Command::Undo | Command::Redo) {
+                    self.register_images()?;
                     self.drop_doubles()?;
                 }
                 self.grouped = matches!(cmd, Command::BeginUndoGroup);

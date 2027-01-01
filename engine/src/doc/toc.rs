@@ -120,10 +120,11 @@ impl Doc {
             for f in frames {
                 let f = &flows[&f];
                 let s = &f.story;
+                let end = f.next.map_or(usize::MAX, |_| f.end);
                 for (b, _) in std::iter::once((0, '\n'))
                     .chain(s.text.char_indices().map(|(i, c)| (i + 1, c)))
                     .filter(|&(_, c)| c == '\n')
-                    .filter(|&(b, _)| (f.start..f.end).contains(&b))
+                    .filter(|&(b, _)| (f.start..end).contains(&b))
                 {
                     let style = &s.spans[span_at(&s.spans, utf16_of(&s.text, b))].attrs.text_style;
                     let Some(level) = styles.iter().position(|x| x == style) else {
@@ -205,6 +206,12 @@ mod tests {
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
         set_text(&mut d, &b, "First");
         assert_eq!(toc_of(&d).0, "First\t1\nIntro\t2");
+        d.apply(Command::Undo).unwrap();
+        let fixed = Some(Sizing { horizontal: Size::Fixed, vertical: Size::Fixed });
+        set(&mut d, &a, Props { sizing: fixed, ..Props::default() });
+        set_frame(&mut d, &a, [0.0, 200.0, 200.0, 2.0]);
+        assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
+        d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
         d.apply(Command::DeletePages { ids: vec![p1.clone()] }).unwrap();
