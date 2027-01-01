@@ -248,8 +248,9 @@ export const reopen = probe('reopen', async (e, at) => {
   if (!free(e) || !e.project || !button) return
   const was = doc(e)
   const id = e.project
+  page.gesture = null
   button.click()
-  const cards = () => all('.home-grid[aria-label=Recent] .home-card button')
+  const cards = () => all('.home-grid[aria-label=Recent] .home-card button:not([aria-label])')
   if (!(await until(() => cards().length, 300))) return judge('reopen', 'the projects did not open')
   pick(cards(), at % 2 ? 0 : at / 2)!.click()
   judge('reopen', (await until(() => !e.home && e.project && laidOut(e), 600)) ? null : `a project did not open: ${status(e)}`)
