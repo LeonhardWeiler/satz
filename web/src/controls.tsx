@@ -229,7 +229,7 @@ export function Field({
             document.documentElement.classList.add('scrubbing')
             const move = (m: PointerEvent) => put(cur + Math.round((m.clientX - x0) / 2) * step(m, int))
             target.addEventListener('pointermove', move)
-            target.addEventListener(
+            document.addEventListener(
               'lostpointercapture',
               () => {
                 target.removeEventListener('pointermove', move)

@@ -19,7 +19,7 @@ export function Assets({ editor }: { editor: Editor }) {
   const [fontMenu, setFontMenu] = useState<DOMRect | null>(null)
   return (
     <SectionLevel value="h2">
-      <div className="panel assets" role="tabpanel" aria-label="Assets" onPointerDown={editor.gesture}>
+      <div className="panel assets" role="tabpanel" aria-label="Assets" onPointerDownCapture={editor.gesture}>
         <Swatches editor={editor} />
         <Section title="Fonts" onAdd={(e) => (canFindFonts && !locals.length ? setFontMenu(e.currentTarget.getBoundingClientRect()) : addFonts(editor))}>
           {fontMenu &&

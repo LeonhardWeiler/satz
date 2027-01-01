@@ -93,8 +93,7 @@ test('a pen drag pulls the handle of the last anchor', () => {
     { x: 0, y: 0, hx: 0, hy: 0 },
     { x: 10, y: 0, hx: 0, hy: 0 },
   ]
-  const { anchors: next, command } = penHandle('p', anchors, { x: 10, y: 0 }, { x: 15, y: 5 })
+  const next = penHandle(anchors, { x: 10, y: 0 }, { x: 15, y: 5 })
   expect(next[1]).toEqual({ x: 10, y: 0, hx: 5, hy: 5 })
   expect(next[0]).toBe(anchors[0])
-  expect(command).toMatchObject({ type: 'setPath', id: 'p' })
 })

@@ -60,7 +60,8 @@ export function insert(editor: Editor, text: string | Run[]) {
   const [a, b] = range(e)
   if (!text.length && a === b) return
   editor.beginTyping()
-  const length = () => editor.storyOf(editor.nodes.get(e.id)!.node as TextNode).text.length
+  const node = editor.nodes.get(e.id)!.node as TextNode
+  const length = () => editor.storyOf(node).text.length
   const before = length()
   editor.apply(typeof text === 'string' ? { type: 'editText', id: e.id, range: [a, b], text } : { type: 'pasteText', id: e.id, range: [a, b], runs: text })
   const at = b + length() - before

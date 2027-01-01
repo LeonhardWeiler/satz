@@ -196,7 +196,7 @@ export function Properties({ editor }: { editor: Editor }) {
 
   const heading = cropping === one?.id ? 'Crop' : one ? one.name : nodes.length ? `${nodes.length} ${cells ? 'cells' : 'layers'}` : overview ? 'Pages' : 'Document'
   return (
-    <aside className="panel properties" aria-label="Properties" onPointerDown={editor.gesture}>
+    <aside className="panel properties" aria-label="Properties" onPointerDownCapture={editor.gesture}>
       <header className="panel-header">
         {one ? <KindIcon node={one} /> : <Icon name={cells ? 'table' : nodes.length ? 'layers' : 'doc'} />}
         <h2 title={heading}>{heading}</h2>

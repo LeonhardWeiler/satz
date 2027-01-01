@@ -2,7 +2,7 @@ import type { Point } from './editor'
 import { rect, resized, spin } from './handles'
 import type { Command, Node } from './model'
 import type { At, Contour } from './vector'
-import { penPath, type Anchor } from './pen'
+import type { Anchor } from './pen'
 import type { Box } from './renderer'
 import { equals, guides, measure, nearest, snap, spacings, type Guide, type Lines, type Measure } from './snap'
 
@@ -153,8 +153,7 @@ export function knotsIn(contours: Contour[], dx: number, m: Box, base: At[]): At
   return [...base.filter((a) => !inside.some((b) => a[0] === b[0] && a[1] === b[1])), ...inside]
 }
 
-export function penHandle(id: string, anchors: Anchor[], start: Point, p: Point): { anchors: Anchor[]; command: Command } {
+export function penHandle(anchors: Anchor[], start: Point, p: Point) {
   const last = anchors.at(-1)
-  const next = last ? [...anchors.slice(0, -1), { ...last, hx: p.x - start.x, hy: p.y - start.y }] : anchors
-  return { anchors: next, command: { type: 'setPath', id, path: penPath(next, false) } }
+  return last ? [...anchors.slice(0, -1), { ...last, hx: p.x - start.x, hy: p.y - start.y }] : anchors
 }
