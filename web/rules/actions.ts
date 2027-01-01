@@ -73,6 +73,9 @@ export const user = weighted([
   [1, travel],
   [2, check(probes.pasteText, 7)],
   [1, check(probes.pasteImage, 6)],
+  [2, check(probes.wheel, 6)],
+  [3, actions(() => probes.fill(300))],
+  [2, check(probes.drop, 30)],
   [1, actions(() => ['Wait'])],
 ])
 

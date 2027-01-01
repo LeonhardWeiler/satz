@@ -113,11 +113,12 @@ export const behind = probe('behind', async (e, at) => {
   const dialog = modal()
   if (!dialog || e.version || e.snapshot.pages.some((p) => p.pending)) return
   const was = doc(e)
+  const { project } = e
   const [key, init] = pick(KEYS, at)!
   press(key, { ...init, on: dialog })
   paste((to) => to.setData('text/plain', 'behind'), dialog)
   await until(() => false, 2)
-  judge('modal', differ(was, doc(e)))
+  if (e.project === project) judge('modal', differ(was, doc(e)))
 })
 
 export const closes = probe('closes', async (e) => {
@@ -188,13 +189,18 @@ function beyond(e: Editor, was: Map<string, string>, chosen: Set<string>) {
   const shallow = new Map(flat(e.page.children).map((n) => [n.id, self(n)]))
   return [...was].find(([id, n]) => !chosen.has(id) && shallow.get(id) !== n)?.[1]
 }
+const story = (n: Node) => (n.kind === 'text' ? n.story : null)
 const self = (n: Node) => JSON.stringify({ ...n, children: null, bounds: null, x: null, y: null, w: null, h: null, overset: null })
 
 export const command = probe('command', async (e, at) => {
   if (!free(e)) return
   const was = doc(e)
-  const nodes = new Map(flat(e.page.children).map((n) => [n.id, self(n)]))
-  const chosen = new Set(flat(e.selected()).map((n) => n.id))
+  const told = e.status
+  const here = flat(e.page.children)
+  const nodes = new Map(here.map((n) => [n.id, self(n)]))
+  const selected = flat(e.selected())
+  const stories = new Set(selected.flatMap((n) => story(n) ?? []))
+  const chosen = new Set([...selected, ...here.filter((n) => stories.has(story(n) ?? ''))].map((n) => n.id))
   for (const id of e.selection) for (let n = e.nodes.get(id)?.parent; n; n = e.nodes.get(n.id)?.parent) chosen.add(n.id)
   press('k', { code: 'KeyK', ctrl: true, on: document.body })
   if (!(await until(() => document.querySelector('.pal-in'), 60))) return judge('commands', 'the palette did not open')
@@ -220,7 +226,7 @@ export const command = probe('command', async (e, at) => {
   const title = option.querySelector('.pal-t')!.textContent
   option.click()
   judge('commands', (await until(() => !document.querySelector('.pal-list'), 60)) ? null : `the palette stays after ${title}`)
-  judge('commands', e.statusError && status(e).startsWith('Could not') ? `${title}: ${status(e)}` : null)
+  judge('commands', e.statusError && e.status !== told && status(e).startsWith('Could not') ? `${title}: ${status(e)}` : null)
   if (LAYERED.test(title) && chosen.size && doc(e) !== was) {
     const other = beyond(e, nodes, chosen)
     judge('scope', other ? `${title} changed ${other.slice(0, 120)}` : null)
@@ -262,4 +268,39 @@ export const pasteImage = probe('pasteImage', async (e, at) => {
   const file = new File([await canvas.convertToBlob()], `bild-${at}.png`, { type: 'image/png' })
   paste((to) => to.items.add(file))
   await until(() => e.placing.length > waiting, 60)
+})
+
+export const wheel = probe('wheel', (e, at) => {
+  const canvas = document.querySelector('.canvas')
+  if (!canvas || e.home || modal()) return
+  const { x, y, width, height } = canvas.getBoundingClientRect()
+  canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x + width / 2, clientY: y + height / 3, deltaY: at % 2 ? 120 : -120, ctrlKey: at % 4 > 1, shiftKey: at > 3 }))
+})
+
+const VALUES = ['12', '-3.5', '150%', '1+2*3', '20mm', '#3366cc', 'cmyk(10 20 30 40)', 'Ä b', '0', '']
+
+export const fill = probe('fill', (_, at) => {
+  const inputs = fields()
+  const field = pick(inputs, at) as HTMLInputElement | undefined
+  if (!field) return
+  field.focus()
+  type(field, VALUES[Math.floor(at / 30)]!)
+  press('Enter', { on: field })
+})
+
+export const drop = probe('drop', async (_, at) => {
+  const items = all('[draggable=true]')
+  const from = pick(items, at)
+  const to = pick(items, at * 7 + 1)
+  if (!from || !to || from === to) return
+  const dataTransfer = new DataTransfer()
+  const { x, y, width, height } = to.getBoundingClientRect()
+  const at0 = { clientX: x + width * (0.2 + 0.3 * (at % 3)), clientY: y + height * (0.2 + 0.3 * (at % 3)) }
+  const send = (on: Element, name: string) => on.dispatchEvent(new DragEvent(name, { bubbles: true, cancelable: true, dataTransfer, ...at0 }))
+  send(from, 'dragstart')
+  await until(() => false, 2)
+  send(to, 'dragover')
+  await until(() => false, 2)
+  send(to, 'drop')
+  send(from, 'dragend')
 })

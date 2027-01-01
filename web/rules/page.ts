@@ -38,6 +38,7 @@ let verdicts: Verdict[] = []
 let before: string | null = null
 let tabbed = false
 let installed = false
+let touched = false
 let listening = 0
 export const page = { down: false, cancels: false, gesture: null as { before: string; after: string } | null, urls: new Set<string>() }
 
@@ -79,7 +80,8 @@ export const modal = () => [...document.querySelectorAll<HTMLDialogElement>('dia
 export const layers = () => all('dialog[open], .popover')
 export const fields = () => all(TEXT, modal() ?? document).filter((el) => !el.matches(':disabled, :read-only, .text-input'))
 export const typing = () => !!document.activeElement?.matches(TEXT)
-export const resting = (e: Editor) => e.groups === 0 && !e.editing && !e.pen && !e.version && !e.dragging && !e.home && !e.snapshot.pages.some((p) => p.pending)
+const laidOut = (e: Editor) => !e.engine.wantedPatterns().length
+export const resting = (e: Editor) => laidOut(e) && e.groups === 0 && !e.editing && !e.pen && !e.version && !e.dragging && !e.home && !e.snapshot.pages.some((p) => p.pending)
 export const flat = (nodes: Node[]): Node[] => nodes.flatMap((n) => [n, ...('children' in n ? flat(n.children) : [])])
 
 const KEPT = 'satz-rules-kept'
@@ -87,10 +89,10 @@ export const keep = (e: Editor) => sessionStorage.setItem(KEPT, JSON.stringify({
 
 function kept(e: Editor) {
   const text = sessionStorage.getItem(KEPT)
-  if (!text || (!e.project && performance.now() < 15_000)) return
+  if (!text || ((!e.project || !laidOut(e)) && performance.now() < 15_000)) return
   sessionStorage.removeItem(KEPT)
   const { project, was } = JSON.parse(text) as { project: string; was: string }
-  judge('reload', e.project === project ? differ(was, doc(e)) : `the project did not open after a reload: ${status(e)}`)
+  if (e.project !== project || !touched) judge('reload', e.project === project ? differ(was, doc(e)) : `the project did not open after a reload: ${status(e)}`)
 }
 
 const frame = () => new Promise((done) => requestAnimationFrame(done))
@@ -169,6 +171,7 @@ function install() {
     },
     true,
   )
+  for (const t of ['pointerdown', 'keydown', 'paste', 'drop']) addEventListener(t, () => (touched = true), true)
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => (page.down = false), true)
   addEventListener('keydown', (e) => (tabbed = e.isTrusted && e.key === 'Tab'), true)
 }
