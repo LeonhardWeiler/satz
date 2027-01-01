@@ -31,7 +31,7 @@ export const undo = probe('undo', (e, at) => {
     history(false)
     judge('empty', doc(e) === then ? 'undo changed nothing' : null)
   }
-  for (; steps; steps--) history(true)
+  for (; steps && doc(e) !== was; steps--) history(true)
   judge('undo', differ(was, doc(e)))
 })
 
@@ -249,10 +249,10 @@ export const reopen = probe('reopen', async (e, at) => {
   const was = doc(e)
   const id = e.project
   button.click()
-  if (!(await until(() => document.querySelector('.home .home-card button'), 300))) return judge('reopen', 'the projects did not open')
-  const cards = all('.home .home-card button')
-  pick(cards, at % 2 ? 0 : at / 2)!.click()
-  judge('reopen', (await until(() => !e.home && e.project, 600)) ? null : `a project did not open: ${status(e)}`)
+  const cards = () => all('.home-grid[aria-label=Recent] .home-card button')
+  if (!(await until(() => cards().length, 300))) return judge('reopen', 'the projects did not open')
+  pick(cards(), at % 2 ? 0 : at / 2)!.click()
+  judge('reopen', (await until(() => !e.home && e.project && laidOut(e), 600)) ? null : `a project did not open: ${status(e)}`)
   if (e.project === id) judge('reopen', differ(was, doc(e)))
 })
 
