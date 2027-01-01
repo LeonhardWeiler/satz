@@ -26,8 +26,11 @@ export const undo = probe('undo', (e, at) => {
   if (!free(e) || !can()) return
   const was = doc(e)
   let steps = 0
-  for (; steps <= at && can(); steps++) history(false)
-  judge('undo', doc(e) === was ? 'undo changed nothing' : null)
+  for (; steps <= at && can(); steps++) {
+    const then = doc(e)
+    history(false)
+    judge('undo', doc(e) === then ? 'undo changed nothing' : null)
+  }
   for (; steps; steps--) history(true)
   judge('undo', differ(was, doc(e)))
 })
@@ -115,11 +118,13 @@ export const behind = probe('behind', async (e, at) => {
   const dialog = modal()
   if (!dialog || e.version || e.snapshot.pages.some((p) => p.pending)) return
   const was = doc(e)
-  const { project } = e
+  const { project, menu } = e
   const [key, init] = pick(KEYS, at)!
   press(key, { ...init, on: dialog })
   paste((to) => to.setData('text/plain', 'behind'), dialog)
+  dialog.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
   await until(() => false, 2)
+  judge('modal', e.menu !== menu && e.menu ? 'a right click on a dialog opened the layer menu' : null)
   if (e.project === project) judge('modal', differ(was, doc(e)))
 })
 
