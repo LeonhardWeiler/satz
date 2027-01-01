@@ -866,7 +866,14 @@ fn a_command_that_changes_nothing_leaves_no_undo_step() {
     set(&mut d, &g, Props { rotation: Some(33.0), ..Props::default() });
     let mut d = Doc::load(&d.save()).unwrap();
     let [x, y, w, h] = d.bounds(d.node(&a).unwrap());
+    let text = fixed_text(&mut d, &p, [50.0, 50.0, 40.0, 20.0]);
+    let row = d.apply(Command::AutoLayout { ids: vec![text.clone()] }).unwrap().remove(0);
+    let wide = Props { padding_left: Some(9.0), ..Props::default() };
+    set(&mut d, &row, wide);
+    let d = &mut Doc::load(&d.save()).unwrap();
     for (i, c) in [
+        Command::ScaleText { id: text.clone(), by: 1.0 },
+        Command::Align { ids: vec![text], how: align::Alignment::Left },
         Command::Move { ids: ids.clone(), parent: g.clone(), index: 0 },
         Command::Move { ids: vec![b.clone()], parent: g, index: 1 },
         Command::Order { ids: vec![b], to: Order::Front },
@@ -943,6 +950,23 @@ fn redo_brings_created_nodes_back_with_their_ids() {
     let after = d.snapshot();
     assert_eq!(after.pages, before.pages);
     assert_eq!(after.masters, before.masters);
+}
+
+#[test]
+fn redo_keeps_the_ids_of_many_layers_and_of_a_group_begun_after_an_undo() {
+    let (mut d, p) = empty();
+    let ids: Vec<_> = (0..70).map(|_| create(&mut d, &p, NewKind::Rect, [0.0; 4])).collect();
+    d.apply(Command::Duplicate { ids: ids[..1].to_vec(), by: None }).unwrap();
+    d.apply(Command::Undo).unwrap();
+    d.apply(Command::BeginUndoGroup).unwrap();
+    d.apply(Command::Duplicate { ids: ids[..40].to_vec(), by: None }).unwrap();
+    d.apply(Command::Duplicate { ids: ids[10..].to_vec(), by: None }).unwrap();
+    d.apply(Command::EndUndoGroup).unwrap();
+    let all = page(&d);
+    d.apply(Command::Undo).unwrap();
+    assert_eq!(page(&d).children.len(), 70);
+    d.apply(Command::Redo).unwrap();
+    assert_eq!(page(&d), all);
 }
 
 #[test]
@@ -1112,6 +1136,23 @@ fn a_group_in_an_auto_layout_lays_out_the_same_again() {
     let f = d.apply(Command::AutoLayout { ids: vec![c] }).unwrap().remove(0);
     let g = d.apply(Command::Group { ids: vec![a, b], frame: false }).unwrap();
     d.apply(Command::Move { ids: g, parent: f, index: 0 }).unwrap();
+}
+
+#[test]
+fn a_hugging_text_keeps_its_height_when_its_frame_grows() {
+    let (mut d, p) = empty();
+    let [text, other] = [50.0, 90.0].map(|y| fixed_text(&mut d, &p, [50.0, y, 40.0, 20.0]));
+    let row = d.apply(Command::AutoLayout { ids: vec![text.clone(), other] }).unwrap().remove(0);
+    let free = Props {
+        absolute: Some(true),
+        sizing: Some(Sizing { horizontal: Size::Fixed, vertical: Size::Hug }),
+        constraints: Some(Constraints { vertical: Constraint::Scale, ..Constraints::default() }),
+        ..Props::default()
+    };
+    set(&mut d, &text, free);
+    let was = d.bounds(d.node(&text).unwrap())[3];
+    create(&mut d, &row, NewKind::Rect, [50.0, 50.0, 10.0, 400.0]);
+    assert_eq!(d.bounds(d.node(&text).unwrap())[3], was);
 }
 
 #[test]

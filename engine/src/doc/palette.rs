@@ -557,7 +557,8 @@ impl Doc {
         let mut bindings = self.bindings(n);
         match variable {
             Some(v) => bindings.insert(prop, v),
-            None => bindings.remove(&prop),
+            None if bindings.remove(&prop).is_none() => return Ok(vec![]),
+            None => None,
         };
         self.meta(n).insert(BINDINGS, loro(bindings)?)?;
         Ok(vec![])
@@ -577,7 +578,8 @@ impl Doc {
             Some(m) => {
                 return Err(Error::NotFound { what: "mode", id: m });
             }
-            None => modes.remove(&collection),
+            None if modes.remove(&collection).is_none() => return Ok(vec![]),
+            None => None,
         };
         self.meta(n).insert(MODES, loro(modes)?)?;
         Ok(vec![])

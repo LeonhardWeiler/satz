@@ -4,6 +4,8 @@ use regex::Regex;
 use serde_json::{Value as Json, json};
 use std::iter::Peekable;
 
+mod every;
+
 enum Ty {
     Is(Json),
     Name(String),
@@ -115,6 +117,57 @@ const TEXTS: [&str; 12] = [
     "Ein längerer Absatz, der in seinem Rahmen mehrere Zeilen füllt und umbricht. ",
 ];
 
+enum Strings {
+    Of(Vec<&'static str>),
+    Ids(&'static [&'static str]),
+}
+
+fn strings(cmd: &str, key: &str) -> Strings {
+    let of = |all: &[&'static str]| Strings::Of(all.to_vec());
+    Strings::Ids(match key {
+        "prop" => {
+            return Strings::Of(BINDABLE.iter().map(|b| b.0).chain(STYLED).collect());
+        }
+        "features" | "add" | "drop" => return of(&["liga", "smcp", "ss01", "frac", "?"]),
+        "axes" | "tag" => return of(&["wght", "opsz", "x"]),
+        "pattern" => return of(&["\\d+", "a*", "ä|ö", "^.", "("]),
+        "image" | "images" => &["images"],
+        "to" if cmd == "relink" => &["images"],
+        "mode" => &["modes"],
+        "variable" | "condition" => &["variables"],
+        "swatch" => &["swatches"],
+        "collection" => &["collections"],
+        "textStyle" | "style" | "styles" => &["textStyles"],
+        "master" => &["masters"],
+        "page" | "pages" | "after" | "like" => &["pages"],
+        "from" | "to" | "into" | "ranges" => &["text"],
+        "text" if cmd == "anchor" => &["text"],
+        "parent" => &["pages", "masters", "children"],
+        "id" | "ids" | "above" => match cmd {
+            "setText" | "editText" | "pasteText" | "format" | "toc" | "thread" | "threadBefore"
+            | "unthread" | "replaceAll" | "restyle" => &["text"],
+            "tableInsert" | "tableDelete" | "mergeCells" | "splitCell" => &["cell"],
+            "sizeTable" => &["cell", "table"],
+            "fitImage" => &["ppi"],
+            "boolean" | "fillArea" => &["shape"],
+            "override" => &["master layers"],
+            "resetToMaster" => &["overrideOf"],
+            "unanchor" => &["anchored"],
+            "setPage" | "setSection" | "setGrids" | "setGuides" | "deletePages" | "movePages"
+            | "duplicatePage" => &["pages"],
+            "setMaster" | "deleteMasters" => &["masters"],
+            "setTextStyle" | "deleteTextStyle" => &["textStyles"],
+            "setSwatch" | "deleteSwatch" => &["swatches"],
+            "setCollection" | "deleteCollection" => &["collections"],
+            "setMode" | "deleteMode" => &["modes"],
+            "deleteVariable" | "duplicateVariable" | "setVariable" => &["variables"],
+            "useMode" => &["pages", "children"],
+            _ => &["children", "children", "text"],
+        },
+        _ => return of(&TEXTS),
+    })
+}
+
 struct Fuzz {
     seed: u64,
     pools: HashMap<String, Vec<String>>,
@@ -154,50 +207,9 @@ impl Fuzz {
     }
 
     fn string(&mut self, cmd: &str, key: &str) -> String {
-        let list = match key {
-            "prop" if self.rand(8) > 0 => {
-                return self.pick(&BINDABLE).0.into();
-            }
-            "prop" => return self.pick(&STYLED).into(),
-            "features" | "add" | "drop" => {
-                return self.pick(&["liga", "smcp", "ss01", "frac", "?"]).into();
-            }
-            "axes" | "tag" => return self.pick(&["wght", "opsz", "x"]).into(),
-            "pattern" => return self.pick(&["\\d+", "a*", "ä|ö", "^.", "("]).into(),
-            "image" | "images" => "images",
-            "to" if cmd == "relink" => "images",
-            "mode" => "modes",
-            "variable" | "condition" => "variables",
-            "swatch" => "swatches",
-            "collection" => "collections",
-            "textStyle" | "style" | "styles" => "textStyles",
-            "master" => "masters",
-            "page" | "pages" | "after" | "like" => "pages",
-            "from" | "to" | "into" | "ranges" => "text",
-            "text" if cmd == "anchor" => "text",
-            "parent" => self.pick(&["pages", "masters", "children"]),
-            "id" | "ids" | "above" => match cmd {
-                "setText" | "editText" | "pasteText" | "format" | "toc" | "thread"
-                | "threadBefore" | "unthread" | "replaceAll" | "restyle" => "text",
-                "tableInsert" | "tableDelete" | "mergeCells" | "splitCell" => "cell",
-                "sizeTable" => self.pick(&["cell", "table"]),
-                "fitImage" => "ppi",
-                "boolean" | "fillArea" => "shape",
-                "override" => "master layers",
-                "resetToMaster" => "overrideOf",
-                "unanchor" => "anchored",
-                "setPage" | "setSection" | "setGrids" | "setGuides" | "deletePages"
-                | "movePages" | "duplicatePage" => "pages",
-                "setMaster" | "deleteMasters" => "masters",
-                "setTextStyle" | "deleteTextStyle" => "textStyles",
-                "setSwatch" | "deleteSwatch" => "swatches",
-                "setCollection" | "deleteCollection" => "collections",
-                "setMode" | "deleteMode" => "modes",
-                "deleteVariable" | "duplicateVariable" | "setVariable" => "variables",
-                "useMode" => self.pick(&["pages", "children"]),
-                _ => self.pick(&["children", "children", "text"]),
-            },
-            _ => return self.pick(&TEXTS).into(),
+        let list = match strings(cmd, key) {
+            Strings::Of(all) => return self.pick(&all).into(),
+            Strings::Ids(lists) => self.pick(lists),
         };
         let list = if self.rand(20) == 0 { "any" } else { list };
         match self.pools.get(list).filter(|all| !all.is_empty()).cloned() {
@@ -397,7 +409,7 @@ fn act(f: &mut Fuzz, types: &HashMap<String, Ty>, d: &mut Doc) {
 
 fn run(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
     let mut f = Fuzz { seed: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1, pools: HashMap::new() };
-    let mut d = start();
+    let mut d = if seed.is_multiple_of(8) { crate::examples::booklet() } else { start() };
     for step in 0..steps {
         act(&mut f, types, &mut d);
         if step % 10 == 4 {
@@ -411,6 +423,14 @@ fn run(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
             }
             d.merge(&other.updates(&[]), &[]).unwrap();
             show(&d);
+        }
+        if step % 10 == 7 {
+            let was = shown(&d);
+            let at = f.pick(&d.versions());
+            d.preview(Some((&at.peer, at.counter))).unwrap();
+            show(&d);
+            d.preview(None).unwrap();
+            assert_eq!(apart(&was, &shown(&d), ""), None, "previewed a version");
         }
         if step % 10 == 9 {
             let was = shown(&d);

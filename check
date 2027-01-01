@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 stage=${1-all}
-case $stage in all|build|quick|rust|fuzz|web|e2e|shots|rules) ;; *) echo "unknown stage: $stage (all, build, quick, rust, fuzz, web, e2e, shots or rules)" >&2; exit 2 ;; esac
-run() { { [ "$stage" = all ] && [ "$1" != rules ]; } || [ "$stage" = "$1" ] || { [ "$stage" = build ] && [ "$1" != e2e ] && [ "$1" != shots ] && [ "$1" != rules ]; }; }
-if run rust || run fuzz; then export CARGO_BUILD_WARNINGS=deny; fi
+case $stage in all|build|quick|rust|fuzz|every|web|e2e|shots|rules) ;; *) echo "unknown stage: $stage (all, build, quick, rust, fuzz, every, web, e2e, shots or rules)" >&2; exit 2 ;; esac
+run() { case $stage in "$1") ;; all) [[ $1 != @(rules|every) ]] ;; build) [[ $1 != @(rules|every|e2e|shots) ]] ;; *) false ;; esac; }
+if run rust || run fuzz || run every; then export CARGO_BUILD_WARNINGS=deny; fi
 if run rust; then
   ! grep -rnE '(^|[^:\\])//|(^|[[:space:];{}(),])/\*' engine/src relay/src web/src web/e2e web/lint web/shots web/rules web/*.ts web/*.js --include=*.rs --include=*.ts --include=*.tsx --include=*.js --include=*.css --exclude-dir=engine --exclude-dir=engine-io || { echo "comments are not allowed" >&2; exit 1; }
   ! grep -nE '(^|\s)#(\s|$)' check flake.nix Cargo.toml engine/Cargo.toml relay/Cargo.toml .github/workflows/*.yml || { echo "comments are not allowed" >&2; exit 1; }
@@ -17,6 +17,7 @@ if run rust; then
   (cd relay && cargo fmt --check && cargo clippy --all-targets && cargo test)
 fi
 if run fuzz; then cargo test --profile fuzz --lib fuzz; fi
+if run every; then cargo test --profile fuzz --lib fuzz::every -- --ignored --nocapture; fi
 wasm_key() { find check Cargo.toml Cargo.lock .cargo flake.nix flake.lock engine examples -type f | sort | xargs sha256sum | sha256sum | cut -c1-16; }
 pack() {
   local lean licenses
@@ -61,7 +62,7 @@ if run web; then
   done
   wait $relay
 fi
-case $stage in rust|fuzz) exit ;; esac
+case $stage in rust|fuzz|every) exit ;; esac
 cd web
 [ pnpm-lock.yaml -nt node_modules/.modules.yaml ] && pnpm install --frozen-lockfile
 if run web; then
@@ -83,5 +84,7 @@ if run e2e || run shots || run rules; then
   export PORT=${PORT:-$(free)} RELAY=${RELAY:-$(free)}
   if run e2e; then pnpm e2e "${@:2}"; fi
   if run shots; then pnpm e2e -c shots --project=light --project='light audit' ${SHARD:+--shard="$SHARD"} "${@:2}"; fi
-  if run rules; then node rules/run.ts "${@:2}"; fi
+  if run rules; then
+    if [ "${2-}" = every ]; then node rules/every.ts "${@:3}"; else node rules/run.ts "${@:2}"; fi
+  fi
 fi

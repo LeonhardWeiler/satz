@@ -25,6 +25,12 @@ pub(super) struct Clip {
     pub(super) children: Vec<Clip>,
 }
 
+impl Clip {
+    pub(super) fn size(&self) -> usize {
+        1 + self.children.iter().map(Clip::size).sum::<usize>()
+    }
+}
+
 impl Doc {
     pub(super) fn clip(&self, id: TreeID) -> Clip {
         let mut meta = self.meta(id).get_deep_value();
@@ -78,7 +84,7 @@ impl Doc {
                 self.set_next(*new, Some(to))?;
                 let own = self.own_text(to)?;
                 own.delete_utf16(0, own.len_utf16())?;
-                self.meta(to).delete(TOC)?;
+                clear(&self.meta(to), TOC)?;
             }
         }
         self.reanchor(pairs.iter().map(|p| p.1), &copies)
@@ -165,7 +171,7 @@ impl Doc {
             let (parent, index) = self.beside(id)?;
             let clip = self.clip(id);
             let copy = self.paste(&clip, parent, index)?;
-            self.meta(copy).delete(OVERRIDE_OF)?;
+            clear(&self.meta(copy), OVERRIDE_OF)?;
             out.push(copy.to_string());
             clips.push((clip, copy));
         }
@@ -229,8 +235,8 @@ impl Doc {
                 (p.into(), self.children(p).len())
             };
             let copy = self.paste(clip, parent, index)?;
-            self.meta(copy).delete(OVERRIDE_OF)?;
-            self.meta(copy).delete(CELL)?;
+            clear(&self.meta(copy), OVERRIDE_OF)?;
+            clear(&self.meta(copy), CELL)?;
             out.push(copy.to_string());
             pasted.push((clip, copy));
         }
@@ -239,8 +245,7 @@ impl Doc {
         let copies: Vec<TreeID> = pasted.iter().map(|p| p.1).collect();
         if let Some(Caret { id, range }) = into {
             self.edit_text(&id, range, "")?;
-            for &copy in copies.iter().rev() {
-                self.meta(copy).delete(ANCHORED)?;
+            for &copy in copies.iter().rev().filter(|&&c| self.anchoring(c).is_none()) {
                 self.anchor(copy.to_string(), &id, range[0])?;
             }
         } else if let Some([x, y]) = at
@@ -450,6 +455,15 @@ mod tests {
         let objects: Vec<String> = anchor::anchors(&own).into_iter().map(|(_, id)| id).collect();
         assert_eq!(objects, ids);
         assert_eq!(own.len_utf16(), 4);
+
+        let label = fixed_text(&mut d, &p, [0.0, 0.0, 50.0, 50.0]);
+        d.apply(Command::Anchor { id: ids[0].clone(), text: label.clone(), at: 0 }).unwrap_err();
+        d.apply(Command::Unanchor { id: ids[0].clone() }).unwrap();
+        d.apply(Command::Anchor { id: ids[0].clone(), text: label.clone(), at: 0 }).unwrap();
+        d.apply(Command::Copy { ids: vec![label, ids[0].clone()] }).unwrap();
+        paste(&mut d, None, Some(caret([0, 0]))).unwrap();
+        let held = d.own_text(d.node(&t).unwrap()).unwrap().len_utf16();
+        assert_eq!(held, 4, "a layer anchored in a pasted text stays there");
     }
 
     fn paste_text(d: &mut Doc, id: &str, range: [usize; 2], runs: Vec<Run>) {

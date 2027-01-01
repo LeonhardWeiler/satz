@@ -8,7 +8,7 @@ impl Doc {
         self.own_text(n)?;
         let m = self.meta(n);
         if styles.is_empty() {
-            m.delete(TOC)?;
+            clear(&m, TOC)?;
             return Ok(vec![]);
         }
         for s in styles {

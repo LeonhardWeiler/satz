@@ -49,8 +49,8 @@ impl Doc {
                 t.delete_utf16(i, 1)?;
             }
         }
-        m.delete(ANCHORED)?;
-        m.delete(ANCHOR_AT)?;
+        clear(&m, ANCHORED)?;
+        clear(&m, ANCHOR_AT)?;
         if let Some((table, up)) = self.above_table(o) {
             self.reparent(&[o], up, self.index(table) + 1)?;
         }
@@ -78,11 +78,15 @@ impl Doc {
         for n in pasted.filter(|n| !named.contains(n)) {
             let m = self.meta(n);
             if value(&m, ANCHORED).is_some() {
-                m.delete(ANCHORED)?;
-                m.delete(ANCHOR_AT)?;
+                clear(&m, ANCHORED)?;
+                clear(&m, ANCHOR_AT)?;
             }
         }
         Ok(())
+    }
+
+    pub(super) fn anchoring(&self, id: TreeID) -> Option<Anchoring> {
+        value(&self.meta(id), ANCHORED).and_then(from_loro)
     }
 
     pub(super) fn object_size(&self, id: &str) -> [f64; 2] {

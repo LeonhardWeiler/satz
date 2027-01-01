@@ -556,7 +556,7 @@ impl Doc {
         self.tocs.take();
         match to {
             Some(t) => self.meta(id).insert(NEXT, t.to_string()),
-            None => self.meta(id).delete(NEXT),
+            None => clear(&self.meta(id), NEXT),
         }
         .map_err(err)
     }
@@ -603,7 +603,7 @@ impl Doc {
         for k in STORY {
             match value(&from, k) {
                 Some(v) => to.insert(k, v)?,
-                None => to.delete(k)?,
+                None => clear(&to, k)?,
             }
         }
         let mut b = self.bindings(x);
@@ -951,7 +951,7 @@ impl Doc {
     }
 
     pub(super) fn scale_text(&self, n: TreeID, by: f64) -> Res<()> {
-        for (range, props) in self.scaled(n, by)? {
+        for (range, props) in self.scaled(n, by)?.into_iter().filter(|_| by != 1.0) {
             self.format(&self.story(n).to_string(), range, &props)?;
         }
         Ok(())
@@ -1092,7 +1092,7 @@ impl Doc {
             if toc.iter().any(|s| s == id) {
                 toc.retain(|s| s != id);
                 if toc.is_empty() {
-                    self.meta(n).delete(TOC)
+                    clear(&self.meta(n), TOC)
                 } else {
                     self.meta(n).insert(TOC, loro(&toc)?)
                 }?;
@@ -1175,7 +1175,7 @@ impl Doc {
         if let Some(f) = fills {
             self.meta(b).insert("fills", f)?;
         }
-        self.meta(if head { a } else { b }).delete(TOC)?;
+        clear(&self.meta(if head { a } else { b }), TOC)?;
         for f in [a, b] {
             let old = self.layout(f).sizing;
             let last = self.next_of(f).is_none();
