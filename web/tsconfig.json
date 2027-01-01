@@ -19,5 +19,5 @@
     "noImplicitOverride": true,
     "skipLibCheck": true
   },
-  "include": ["src", "e2e", "shots", "lint", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "e2e", "shots", "lint", "rules", "vite.config.ts", "playwright.config.ts"]
 }

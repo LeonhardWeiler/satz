@@ -1,0 +1,65 @@
+name: rules
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: rules
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: built
+        run: |
+          last=
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            last=$(gh run list --workflow rules.yml --status completed --limit 1 --json createdAt -q '.[0].createdAt')
+          fi
+          gh run list --workflow ci.yml --branch main --status success --limit 1 --json databaseId,headSha,updatedAt |
+            jq -r --arg last "$last" '.[0] | select(.updatedAt > $last) | "run=\(.databaseId)\nsha=\(.headSha)"' >> "$GITHUB_OUTPUT"
+      - if: steps.built.outputs.run
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.built.outputs.sha }}
+      - if: steps.built.outputs.run
+        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
+      - if: steps.built.outputs.run
+        run: gh run download ${{ steps.built.outputs.run }} --name dist --dir web/dist
+      - if: steps.built.outputs.run
+        run: nix develop .#rules -c ./check rules 720
+        env:
+          TRACES: ${{ runner.temp }}/traces
+      - if: always() && steps.built.outputs.run
+        id: traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: traces
+          path: ${{ runner.temp }}/traces
+      - if: failure() && steps.traces.outputs.artifact-url
+        run: |
+          cd "$RUNNER_TEMP/traces"
+          gh issue list --state open --label bug --limit 500 --json number,body > "$RUNNER_TEMP/open.json"
+          for rule in $(jq -r '.broken | keys[]' report.json); do
+            jq -r --arg rule "$rule" '"Found by the rule `\($rule)` in \(env.RUN), with the traces.\n\n~~~\n\(.broken[$rule])\n~~~"' report.json > "$RUNNER_TEMP/body.md"
+            open=$(jq --arg rule "rule \`$rule\`" '[.[] | select(.body | contains($rule))][0].number // empty' "$RUNNER_TEMP/open.json")
+            if [ "$open" ]; then
+              gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue create --label bug --title "rules: a random run breaks $rule" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          done
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
