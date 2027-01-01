@@ -39,7 +39,7 @@ jobs:
       - if: steps.built.outputs.run
         run: gh run download ${{ steps.built.outputs.run }} --name dist --dir web/dist
       - if: steps.built.outputs.run
-        run: nix develop .#rules -c ./check rules 720
+        run: nix develop .#rules -c ./check rules 900
         env:
           TRACES: ${{ runner.temp }}/traces
       - if: always() && steps.built.outputs.run

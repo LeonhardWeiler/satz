@@ -1,6 +1,7 @@
 import { CharSet } from '@antithesishq/bombadil/actions'
 import { actions, extract, getFingerprint, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser'
 import { clicks, inputs, scroll } from '@antithesishq/bombadil/browser/defaults/actions'
+import { page } from './page.ts'
 import * as probes from './probes.ts'
 
 const canvas = extract(({ document }) => {
@@ -29,12 +30,13 @@ const onCanvas = actions(() => {
   return a ? [{ Click: a }, { Click: a }, { DoubleClick: a }] : []
 })
 const GRID = Array.from({ length: 48 }, (_, i) => ({ x: ((i * 7) % 48) / 48, y: ((i * 11) % 48) / 48 }))
+const drag = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ MouseDrag: { from, to, steps: between(2, 5), delayMillis: 4 } })
 const drags = actions((): ActionTemplate[] => {
   const c = canvas.current
   const over = c ? GRID.map(({ x, y }) => ({ x: c.x + c.width * (0.1 + 0.8 * x), y: c.y + c.height * (0.1 + 0.8 * y) })) : []
-  const drag = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ MouseDrag: { from, to, steps: between(2, 5), delayMillis: 4 } })
-  return [...over.flatMap((from, i) => [1, 5, 13].map((k) => drag(from, over[(i + k) % over.length]!))), ...scrubs.current.flatMap((from) => [-50, 20].map((by) => drag(from, { x: Math.max(0, from.x + by), y: Math.max(0, from.y + by / 2) })))]
+  return over.flatMap((from, i) => [1, 5, 13].map((k) => drag(from, over[(i + k) % over.length]!)))
 })
+const scrubbing = actions(() => scrubs.current.flatMap((from) => [-50, 20].map((by) => drag(from, { x: Math.max(0, from.x + by), y: Math.max(0, from.y + by / 2) }))))
 
 const A = 'A'.charCodeAt(0)
 const PLAIN = [9, 13, 27, 8, 46, 37, 38, 39, 40, 33, 34, 35, 36, 190, 191, 113, 117, ...[...'VFROLYSPTI'].map((c) => c.charCodeAt(0))]
@@ -55,6 +57,7 @@ const views = actions(() => [{ SetViewport: { width: 1280, height: 800 } }, { Se
 const back = extract(({ navigationHistory }) => !!navigationHistory.back.at(-1)?.url.startsWith('http'))
 const travel = actions(() => ['Reload', 'Forward', ...(back.current ? ['Back' as const] : [])])
 
+const dragged = extract(() => !!page.gesture)
 const open = extract(({ document }) => !!document.querySelector('dialog:modal'))
 const check = (probe: (count: number) => ActionTemplate[], count: number) => actions(() => (open.current ? [] : probe(count)))
 const inside = (probe: (count: number) => ActionTemplate[], count: number) => actions(() => (open.current ? probe(count) : []))
@@ -64,7 +67,8 @@ export const user = weighted([
   [12, inputs],
   [4, scroll],
   [22, onCanvas],
-  [22, drags],
+  [18, drags],
+  [6, scrubbing],
   [14, plain],
   [5, shifted],
   [12, chords],
@@ -81,7 +85,7 @@ export const user = weighted([
 
 export const proof = weighted([
   [6, check(probes.undo, 6)],
-  [12, check(probes.step, 1)],
+  [60, actions(() => (dragged.current && !open.current ? probes.step(1) : []))],
   [4, check(probes.interrupt, 1)],
   [1, check(probes.blurred, 1)],
   [4, check(probes.leave, 60)],
@@ -94,6 +98,7 @@ export const proof = weighted([
   [2, check(probes.menu, 60)],
   [5, check(probes.locked, 4)],
   [14, check(probes.command, 360)],
-  [3, check(probes.reopen, 4)],
+  [4, check(probes.reopen, 8)],
+  [3, check(probes.quickExport, 1)],
   [3, check(probes.reload, 1)],
 ])

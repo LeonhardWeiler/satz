@@ -251,10 +251,12 @@ export const reopen = probe('reopen', async (e, at) => {
   button.click()
   if (!(await until(() => document.querySelector('.home .home-card button'), 300))) return judge('reopen', 'the projects did not open')
   const cards = all('.home .home-card button')
-  pick(cards, at)!.click()
+  pick(cards, at % 2 ? 0 : at / 2)!.click()
   judge('reopen', (await until(() => !e.home && e.project, 600)) ? null : `a project did not open: ${status(e)}`)
   if (e.project === id) judge('reopen', differ(was, doc(e)))
 })
+
+export const quickExport = probe('quickExport', () => press('e', { code: 'KeyE', ctrl: true, shift: true, on: document.body }))
 
 export const reload = probe('reload', async (e) => {
   if (!free(e) || !e.project) return
