@@ -34,6 +34,12 @@
           fi
           exec ${pkgs.sccache}/bin/sccache "$@"
         '';
+        bombadil = pkgs.runCommand "bombadil-0.9.0" { } ''
+          install -D ${pkgs.fetchurl {
+            url = "https://github.com/antithesishq/bombadil/releases/download/v0.9.0/bombadil-x86_64-linux";
+            sha256 = "8c5d4a2963a2856931f3251630c5627b8b5e84cd1c5f02f0198f6db23c00b7a4";
+          }} $out/bin/bombadil
+        '';
         e2e = {
           packages = with pkgs; [
             nodejs_24
@@ -74,7 +80,7 @@
         };
       in {
         devShells.default = pkgs.mkShell (e2e // web // {
-          packages = e2e.packages ++ native.packages ++ web.packages ++ (with pkgs; [
+          packages = e2e.packages ++ native.packages ++ web.packages ++ [ bombadil ] ++ (with pkgs; [
             python3
             imagemagick
             perl
@@ -84,5 +90,6 @@
         devShells.rust = pkgs.mkShell native;
         devShells.web = pkgs.mkShell web;
         devShells.e2e = pkgs.mkShell e2e;
+        devShells.rules = pkgs.mkShell (e2e // { packages = e2e.packages ++ [ bombadil ]; });
       });
 }

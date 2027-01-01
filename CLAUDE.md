@@ -15,7 +15,7 @@ so its size and speed are not those of a release.
 Before a commit: `./check build` and the affected specs; CI runs the full `./check` on the PR.
 `./check web` also checks formatting (`vp fmt` in `web` writes it), copies (jscpd) and unused exports (knip).
 The dev shell runs rustc through sccache, shared by all worktrees; it fails on `CARGO_INCREMENTAL=1`.
-CI enters the smaller shells `.#rust`, `.#web` and `.#e2e`, one per job; a tool a job needs goes into its shell.
+CI enters the smaller shells `.#rust`, `.#web`, `.#e2e` and `.#rules`, one per job; a tool a job needs goes into its shell.
 Its wrapper moves a build script's `OUT_DIR` to `~/.cache/satz/out/<hash>`, so the paths in the
 cache keys match across worktrees. `./check web` takes the wasm from `~/.cache/satz` while the
 files hashed by its key in `check` are unchanged; a file the engine includes from elsewhere
@@ -26,6 +26,8 @@ CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files of each browse
 `tools/e2e-seconds [run]` measures them again from a CI run, worth it when a spec file is added or grows.
 `./check fuzz` (`cargo test --profile fuzz --lib fuzz`) sends random commands without debug assertions, as the released engine runs;
 `SEEDS=600` runs more seeds, `SEED=7 VERBOSE=1` prints the commands of one.
+`./check rules [seconds]` lets Bombadil use `web/dist` at random for a minute while the rules in `web/rules` hold; `./check rules replay TRACE` tries a run again.
+It runs nightly on the last green build of `main` and files what it finds. A new rule is only added once a fault put in the app breaks it.
 `SATZ_WRITE_FIXTURES=1 cargo test fixture` writes the generated files in `web/src`
 (`types.ts`, `testdata`, `unicode-names.txt`); `cargo test` fails when one is stale.
 
