@@ -12,6 +12,7 @@ export const RULES = [
   'urls',
   'growth',
   'undo',
+  'empty',
   'step',
   'leave',
   'escape',
@@ -41,7 +42,7 @@ let installed = false
 let touched = false
 let cancelled = false
 let listening = 0
-export const page = { down: false, cancels: false, gesture: null as { before: string; after: string } | null, urls: new Set<string>() }
+export const page = { down: false, pressed: '', cancels: false, gesture: null as { before: string; after: string } | null, urls: new Set<string>() }
 
 export function editorOf(): Editor | undefined {
   const root = document.querySelector('#root')
@@ -61,7 +62,9 @@ function unnamed(text: string) {
   const ids = new Map<string, string>()
   const name = (id: string) => ids.get(id) ?? ids.set(id, `#${ids.size}`).get(id)!
   const { pages, masters, stories, ...rest } = JSON.parse(text) as Record<string, unknown>
-  const seen = JSON.stringify([pages, masters, rest]).replace(/\d+@\d+/g, name)
+  const seen = JSON.stringify([pages, masters, rest])
+    .replace(/\d+@\d+/g, name)
+    .replace(/-?\d+\.\d+(e-\d+)?/g, (n) => String(+(+n).toFixed(6)))
   return seen + JSON.stringify(JSON.parse(JSON.stringify(stories).replace(/\d+@\d+/g, name)), sorted)
 }
 
@@ -154,12 +157,13 @@ function install() {
   }
   addEventListener(
     'pointerdown',
-    () => {
+    (e) => {
       page.down = true
+      page.pressed = where(e.target as Element) ?? ''
       cancelled = false
       page.gesture = null
-      const e = editorOf()
-      before = e && resting(e) && !typing() && !modal() ? { project: e.project, was: doc(e) } : null
+      const editor = editorOf()
+      before = editor && resting(editor) && !typing() && !modal() ? { project: editor.project, was: doc(editor) } : null
     },
     true,
   )
@@ -265,6 +269,7 @@ export function look() {
     if (fault !== null) faults[rule] ??= fault
   }
   verdicts = []
+  const open = [e?.dragging && 'a drag', e && e.groups > 0 && !e.pen && !e.editing && 'an undo group', document.documentElement.matches('.scrubbing') && 'a scrub', document.querySelector('[data-space], [data-panning]') && 'panning'].filter(Boolean)
   return {
     at: performance.now(),
     met,
@@ -272,6 +277,6 @@ export function look() {
     notice: document.querySelector('main.notice')?.textContent ?? null,
     blank: !document.querySelector('#root')?.childElementCount,
     busy: !!e && (e.exporting || !!document.querySelector('[data-decoding]') || e.snapshot.pages.some((p) => p.pending)),
-    held: !!e && !page.down && (e.dragging || (e.groups > 0 && !e.pen && !e.editing) || document.documentElement.classList.contains('scrubbing') || !!document.querySelector('[data-space], [data-panning]')),
+    held: open.length && !page.down ? `${open.join(', ')} after a press on ${page.pressed}` : null,
   }
 }

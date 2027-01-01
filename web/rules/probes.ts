@@ -29,7 +29,7 @@ export const undo = probe('undo', (e, at) => {
   for (; steps <= at && can(); steps++) {
     const then = doc(e)
     history(false)
-    judge('undo', doc(e) === then ? 'undo changed nothing' : null)
+    judge('empty', doc(e) === then ? 'undo changed nothing' : null)
   }
   for (; steps; steps--) history(true)
   judge('undo', differ(was, doc(e)))

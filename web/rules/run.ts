@@ -1,12 +1,12 @@
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { globSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { availableParallelism, freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { createInterface } from 'node:readline'
 import { preview } from 'vite'
 import { RULES } from './page.ts'
 
-type Seen = { met: Record<string, number>; faults: Record<string, string>; notice: string | null }
+type Seen = { met: Record<string, number>; faults: Record<string, string>; notice: string | null; held: string | null }
 type Line = { metadata?: { action: unknown; snapshots: { value: unknown }[] | null; violations: { name: string }[] | null } }
 
 const [first = '60', ...rest] = process.argv.slice(2)
@@ -22,43 +22,40 @@ const server = await preview({ preview: { port, strictPort: true }, logLevel: 's
 const CHROME = `${globSync(`${process.env.PLAYWRIGHT_BROWSERS_PATH}/chromium_headless_shell-*`)[0]}/chrome-headless-shell-linux64/chrome-headless-shell`
 const options = ['--chrome-variant', 'headless-shell', '--no-sandbox', '--no-screenshots', '--width', '1280', '--height', '800', '--output-path-overwrite']
 
-const runs = await Promise.all(
+const met = Object.fromEntries(RULES.map((r) => [r, 0]))
+const broken = new Map<string, string>()
+let states = 0
+
+async function read(trace: string) {
+  const json = spawn('bombadil', ['trace', trace, '--json'], { stdio: ['ignore', 'pipe', 'inherit'] })
+  let at = -1
+  for await (const line of createInterface(json.stdout)) {
+    at++
+    const { metadata } = JSON.parse(line) as Line
+    if (!metadata) continue
+    states++
+    const seen = metadata.snapshots?.map((s) => s.value).find((v): v is Seen => !!v && typeof v === 'object' && 'faults' in v)
+    for (const [rule, n] of Object.entries(seen?.met ?? {})) met[rule]! += n
+    for (const { name } of metadata.violations ?? []) {
+      const fault = seen?.faults[name] ?? (name === 'running' ? seen?.notice : name === 'held' ? seen?.held : undefined) ?? 'see the trace'
+      if (!broken.has(name)) broken.set(name, `${fault}\n  at state ${at} of ${trace}\n  after ${JSON.stringify(metadata.action)}`)
+    }
+  }
+}
+
+await Promise.all(
   Array.from({ length: count }, async (_, i) => {
     const trace = join(out, replay ? 'replay.trace' : `${i + 1}.trace`)
     const log: string[] = []
     const run = spawn('bombadil', ['browser', 'test', `http://localhost:${port}`, 'rules/rules.ts', ...options, '--output-path', trace, ...(replay ? ['--reproduce', replay] : ['--time-limit', `${seconds}s`])], { env: { ...process.env, CHROME } })
     for (const stream of [run.stdout, run.stderr]) stream.on('data', (d: Buffer) => log.push(d.toString()))
     const code = await new Promise<number | null>((done) => run.on('close', done))
-    if (code !== 0 && code !== 2) return { trace, lines: [], failed: log.join('').trim().slice(-1000) }
-    const { stdout } = await promisify(execFile)('bombadil', ['trace', trace, '--json'], { maxBuffer: 2 ** 31 - 1 })
-    return {
-      trace,
-      lines: stdout
-        .trim()
-        .split('\n')
-        .map((l) => JSON.parse(l) as Line),
-      failed: null,
-    }
+    if (code === 0 || code === 2) await read(trace)
+    else broken.set('bombadil', `${log.join('').trim().slice(-1000)}\n  ${trace}`)
   }),
 )
 await server.close()
 
-const met = Object.fromEntries(RULES.map((r) => [r, 0]))
-const broken = new Map<string, string>()
-let states = 0
-for (const { trace, lines, failed } of runs) {
-  if (failed !== null) broken.set('bombadil', `${failed}\n  ${trace}`)
-  for (const [at, { metadata }] of lines.entries()) {
-    if (!metadata) continue
-    states++
-    const seen = metadata.snapshots?.map((s) => s.value).find((v): v is Seen => !!v && typeof v === 'object' && 'faults' in v)
-    for (const [rule, n] of Object.entries(seen?.met ?? {})) met[rule]! += n
-    for (const { name } of metadata.violations ?? []) {
-      const fault = seen?.faults[name] ?? (name === 'running' ? seen?.notice : undefined) ?? 'see the trace'
-      if (!broken.has(name)) broken.set(name, `${fault}\n  at state ${at} of ${trace}\n  after ${JSON.stringify(metadata.action)}`)
-    }
-  }
-}
 const never = replay ? [] : RULES.filter((r) => !met[r])
 console.log(`${states} states in ${count} browsers, traces in ${out}`)
 console.log(

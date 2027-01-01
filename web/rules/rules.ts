@@ -7,7 +7,7 @@ export { noConsoleErrors, noUncaughtExceptions, noUnhandledPromiseRejections } f
 
 const seen = extract(() => look())
 const holds = (rule: Rule) => always(() => !(rule in seen.current.faults))
-const ends = (state: 'blank' | 'busy' | 'held', seconds: number) => always(now(() => seen.current[state]).implies(eventually(() => !seen.current[state]).within(seconds, 'seconds')))
+const ends = (state: 'blank' | 'busy' | 'held', seconds: number) => always(now(() => !!seen.current[state]).implies(eventually(() => !seen.current[state]).within(seconds, 'seconds')))
 
 export const running = always(() => seen.current.notice === null)
 export const shown = ends('blank', 10)
@@ -22,6 +22,7 @@ export const modes = holds('modes')
 export const panels = holds('panels')
 export const urls = holds('urls')
 export const undo = holds('undo')
+export const empty = holds('empty')
 export const step = holds('step')
 export const leave = holds('leave')
 export const escape = holds('escape')
