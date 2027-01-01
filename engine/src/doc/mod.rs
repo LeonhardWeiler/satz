@@ -2436,6 +2436,13 @@ impl Doc {
         }
     }
 
+    fn place(&self, id: TreeID, parent: TreeParentId, index: usize) -> Res<()> {
+        if self.tree.parent(id) != Some(parent) || self.index(id) != index {
+            self.tree.mov_to(id, parent, index)?;
+        }
+        Ok(())
+    }
+
     fn reparent(&self, ids: &[TreeID], to: TreeID, index: usize) -> Res<()> {
         let places = self.places();
         let back = geom::invert(self.turn(to));
@@ -2444,6 +2451,10 @@ impl Doc {
         for &id in ids {
             let p = self.tree.parent(id).and_then(parent_node).ok_or(Error::NoParent)?;
             let [x, y, w, h] = self.bounds(id);
+            if p == to {
+                moves.push((id, [x, y, w, h], num(&self.meta(id), "rotation")));
+                continue;
+            }
             let c = [x + w / 2.0, y + h / 2.0];
             let [sx, sy] = geom::apply(self.turn(p), c);
             let [nx, ny] = geom::apply(back, [sx + self.apart(&places, id, to), sy]);
@@ -2464,7 +2475,7 @@ impl Doc {
         }
         groups.sort_by_key(|&(g, _)| std::cmp::Reverse(self.depth(g)));
         for (i, (id, frame, r)) in moves.into_iter().enumerate() {
-            self.tree.mov_to(id, to, index + i)?;
+            self.place(id, to.into(), index + i)?;
             self.set_frame(id, frame)?;
             if r != num(&self.meta(id), "rotation") {
                 self.meta(id).insert("rotation", r)?;
@@ -3217,7 +3228,7 @@ impl Doc {
                 Order::Front => n - 1,
                 Order::Back => 0,
             };
-            self.tree.mov_to(id, parent, to)?;
+            self.place(id, parent, to)?;
         }
         Ok(vec![])
     }

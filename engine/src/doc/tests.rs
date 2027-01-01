@@ -857,6 +857,30 @@ fn undo_reverts_one_command_and_redo_reapplies_it() {
 }
 
 #[test]
+fn a_command_that_changes_nothing_leaves_no_undo_step() {
+    let (mut d, p) = empty();
+    let a = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+    let b = create(&mut d, &p, NewKind::Rect, [20.0, 0.0, 10.0, 10.0]);
+    let ids = vec![a.clone(), b.clone()];
+    let g = d.apply(Command::Group { ids: ids.clone(), frame: false }).unwrap().remove(0);
+    set(&mut d, &g, Props { rotation: Some(33.0), ..Props::default() });
+    let mut d = Doc::load(&d.save()).unwrap();
+    let [x, y, w, h] = d.bounds(d.node(&a).unwrap());
+    for (i, c) in [
+        Command::Move { ids: ids.clone(), parent: g.clone(), index: 0 },
+        Command::Move { ids: vec![b.clone()], parent: g, index: 1 },
+        Command::Order { ids: vec![b], to: Order::Front },
+        Command::SetFrame { id: a, x, y, w, h, crop: false },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        d.apply(c).unwrap();
+        assert!(!d.snapshot().can_undo, "{i}");
+    }
+}
+
+#[test]
 fn an_undo_group_is_undone_in_one_step() {
     let mut d = Doc::sample();
     let before = d.build_snapshot().pages;

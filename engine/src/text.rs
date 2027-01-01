@@ -405,7 +405,7 @@ pub const PARAGRAPH: [&str; 16] = [
 ];
 
 const SOFT_HYPHEN: char = '\u{ad}';
-const UNSEEN: [char; 2] = [SOFT_HYPHEN, '\u{200b}'];
+pub const UNSEEN: [char; 2] = [SOFT_HYPHEN, '\u{200b}'];
 const HYPHEN_COST: f32 = 50.0;
 const FILL: Item = Item::Glue { width: 0.0, stretch: 1e6, shrink: 0.0 };
 const FORCE: Item = Item::Penalty { width: 0.0, cost: f32::NEG_INFINITY };

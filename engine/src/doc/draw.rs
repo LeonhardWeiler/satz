@@ -232,16 +232,15 @@ pub(super) fn address(mut c: usize, r: usize) -> String {
 
 fn text_or_cell_name(lead: &str, tf: &TextFrame, cell: Option<[usize; 4]>) -> String {
     match cell {
-        Some([c, r, ..]) if lead.is_empty() => address(c, r),
+        Some([c, r, ..]) if lead.trim().is_empty() => address(c, r),
         _ => text_name(lead, tf),
     }
 }
 
 fn text_name(lead: &str, tf: &TextFrame) -> String {
     let mut t = String::new();
-    for c in
-        lead.trim_start_matches([text::ANCHOR, ' ']).chars().filter(|&c| c != text::ANCHOR).take(41)
-    {
+    let chars = lead.chars().filter(|&c| c != text::ANCHOR && !text::UNSEEN.contains(&c));
+    for c in chars.skip_while(|c| c.is_whitespace()).take(41) {
         match c {
             text::PAGE_NUMBER | text::DATE => t.push_str(tf.marker(c)),
             c => t.push(c),
