@@ -124,7 +124,10 @@ export function Menu({ label, className, onKeyDown, ...props }: { label: string 
         onKeyDown?.(e)
         if (e.defaultPrevented) return
         const items = all(e, MENU_ITEMS)
-        if (e.target instanceof HTMLInputElement) return void (e.key in LINE && rove(e, items, LINE))
+        if (e.target instanceof HTMLInputElement) {
+          if (e.key in LINE) rove(e, items, LINE)
+          return
+        }
         if (rove(e, items, LINE) || e.key.length !== 1) return
         const from = items.indexOf(e.target as Element) + 1
         const key = e.key.toLowerCase()

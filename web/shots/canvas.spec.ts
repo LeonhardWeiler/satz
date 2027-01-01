@@ -1,5 +1,5 @@
 import { png, props, rest, select, shot, start, test } from './lib'
-import { place, port } from '../e2e/util'
+import { port } from '../e2e/util'
 
 const K = '04 Canvas'
 const B = '03 Toolbar'
@@ -251,7 +251,6 @@ test('place image', async ({ page }) => {
   await page.mouse.click(700, 700)
   await rest(page)
   await shot(page, K, '61 placed image', 'Placed image selected', [view()], 0)
-  void place
 })
 
 test('transform drags', async ({ page }) => {
