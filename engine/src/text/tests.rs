@@ -181,6 +181,23 @@ fn left_aligned_lines_keep_their_natural_spacing() {
 }
 
 #[test]
+fn right_to_left_text_breaks_in_reading_order_and_runs_to_the_left() {
+    let text = "אב גד הו";
+    let tf = TextFrame::default();
+    for w in [4.0, 12.0, 20.0, 200.0] {
+        let placed = set(text, &one(text, attrs(10.0)), [0.0, 0.0, w, 200.0], &tf, 0).0;
+        let all: Vec<_> = placed.lines.iter().flatten().map(|g| g.cluster).collect();
+        assert!(all.is_sorted(), "{all:?}");
+        for l in &placed.lines {
+            assert!(l.windows(2).all(|g| g[0].x > g[1].x), "{l:?}");
+        }
+        plain(text, attrs(10.0), [0.0, 0.0, w, 200.0]);
+    }
+    let text = "٣ مرحبا";
+    plain(text, attrs(10.0), [0.0, 0.0, 5.0, 40.0]);
+}
+
+#[test]
 fn center_and_right_move_the_line_into_the_free_space() {
     let at = |text_align| {
         plain("Hi", Attrs { text_align, ..attrs(10.0) }, [0.0, 0.0, 100.0, 50.0])[0].1[0]
@@ -798,6 +815,7 @@ fn a_paragraph_breaks_into_as_many_rows_as_its_width_needs() {
                     items,
                     glyphs,
                     clusters,
+                    rtl: Vec::new(),
                     first: Attrs::default(),
                     start: 0,
                     left: vec![0.0],

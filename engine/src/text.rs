@@ -6,7 +6,9 @@ use crate::hyph;
 use crate::linebreak::{Item, break_lines};
 use crate::style::{Cap, Join, Style, paints};
 use crate::variable::{Scope, Value};
-use harfrust::{Feature, FontRef, ShapeOptions, ShaperData, ShaperInstance, UnicodeBuffer};
+use harfrust::{
+    Direction, Feature, FontRef, ShapeOptions, ShaperData, ShaperInstance, UnicodeBuffer,
+};
 use read_fonts::TableProvider;
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
@@ -70,7 +72,7 @@ type Location = Vec<(String, f32)>;
 
 type Shaping = (String, String, Vec<(usize, u32, Vec<String>, TextCase)>);
 
-type Shaped = Rc<[(usize, u16, f32, f32, f32)]>;
+type Shaped = Rc<[(usize, u16, f32, f32, f32, bool)]>;
 
 type Points = Rc<[(usize, Point)]>;
 type Breaks = Rc<[(usize, f32)]>;
@@ -895,7 +897,8 @@ pub fn draw(
             let last = run[run.len() - 1].cluster;
             let end = geometry.stops.iter().find(|s| s.0 > last);
             let x1 = end.or(geometry.stops.last()).map_or(0.0, |s| s.1);
-            let (x0, size) = (run[0].x, a.drawn());
+            let x0 = run.iter().map(|g| g.x).fold(f32::INFINITY, f32::min);
+            let size = a.drawn();
             let line = rect(x0, run[0].y - at * size, x1 - x0, thick * size);
             for paint in &span_paints[run[0].span] {
                 ops.push(Op::FillPath { paint: paint.clone(), path: line.clone() });
@@ -1336,6 +1339,7 @@ struct Para {
     items: Vec<Item>,
     glyphs: Vec<Option<Glyph>>,
     clusters: Vec<usize>,
+    rtl: Vec<std::ops::Range<usize>>,
     first: Attrs,
     start: usize,
     left: Vec<f32>,
@@ -1420,7 +1424,19 @@ impl Shaper<'_> {
 
     fn break_para(
         &self,
-        Para { items, glyphs, clusters, first, start, left, marks, stops: lead, least, head }: Para,
+        Para {
+            items,
+            glyphs,
+            clusters,
+            rtl,
+            first,
+            start,
+            left,
+            marks,
+            stops: lead,
+            least,
+            head,
+        }: Para,
         cw: f32,
         rows: &mut Vec<Row>,
     ) {
@@ -1504,10 +1520,23 @@ impl Shaper<'_> {
                 };
             let mut line = if i == 0 { marks.clone() } else { Vec::new() };
             let mut stops: Vec<(usize, f32)> = if i == 0 { lead.clone() } else { Vec::new() };
-            let (mut end_x, mut reach) = (None, cx);
+            let mut reach = cx;
+            let mut order: Vec<usize> = (from..last).collect();
+            for r in &rtl {
+                let [a, b] =
+                    [r.start, r.end].map(|at| clusters[from..last].partition_point(|&c| c < at));
+                order[a..b].reverse();
+            }
+            let mut xs = vec![0.0; last - from];
+            for k in order {
+                xs[k - from] = cx;
+                cx += ws[k - from];
+            }
+            let mut end_x = None;
             for k in from..last {
+                let (x, w) = (xs[k - from], ws[k - from]);
                 if items[k] == FILL {
-                    end_x.get_or_insert(cx);
+                    end_x.get_or_insert(x);
                 }
                 if matches!(items[k], Item::Penalty { .. }) && k != end {
                     continue;
@@ -1519,23 +1548,23 @@ impl Shaper<'_> {
                     && !indent
                     && stops.last().is_none_or(|s| s.0 < clusters[k])
                 {
-                    stops.push((clusters[k], cx));
+                    let turned = rtl.iter().any(|r| r.contains(&clusters[k]));
+                    stops.push((clusters[k], if turned { x + w } else { x }));
                 }
                 if let Some(g) = &glyphs[k] {
-                    line.push(Glyph { x: cx + g.x, ..g.clone() });
+                    line.push(Glyph { x: x + g.x, ..g.clone() });
                 }
                 if let Some(&(_, Some(stop))) = leaders.iter().find(|l| from + l.0 == k) {
                     line.extend(self.leader(
                         &stop.leader,
                         self.span_at(clusters[k]),
                         clusters[k],
-                        cx,
-                        ws[k - from],
+                        x,
+                        w,
                     ));
                 }
-                cx += ws[k - from];
                 if matches!(items[k], Item::Box(_)) || k == end && hyphenated {
-                    reach = cx;
+                    reach = reach.max(x + w);
                 }
             }
             if stops.first().is_none_or(|s| s.0 > line_start) {
@@ -1595,16 +1624,21 @@ impl Shaper<'_> {
             }
             buf.guess_segment_properties();
             let features: Vec<Feature> = a.features.iter().filter_map(|f| f.parse().ok()).collect();
+            let rtl = buf.direction() == Direction::RightToLeft;
             let out = self.shapers[k].shape(buf, ShapeOptions::new().features(&features));
+            let run = shaped.len();
             shaped.extend(out.glyph_infos().iter().zip(out.glyph_positions()).map(
                 |(info, pos)| {
                     let scale = 1.0 / self.metrics[k].upem;
                     let cluster = info.cluster as usize;
                     let [adv, dx, dy] =
                         [pos.x_advance, pos.x_offset, pos.y_offset].map(|v| v as f32 * scale);
-                    (cluster, info.glyph_id as u16, adv, dx, dy)
+                    (cluster, info.glyph_id as u16, adv, dx, dy, rtl)
                 },
             ));
+            if rtl {
+                shaped[run..].reverse();
+            }
         }
         shaped.into()
     }
@@ -1719,8 +1753,15 @@ fn rows(
             let mut items = Vec::new();
             let mut glyphs = Vec::new();
             let mut clusters = Vec::new();
-            for &(at, id, adv, dx, dy) in shaped.iter() {
+            let mut rtl: Vec<std::ops::Range<usize>> = Vec::new();
+            let mut was = false;
+            for &(at, id, adv, dx, dy, turned) in shaped.iter() {
                 let cluster = start + at;
+                if turned {
+                    let from = if was { rtl.pop().unwrap().start } else { cluster };
+                    rtl.push(from..cluster + 1);
+                }
+                was = turned;
                 let span = sh.span_at(cluster);
                 let (a, m) = (&spans[span].attrs, &sh.metrics[sh.slot[span]]);
                 if at < dropped {
@@ -1864,6 +1905,7 @@ fn rows(
                 items,
                 glyphs,
                 clusters,
+                rtl,
                 first: first.clone(),
                 start: line0,
                 left,
