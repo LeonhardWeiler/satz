@@ -408,7 +408,9 @@ fn run(types: &HashMap<String, Ty>, seed: u64, steps: usize) {
             show(&d);
         }
         if step % 10 == 9 {
+            let was = shown(&d);
             d = Doc::load(&d.save()).unwrap();
+            assert_eq!(apart(&was, &shown(&d), ""), None, "opened again");
             show(&d);
         }
     }
@@ -490,13 +492,6 @@ fn meet(peers: &mut [Peer], relay: &mut Relay) {
         relay.exchange(peers, me, false);
     }
     assert_eq!(relay.log.len(), sent, "the peers go on answering each other");
-    let shown = |d: &Doc| {
-        let mut s = serde_json::to_value(&*d.snapshot()).unwrap();
-        for own in ["canUndo", "canRedo", "images", "links"] {
-            s.as_object_mut().unwrap().remove(own);
-        }
-        s
-    };
     let all = shown(&peers[0].d);
     for d in peers.iter().map(|p| &p.d).chain([&relay.join(peers.len()).d]) {
         assert_eq!(apart(&all, &shown(d), ""), None);
@@ -504,6 +499,14 @@ fn meet(peers: &mut [Peer], relay: &mut Relay) {
         d.check_refs();
         assert_eq!(apart(&all, &shown(&Doc::load(&d.save()).unwrap()), ""), None, "saved");
     }
+}
+
+fn shown(d: &Doc) -> Json {
+    let mut s = serde_json::to_value(&*d.snapshot()).unwrap();
+    for own in ["canUndo", "canRedo", "images", "links"] {
+        s.as_object_mut().unwrap().remove(own);
+    }
+    s
 }
 
 fn apart(a: &Json, b: &Json, at: &str) -> Option<String> {
