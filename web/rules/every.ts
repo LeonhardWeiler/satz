@@ -211,7 +211,8 @@ async function walk(way: Todo[]) {
         }
       } else goal = undefined
       taken.add(act.pair)
-      path.push(act)
+      const again = replay ? !!way[path.length]!.again : done.has(act.pair)
+      path.push({ ...act, again })
       steps++
       const found: Record<string, string> = {}
       try {
@@ -227,7 +228,7 @@ async function walk(way: Todo[]) {
         note(next.state, next.todo, path)
         const to = edges.get(state) ?? new Map<string, string>()
         edges.set(state, to.set(act.pair, next.state))
-        Object.assign(found, await within(page.evaluate(([act, again]) => every.verdict(act as Act, again as boolean), [act, done.has(act.pair)])))
+        Object.assign(found, await within(page.evaluate(([act, again]) => every.verdict(act as Act, again as boolean), [act, again])))
       } catch (e) {
         found.running = (e as Error).message.split('\n')[0]!
       }

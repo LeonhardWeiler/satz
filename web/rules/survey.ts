@@ -6,7 +6,7 @@ import { all, differ, doc, editorOf, flat, judge, layers, look, modal, press, re
 
 type Spot = { x: number; y: number }
 export type Act = { how: 'click' | 'double' | 'right' | 'shift' | 'drag' | 'alt' | 'key' | 'fill' | 'escape' | 'leave' | 'paste' | 'out'; text?: string }
-export type Todo = Act & { pair: string }
+export type Todo = Act & { pair: string; again?: boolean }
 
 const MANY = 12
 const CONTROLS = 'button, input:not([type=file]), textarea, select, summary, [role=button], [role=option], [role=treeitem], [role=slider], .scrubs, .panel-resize'
