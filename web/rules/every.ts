@@ -35,7 +35,6 @@ if (!chunk || !('output' in chunk)) throw new Error('the survey was not built')
 const script = `${chunk.output[0].code}\nglobalThis.every = every`
 const port = Number(process.env.PORT)
 const server = await preview({ preview: { port, strictPort: true }, logLevel: 'silent' })
-const browser = await chromium.launch({ args: ['--disable-gpu', '--disable-gpu-compositing'] })
 
 const done = new Set<string>()
 const taken = new Set<string>()
@@ -147,6 +146,7 @@ async function perform(page: Page, act: Todo) {
 }
 
 async function fresh() {
+  const browser = await chromium.launch({ args: ['--disable-gpu', '--disable-gpu-compositing'] })
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
   page.setDefaultTimeout(SLOW)
@@ -164,7 +164,7 @@ async function fresh() {
   await page.goto(`http://localhost:${port}`)
   await page.getByRole('dialog', { name: 'Projects' }).getByRole('button', { name: 'Sample' }).click()
   await page.waitForFunction(() => every.ready())
-  return { page, errors, context }
+  return { page, errors, browser }
 }
 
 const within = <T>(work: Promise<T>) => {
@@ -173,7 +173,7 @@ const within = <T>(work: Promise<T>) => {
 }
 
 async function walk(way: Todo[]) {
-  const { page, errors, context } = await fresh()
+  const { page, errors, browser } = await fresh()
   const path: Todo[] = []
   let goal: { state: string; path: string[] } | undefined
   let last: { state: string; pair: string } | undefined
@@ -236,7 +236,7 @@ async function walk(way: Todo[]) {
       last = { state, pair: act.pair }
     }
   } finally {
-    await context.close()
+    await browser.close()
   }
 }
 
@@ -264,7 +264,6 @@ for (let started = 0; ; started++) {
   else break
 }
 clearInterval(clock)
-await browser.close()
 await server.close()
 report()
 if (!replay) save()
