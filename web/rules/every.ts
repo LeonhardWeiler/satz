@@ -8,8 +8,8 @@ import type { Act, Todo } from './survey.ts'
 
 declare const every: typeof survey
 
-const WALK = 250
-const TRIES = 4
+const WALK = 60
+const TRIES = 3
 const SLOW = 60_000
 const NAMES: Record<string, string> = { Ctrl: 'Control', Del: 'Delete', PgDn: 'PageDown', PgUp: 'PageUp' }
 const keys = [...readFileSync('src/commands.ts', 'utf8').matchAll(/keys: '([^']+)'/g)]
@@ -42,22 +42,31 @@ const taken = new Set<string>()
 const hidden = new Set<string>()
 const at = new Map<string, Map<string, Todo>>()
 const edges = new Map<string, Map<string, string>>()
-const failed = new Map<string, number>()
+const ways = new Map<string, Todo[]>()
+const tries = new Map<string, number>()
 const faults = new Map<string, { fault: string; trace: string; path: string[] }>()
 let steps = 0
 
 const open = (state: string) => [...(at.get(state)?.values() ?? [])].find((t) => !done.has(t.pair) && !taken.has(t.pair))
+const tried = (key: string) => (tries.get(key) ?? 0) >= TRIES
+const miss = (key: string) => void tries.set(key, (tries.get(key) ?? 0) + 1)
 
 function route(from: string) {
   const back = new Map<string, [string, string] | null>([[from, null]])
   for (const state of back.keys()) {
-    if (state !== from && open(state) && (failed.get(state) ?? 0) < TRIES) {
+    if (state !== from && open(state) && !tried(`to ${state}`)) {
       const path: string[] = []
       for (let s = state; back.get(s); s = back.get(s)![0]) path.unshift(back.get(s)![1])
       return { state, path }
     }
     for (const [pair, to] of edges.get(state) ?? []) if (!back.has(to)) back.set(to, [state, pair])
   }
+}
+
+function farther() {
+  const [state] = [...ways.keys()].filter((s) => open(s) && !tried(s)).sort((a, b) => ways.get(a)!.length - ways.get(b)!.length)
+  if (state !== undefined) miss(state)
+  return state === undefined ? undefined : ways.get(state)!
 }
 
 async function perform(page: Page, act: Todo) {
@@ -111,40 +120,40 @@ const within = <T>(work: Promise<T>) => {
   return Promise.race([work, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`the page hangs for ${SLOW / 1000} seconds`)), SLOW)))]).finally(() => clearTimeout(timer))
 }
 
-async function walk(): Promise<boolean> {
+async function walk(way: Todo[]) {
   const { page, errors, context } = await fresh()
   const path: Todo[] = []
-  let acted = false
   let goal: { state: string; path: string[] } | undefined
   let last: { state: string; pair: string } | undefined
   try {
-    while (path.length < WALK && steps < limit) {
+    while (path.length < way.length + WALK && steps < limit) {
       const { state, todo } = await within(page.evaluate((keys) => every.survey(keys), keys))
       const known = at.get(state) ?? new Map<string, Todo>()
       at.set(state, known)
+      if (path.length < (ways.get(state)?.length ?? Infinity)) ways.set(state, [...path])
       for (const t of todo) known.set(t.pair, t)
       if (last) {
         const to = edges.get(last.state) ?? new Map<string, string>()
         edges.set(last.state, to.set(last.pair, state))
       }
-      let act = replay ? replay[path.length] : todo.find((t) => !done.has(t.pair) && !taken.has(t.pair))
-      if (replay && !act) return false
-      if (act) {
-        if (goal?.state === state) failed.delete(state)
-        goal = undefined
-      } else {
-        if (goal && !goal.path.length) goal = void failed.set(goal.state, (failed.get(goal.state) ?? 0) + 1)
+      let act = replay ? way[path.length] : (todo.find((t) => t.pair === way[path.length]?.pair) ?? todo.find((t) => !done.has(t.pair) && !taken.has(t.pair)))
+      if (!act) {
+        if (replay) return
+        if (goal && !goal.path.length) {
+          miss(`to ${goal.state}`)
+          goal = undefined
+        }
         goal ??= route(state)
-        if (!goal) return acted
+        if (!goal) return
         const pair = goal.path.shift()
         act = todo.find((t) => t.pair === pair)
         if (!act) {
-          failed.set(goal.state, (failed.get(goal.state) ?? 0) + 1)
+          miss(`to ${goal.state}`)
           goal = undefined
-          if (pair && last) edges.get(state)?.delete(pair)
+          if (pair) edges.get(state)?.delete(pair)
           continue
         }
-      }
+      } else goal = undefined
       taken.add(act.pair)
       path.push(act)
       steps++
@@ -156,7 +165,10 @@ async function walk(): Promise<boolean> {
         found.running = (e as Error).message.split('\n')[0]!
       }
       if (errors.length) found.errors = errors.splice(0).join('\n')
-      if (!done.has(act.pair)) acted = true
+      if (!done.has(act.pair)) {
+        tries.delete(state)
+        tries.delete(`to ${state}`)
+      }
       done.add(act.pair)
       taken.delete(act.pair)
       for (const [rule, fault] of Object.entries(found)) {
@@ -167,10 +179,9 @@ async function walk(): Promise<boolean> {
         writeFileSync(trace, JSON.stringify(path))
         faults.set(id, { fault, trace, path: path.slice(-6).map((t) => t.pair) })
       }
-      if (found.running || found.shown || found.busy) return true
+      if (found.running || found.shown || found.busy) return
       last = { state, pair: act.pair }
     }
-    return true
   } finally {
     await context.close()
   }
@@ -187,16 +198,15 @@ const report = () => {
   console.log(`${Math.round((Date.now() - began) / 1000)} s: ${done.size} tried in ${at.size} states, ${unreached().length} open, ${faults.size} faults, ${steps} steps`)
 }
 const clock = setInterval(report, 30_000)
-await Promise.all(
-  Array.from({ length: count }, async () => {
-    let empty = 0
-    while (empty < 2 && steps < limit) {
-      const acted = await walk()
-      if (replay) return
-      empty = acted ? 0 : empty + 1
-    }
-  }),
-)
+const running = new Set<Promise<void>>()
+for (let started = 0; ; started++) {
+  const way = steps >= limit || running.size === count ? undefined : started < count ? (replay ?? []) : replay ? undefined : farther()
+  if (way) {
+    const walking = walk(way).finally(() => running.delete(walking))
+    running.add(walking)
+  } else if (running.size) await Promise.race(running)
+  else break
+}
 clearInterval(clock)
 await browser.close()
 await server.close()

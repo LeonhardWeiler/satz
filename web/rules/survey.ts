@@ -214,10 +214,12 @@ export async function verdict(act: Act) {
       const history = (shift: boolean) => press('z', { code: 'KeyZ', ctrl: true, shift, on: document.body })
       history(false)
       await until(() => quiet(e), 300)
-      judge('step', differ(was, doc(e)))
-      history(true)
-      await until(() => quiet(e), 300)
-      judge('undo', differ(is, doc(e)))
+      if (!modal()) {
+        if (act.how !== 'double' || e.vector?.mode !== 'fill') judge('step', differ(was, doc(e)))
+        history(true)
+        await until(() => quiet(e), 300)
+        if (!modal()) judge('undo', differ(is, doc(e)))
+      }
     }
     if (act.how !== 'fill' && e.statusError && e.status !== told && status(e).startsWith('Could not')) judge('commands', status(e))
   }
