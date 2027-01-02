@@ -918,7 +918,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           return
         }
         if (v.mode === 'fill') {
-          editor.changePath({ type: 'fillArea', id: v.id, x: q.x, y: q.y })
+          editor.apply({ type: 'fillArea', id: v.id, x: q.x, y: q.y })
           drag = null
           return
         }

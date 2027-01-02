@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { NARROW, useMedia } from './media'
 import { Canvas, useZoom } from './Canvas'
 import { Button, Edge, NameInput, Tabs } from './controls'
-import { ACTIONS, MENU, offered, type ActionId } from './commands'
+import { able, ACTIONS, MENU, offered, type ActionId } from './commands'
 import { actionItem, ContextMenu } from './ContextMenu'
 import { CLIP, useEditor, type Editor } from './editor'
 import { Find } from './Find'
@@ -133,7 +133,7 @@ export function App({ editor }: { editor: Editor }) {
         else if (p.kind === 'text') editor.pasteText(p.text)
         else editor.paste()
       } else {
-        if (!ids.length) return
+        if (!ids.length || (e.type === 'cut' && !able(editor, ACTIONS.cut))) return
         e.clipboardData.setData('text/plain', editor.copy(ids))
         e.clipboardData.setData(CLIP, editor.clip!)
         if (e.type === 'cut') editor.apply({ type: 'delete', ids })

@@ -170,7 +170,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
 
   const [focusList] = useState(() => !editor.renamingPage)
   useEffect(() => {
-    if (focusList) list.current?.focus()
+    if (focusList && !document.activeElement?.matches('input')) list.current?.focus()
   }, [focusList])
   useEffect(() => {
     const el = scroller.current!

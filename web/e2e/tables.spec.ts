@@ -1,4 +1,4 @@
-import { expect, test, addPage, drag, open, screen } from './util'
+import { expect, test, addPage, drag, open, screen, steady } from './util'
 
 test('a drawn table takes text cell by cell, keeps an empty cell left with Escape, grows a row past its end, merges and splits', async ({ page }) => {
   await open(page)
@@ -40,4 +40,7 @@ test('a drawn table takes text cell by cell, keeps an empty cell left with Escap
   await menu('Cell options', 'Split cell')
   await expect(layers.getByRole('button', { name: 'B1', exact: true })).toBeVisible()
   await expect(table.getByRole('textbox', { name: 'Column width' })).toBeVisible()
+  await layers.getByRole('button', { name: 'B1', exact: true }).click()
+  await page.keyboard.press('Control+x')
+  expect(await steady(() => page.getByRole('status').allTextContents())).not.toContainEqual(expect.stringContaining('Could not'))
 })

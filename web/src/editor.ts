@@ -779,16 +779,12 @@ export class Editor {
     const v = this.vector!
     if (!cs.length) this.apply({ type: 'delete', ids: [v.id] })
     else {
-      this.changePath({ type: 'setPath', id: v.id, path: toPath(cs) })
+      this.batch(() => {
+        this.apply({ type: 'flatten', id: v.id })
+        this.apply({ type: 'setPath', id: v.id, path: toPath(cs) })
+      })
       this.set({ vector: { ...v, at } })
     }
-  }
-
-  changePath(cmd: Command) {
-    this.batch(() => {
-      this.apply({ type: 'flatten', id: this.vector!.id })
-      this.apply(cmd)
-    })
   }
 
   setTool(tool: Tool) {

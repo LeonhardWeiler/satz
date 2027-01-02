@@ -1348,7 +1348,7 @@ fn a_command_that_fails_leaves_the_document_as_it_was() {
             Error::NotAnOverride { id: r.clone() },
         ),
         (Command::Delete { ids: vec![r.clone(), p.clone()] }, Error::NotALayer { id: p.clone() }),
-        (Command::FillArea { id: r.clone(), x: 1e6, y: 1e6 }, Error::AreaNotPath),
+        (Command::FillArea { id: t.clone(), x: 1e6, y: 1e6 }, Error::AreaNotPath),
         (Command::Flip { id: p.clone(), vertical: false }, Error::NotALayer { id: p.clone() }),
         (
             Command::Format { id: t.clone(), range: None, props: sized(f64::NAN) },
