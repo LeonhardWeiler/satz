@@ -61,7 +61,7 @@ const save = () => {
       hidden: some(hidden),
       at: [...at].map(([state, todo]) => [state, some(todo.keys())]),
       edges: [...edges].map(([state, to]) => [state, [...to].flatMap(([pair, next]) => (ids.has(pair) ? [[ids.get(pair), next]] : []))]),
-      ways: [...to].map(([way, pairs]) => [some(pairs), some(way.map((t) => t.pair))]),
+      ways: [...to].map(([way, pairs]) => [some(pairs), some(way.map((t) => t.pair)).map((i, k) => (way[k]!.again ? ~i : i))]),
       tries: [...tries],
       faults: [...faults],
       steps,
@@ -88,7 +88,7 @@ if (!replay && existsSync(saved)) {
   for (const [state, all] of s.at) at.set(state, new Map(all.map((i) => [todo(i).pair, todo(i)])))
   for (const [state, to] of s.edges) edges.set(state, new Map(to.map(([i, next]) => [todo(i).pair, next])))
   for (const [to, ids] of s.ways) {
-    const way = ids.map(todo)
+    const way = ids.map((i) => ({ ...todo(i < 0 ? ~i : i), again: i < 0 }))
     for (const i of to) ways.set(todo(i).pair, way)
   }
   for (const t of s.tries ?? []) tries.set(...t)
@@ -187,6 +187,7 @@ function note(state: string, todo: Todo[], path: Todo[]) {
 async function walk(way: Todo[]) {
   const { page, errors, browser } = await fresh()
   const path: Todo[] = []
+  let on = true
   let goal: { state: string; path: string[] } | undefined
   try {
     while (path.length < way.length + WALK && Date.now() < end) {
@@ -211,7 +212,8 @@ async function walk(way: Todo[]) {
         }
       } else goal = undefined
       taken.add(act.pair)
-      const again = replay ? !!way[path.length]!.again : done.has(act.pair)
+      on &&= act.pair === way[path.length]?.pair
+      const again = (on ? way[path.length]!.again : undefined) ?? done.has(act.pair)
       path.push({ ...act, again })
       steps++
       const found: Record<string, string> = {}
@@ -225,7 +227,7 @@ async function walk(way: Todo[]) {
         }
         await within(page.evaluate(() => every.settled()))
         const next = await within(page.evaluate((keys) => every.survey(keys), keys))
-        note(next.state, next.todo, path)
+        note(next.state, next.todo, [...path.slice(0, -1), { ...act, again: true }])
         const to = edges.get(state) ?? new Map<string, string>()
         edges.set(state, to.set(act.pair, next.state))
         Object.assign(found, await within(page.evaluate(([act, again]) => every.verdict(act as Act, again as boolean), [act, again])))
