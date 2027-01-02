@@ -224,7 +224,7 @@ export async function verdict(act: Act) {
         if (!modal()) judge('undo', differ(is, doc(e)))
       }
     }
-    if (act.how !== 'fill' && e.statusError && e.status !== told && status(e).startsWith('Could not')) judge('commands', status(e))
+    if (act.how !== 'fill' && !e.threading && e.statusError && e.status !== told && status(e).startsWith('Could not')) judge('commands', status(e))
   }
   rest = null
   const { faults, notice, blank, held } = look()

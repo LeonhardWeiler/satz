@@ -52,6 +52,8 @@ const save = () => {
   const all = new Map([...at.values()].flatMap((todo) => [...todo]))
   const ids = new Map([...all.keys()].map((pair, i) => [pair, i]))
   const some = (pairs: Iterable<string>) => [...pairs].flatMap((p) => ids.get(p) ?? [])
+  const to = new Map<Todo[], string[]>()
+  for (const [pair, way] of ways) to.set(way, [...(to.get(way) ?? []), pair])
   writeFileSync(
     `${saved}.new`,
     JSON.stringify({
@@ -60,7 +62,7 @@ const save = () => {
       hidden: some(hidden),
       at: [...at].map(([state, todo]) => [state, some(todo.keys())]),
       edges: [...edges].map(([state, to]) => [state, [...to].flatMap(([pair, next]) => (ids.has(pair) ? [[ids.get(pair), next]] : []))]),
-      ways: [...ways].map(([state, way]) => [state, some(way.map((t) => t.pair))]),
+      ways: [...to].map(([way, pairs]) => [some(pairs), some(way.map((t) => t.pair))]),
       faults: [...faults],
       steps,
     }),
@@ -68,14 +70,17 @@ const save = () => {
   renameSync(`${saved}.new`, saved)
 }
 if (!replay && existsSync(saved)) {
-  type Saved = { todos: Todo[]; done: number[]; hidden: number[]; at: [string, number[]][]; edges: [string, [number, string][]][]; ways: [string, number[]][]; faults: [string, { fault: string; trace: string; path: string[] }][]; steps: number }
+  type Saved = { todos: Todo[]; done: number[]; hidden: number[]; at: [string, number[]][]; edges: [string, [number, string][]][]; ways: [number[], number[]][]; faults: [string, { fault: string; trace: string; path: string[] }][]; steps: number }
   const s = JSON.parse(readFileSync(saved, 'utf8')) as Saved
   const todo = (i: number) => s.todos[i]!
   for (const i of s.done) done.add(todo(i).pair)
   for (const i of s.hidden) hidden.add(todo(i).pair)
   for (const [state, all] of s.at) at.set(state, new Map(all.map((i) => [todo(i).pair, todo(i)])))
   for (const [state, to] of s.edges) edges.set(state, new Map(to.map(([i, next]) => [todo(i).pair, next])))
-  for (const [state, way] of s.ways) ways.set(state, way.map(todo))
+  for (const [to, ids] of s.ways) {
+    const way = ids.map(todo)
+    for (const i of to) ways.set(todo(i).pair, way)
+  }
   for (const f of s.faults) faults.set(...f)
   steps = s.steps
 }
@@ -97,9 +102,11 @@ function route(from: string) {
 }
 
 function farther() {
-  const [state] = [...ways.keys()].filter((s) => open(s) && !tried(s)).sort((a, b) => ways.get(a)!.length - ways.get(b)!.length)
-  if (state !== undefined) miss(state)
-  return state === undefined ? undefined : ways.get(state)!
+  const wanted = [...at.values()].flatMap((todo) => [...todo.values()]).filter((t) => !done.has(t.pair) && !taken.has(t.pair) && !tried(t.pair))
+  const cost = (t: Todo) => (tries.get(t.pair) ?? 0) * 1e6 + ways.get(t.pair)!.length
+  const next = wanted.reduce<Todo | undefined>((a, b) => (a && cost(a) <= cost(b) ? a : b), undefined)
+  if (next) miss(next.pair)
+  return next && [...ways.get(next.pair)!, next]
 }
 
 async function perform(page: Page, act: Todo) {
@@ -163,8 +170,11 @@ async function walk(way: Todo[]) {
       const { state, todo } = await within(page.evaluate((keys) => every.survey(keys), keys))
       const known = at.get(state) ?? new Map<string, Todo>()
       at.set(state, known)
-      if (path.length < (ways.get(state)?.length ?? Infinity)) ways.set(state, [...path])
-      for (const t of todo) known.set(t.pair, t)
+      const here = [...path]
+      for (const t of todo) {
+        known.set(t.pair, t)
+        if (!done.has(t.pair) && here.length < (ways.get(t.pair)?.length ?? Infinity)) ways.set(t.pair, here)
+      }
       if (last) {
         const to = edges.get(last.state) ?? new Map<string, string>()
         edges.set(last.state, to.set(last.pair, state))
@@ -198,11 +208,9 @@ async function walk(way: Todo[]) {
         found.running = (e as Error).message.split('\n')[0]!
       }
       if (errors.length) found.errors = errors.splice(0).join('\n')
-      if (!done.has(act.pair)) {
-        tries.delete(state)
-        tries.delete(`to ${state}`)
-      }
+      if (!done.has(act.pair)) tries.delete(`to ${state}`)
       done.add(act.pair)
+      ways.delete(act.pair)
       taken.delete(act.pair)
       for (const [rule, fault] of Object.entries(found)) {
         const id = `${rule}: ${act.pair}`
