@@ -729,10 +729,11 @@ export class Editor {
     if (id === this.pageId) return
     this.finishPen(false)
     this.stopEditing()
+    const paged = [id, this.pageId].every((id) => this.snapshot.pages.some((p) => p.id === id))
     this.w.back = back
     this.w.pageId = id
     this.w.nodes = this.index()
-    this.set({ selection: [], renaming: null })
+    this.set({ selection: [], renaming: null, threading: paged ? this.threading : null })
   }
 
   deletePages(del: string[]) {

@@ -212,6 +212,24 @@ test('a field that holds a node id is cleared when its node is deleted', () => {
   }
 })
 
+test('threading goes on over pages and ends between a page and a master', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  const editor = new Editor(Engine.blank(100, 100, 2, false))
+  const [first, second] = editor.snapshot.pages.map((p) => p.id)
+  const [master] = editor.apply({ type: 'addMaster', like: first! })
+  for (const [from, to, stays] of [
+    [first, second, true],
+    [second, master, false],
+    [master, first, false],
+  ] as const) {
+    editor.showPage(from!)
+    const [id] = editor.apply({ type: 'create', parent: from!, kind: 'text', x: 0, y: 0, w: 50, h: 20 })
+    editor.set({ threading: { id: id!, before: false } })
+    editor.showPage(to!)
+    expect(editor.threading !== null).toBe(stays)
+  }
+})
+
 test('a gesture ends its undo group on pointerup and on pointercancel', () => {
   initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
   vi.stubGlobal('window', new EventTarget())
