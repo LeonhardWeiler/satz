@@ -16,6 +16,7 @@ type Lists = { id: string; x: number }[]
 type Menu = { id: string; master: boolean; x: number; y: number }
 
 const ZOOM: [number, number] = [80, 480]
+const LONGEST = 4800
 const pixels = (v: number) => Math.max(1, Math.round(v * devicePixelRatio))
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.round(Math.min(hi, Math.max(lo, v)))
 const resize = (patch: Partial<typeof settings.overview>) => setSettings({ overview: { ...settings.overview, ...patch } })
@@ -106,12 +107,13 @@ function Thumb({ paint, snapshot, lists, sheets, height }: { paint: ReturnType<t
   const ref = useRef<HTMLCanvasElement>(null)
   const w = Math.max(...sheets.map((s) => s.x + s.width)) - Math.min(...sheets.map((s) => s.x))
   const h = Math.max(...sheets.map((s) => s.height))
+  const scale = Math.min(height / h, LONGEST / w, LONGEST / h)
   const key = JSON.stringify([lists, sheets, height])
   useEffect(() => {
     const [l, s] = JSON.parse(key) as [Lists, Sheet[]]
     paint(ref.current!, l, s, snapshot)
   }, [paint, snapshot, key])
-  return <canvas ref={ref} className="thumb" style={{ width: Math.round((height * w) / h), height }} />
+  return <canvas ref={ref} className="thumb" style={{ width: Math.round(w * scale), height: h * scale }} />
 }
 
 function ghost(data: DataTransfer, grabbed: HTMLElement, ids: string[]) {
