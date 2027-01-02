@@ -17,6 +17,7 @@ const WHOLE = ['Delete', 'Control+d', 'Control+g', 'Control+z']
 let spots = new Map<string, { el: HTMLElement } | { from: () => Spot }>()
 let rest: { project: string | null; was: string; inert: boolean } | null = null
 let told: unknown
+let calm: unknown = true
 
 const plain = (text: string) =>
   [
@@ -149,7 +150,8 @@ function onCanvas(e: Editor, add: (name: string, how: Act['how'], from: () => Sp
     for (const how of ['drag', 'alt', 'shift', 'click', 'double'] as const) add(name, how, from)
 }
 
-const quiet = (e: Editor) => !e.exporting && !document.querySelector('[data-decoding]') && !e.snapshot.pages.some((p) => p.pending)
+const loaded = (e: Editor) => (!e.overview || document.querySelector('.overview')) && (!e.dialog || layers().length > 0)
+const quiet = (e: Editor) => !e.exporting && loaded(e) && !document.querySelector('[data-decoding]') && !e.snapshot.pages.some((p) => p.pending)
 
 export async function aim(pair: string) {
   const e = editorOf()!
@@ -203,17 +205,20 @@ export const ready = () => {
   return !!e?.project && !e.home && quiet(e) && resting(e)
 }
 
-export async function verdict(act: Act) {
+export async function settled() {
   await until(() => false, 2)
   editorOf()?.['endNudge']()
-  const calm = await until(() => !document.querySelector('#root') || !editorOf() || quiet(editorOf()!), 1200)
+  calm = await until(() => !document.querySelector('#root') || !editorOf() || quiet(editorOf()!), 1200)
+}
+
+export async function verdict(act: Act, again: boolean) {
   const e = editorOf()
   if (e && rest && e.project === rest.project) {
     const { was, inert } = rest
     const same = act.how === 'escape' || act.how === 'leave' || (act.how === 'key' && inert && WHOLE.includes(act.text!))
     const is = doc(e)
     if (same) judge(act.how === 'key' ? 'modal' : (act.how as 'escape'), differ(was, is))
-    else if (is !== was && resting(e) && !typing() && !modal() && !e.snapshot.canRedo) {
+    else if (!again && is !== was && resting(e) && !typing() && !modal() && !e.snapshot.canRedo) {
       const history = async (shift: boolean) => {
         press('z', { code: 'KeyZ', ctrl: true, shift, on: document.body })
         await until(() => quiet(e), 300)

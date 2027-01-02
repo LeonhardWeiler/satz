@@ -96,7 +96,9 @@ if (!replay && existsSync(saved)) {
   steps = s.steps
 }
 
-const open = (state: string) => [...(at.get(state)?.values() ?? [])].find((t) => !done.has(t.pair) && !taken.has(t.pair))
+const covered = new Set<string>()
+const wanted = (state: string, { pair }: Todo) => !done.has(pair) && !taken.has(pair) && !covered.has(`${state} :: ${pair}`)
+const open = (state: string) => [...(at.get(state)?.values() ?? [])].some((t) => wanted(state, t))
 const tried = (key: string) => (tries.get(key) ?? 0) >= TRIES
 const miss = (key: string) => void tries.set(key, (tries.get(key) ?? 0) + 1)
 
@@ -113,9 +115,9 @@ function route(from: string) {
 }
 
 function farther() {
-  const wanted = [...at.values()].flatMap((todo) => [...todo.values()]).filter((t) => !done.has(t.pair) && !taken.has(t.pair) && !tried(t.pair))
+  const all = [...at.values()].flatMap((todo) => [...todo.values()]).filter((t) => ways.has(t.pair) && !taken.has(t.pair) && !tried(t.pair))
   const cost = (t: Todo) => (tries.get(t.pair) ?? 0) * 1e6 + ways.get(t.pair)!.length
-  const next = wanted.reduce<Todo | undefined>((a, b) => (a && cost(a) <= cost(b) ? a : b), undefined)
+  const next = all.reduce<Todo | undefined>((a, b) => (a && cost(a) <= cost(b) ? a : b), undefined)
   if (next) miss(next.pair)
   return next && [...ways.get(next.pair)!, next]
 }
@@ -126,7 +128,7 @@ async function perform(page: Page, act: Todo) {
   if (how === 'key') return page.keyboard.press(text)
   if (how === 'paste') return page.evaluate((text) => every.paste(text), text)
   if (how === 'out') return page.evaluate(() => every.out())
-  if (!spot) return void hidden.add(act.pair)
+  if (!spot) return true
   const { x, y } = spot
   if (how === 'click') return page.mouse.click(x, y)
   if (how === 'double') return page.mouse.dblclick(x, y)
@@ -172,26 +174,25 @@ const within = <T>(work: Promise<T>) => {
   return Promise.race([work, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`the page hangs for ${SLOW / 1000} seconds`)), SLOW)))]).finally(() => clearTimeout(timer))
 }
 
+function note(state: string, todo: Todo[], path: Todo[]) {
+  const known = at.get(state) ?? new Map<string, Todo>()
+  at.set(state, known)
+  const here = [...path]
+  for (const t of todo) {
+    known.set(t.pair, t)
+    if (wanted(state, t) && here.length < (ways.get(t.pair)?.length ?? Infinity)) ways.set(t.pair, here)
+  }
+}
+
 async function walk(way: Todo[]) {
   const { page, errors, browser } = await fresh()
   const path: Todo[] = []
   let goal: { state: string; path: string[] } | undefined
-  let last: { state: string; pair: string } | undefined
   try {
     while (path.length < way.length + WALK && Date.now() < end) {
       const { state, todo } = await within(page.evaluate((keys) => every.survey(keys), keys))
-      const known = at.get(state) ?? new Map<string, Todo>()
-      at.set(state, known)
-      const here = [...path]
-      for (const t of todo) {
-        known.set(t.pair, t)
-        if (!done.has(t.pair) && here.length < (ways.get(t.pair)?.length ?? Infinity)) ways.set(t.pair, here)
-      }
-      if (last) {
-        const to = edges.get(last.state) ?? new Map<string, string>()
-        edges.set(last.state, to.set(last.pair, state))
-      }
-      let act = replay ? way[path.length] : (todo.find((t) => t.pair === way[path.length]?.pair) ?? todo.find((t) => !done.has(t.pair) && !taken.has(t.pair)))
+      note(state, todo, path)
+      let act = replay ? way[path.length] : (todo.find((t) => t.pair === way[path.length]?.pair) ?? todo.find((t) => wanted(state, t)))
       if (!act) {
         if (replay) return
         if (goal && !goal.path.length) {
@@ -214,14 +215,26 @@ async function walk(way: Todo[]) {
       steps++
       const found: Record<string, string> = {}
       try {
-        await within(perform(page, act))
-        Object.assign(found, await within(page.evaluate((act) => every.verdict(act as Act), act)))
+        if ((await within(perform(page, act))) === true) {
+          covered.add(`${state} :: ${act.pair}`)
+          if (!done.has(act.pair)) hidden.add(act.pair)
+          ways.delete(act.pair)
+          taken.delete(act.pair)
+          continue
+        }
+        await within(page.evaluate(() => every.settled()))
+        const next = await within(page.evaluate((keys) => every.survey(keys), keys))
+        note(next.state, next.todo, path)
+        const to = edges.get(state) ?? new Map<string, string>()
+        edges.set(state, to.set(act.pair, next.state))
+        Object.assign(found, await within(page.evaluate(([act, again]) => every.verdict(act as Act, again as boolean), [act, done.has(act.pair)])))
       } catch (e) {
         found.running = (e as Error).message.split('\n')[0]!
       }
       if (errors.length) found.errors = errors.splice(0).join('\n')
       if (!done.has(act.pair)) tries.delete(`to ${state}`)
       done.add(act.pair)
+      hidden.delete(act.pair)
       ways.delete(act.pair)
       taken.delete(act.pair)
       for (const [rule, fault] of Object.entries(found)) {
@@ -233,14 +246,13 @@ async function walk(way: Todo[]) {
         faults.set(id, { fault, trace, path: path.slice(-6).map((t) => t.pair) })
       }
       if (found.running || found.shown || found.busy) return
-      last = { state, pair: act.pair }
     }
   } finally {
     await browser.close()
   }
 }
 
-const left = () => [...at].flatMap(([state, todo]) => [...todo.keys()].filter((p) => !done.has(p)).map((p) => `${state} :: ${p}`))
+const left = () => [...at].flatMap(([state, todo]) => [...todo.keys()].filter((p) => !done.has(p) && !hidden.has(p)).map((p) => `${state} :: ${p}`))
 const began = Date.now()
 const unreached = () => [...new Set(left().map((l) => l.split(' :: ')[1]!))]
 const told = ([id, { fault, trace, path }]: [string, { fault: string; trace: string; path: string[] }]) => `${id}\n  ${[...fault].slice(0, 500).join('')}\n  replay ${basename(trace)}\n  ${path.join('\n  ')}`
