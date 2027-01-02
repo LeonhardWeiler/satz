@@ -48,7 +48,8 @@ export function Layers({ editor }: { editor: Editor }) {
 
   const shown = (nodes: Node[], flow = false): Node[] => inOrder(nodes, flow).flatMap((n) => [n, ...('children' in n && !collapsed.has(n.id) ? shown(n.children, flows(n)) : [])])
   const order = () => pages.flatMap((p) => shown(p.children)).map((n) => n.id)
-  const stop = pages.flatMap((p) => shown(p.children)).find((n) => selection.includes(n.id))?.id ?? pages[0]?.children.at(-1)?.id
+  const visible = order()
+  const stop = visible.find((id) => id === renaming) ?? visible.find((id) => selection.includes(id)) ?? pages.find((p) => p.children.length)?.children.at(-1)?.id
 
   const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
     const items = [...e.currentTarget.querySelectorAll('.layer-name')]

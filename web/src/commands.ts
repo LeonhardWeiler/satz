@@ -31,6 +31,11 @@ export function addPage(editor: Editor) {
 const selected = (editor: Editor) => editor.selection.length > 0
 const movable = (editor: Editor) => selected(editor) && !editor.selected().some(isCell)
 const copy = (editor: Editor) => void navigator.clipboard.writeText(editor.copy(editor.selection)).catch((e: unknown) => editor.fail(`Could not copy: ${(e as Error).message}.`))
+const wrap = (editor: Editor, by: { type: 'group'; frame: boolean } | { type: 'mask' | 'autoLayout' }) => {
+  editor.stopEditing()
+  if (selected(editor)) editor.set({ selection: editor.apply({ ...by, ids: editor.selection }) })
+}
+const flattens = (n: Node) => n.kind === 'shape' || (n.kind === 'text' && !n.prev && !n.next)
 const each = (editor: Editor, f: (n: Node) => unknown, nodes = editor.selected()) => editor.batch(() => nodes.forEach(f))
 const toggle = (editor: Editor, prop: 'hidden' | 'locked') => {
   const on = editor.selected().some((n) => !n[prop])
@@ -101,8 +106,9 @@ function addGrep(editor: Editor) {
 
 function history(editor: Editor, type: 'undo' | 'redo') {
   editor.endTyping()
+  const given = editor.pen && !editor.pen.id
   editor.finishPen(false)
-  editor.apply({ type })
+  if (!given) editor.apply({ type })
 }
 
 function jump(editor: Editor, to: (k: number, n: number) => number) {
@@ -225,8 +231,8 @@ const DEFINED = {
   delete: { title: 'Delete', keys: 'Del', group: 'Edit', can: (editor) => movable(editor) || !!editor.guide, run: remove, danger: true },
   selectAll: { title: 'Select all', keys: 'Ctrl A', group: 'Edit', views: true, can: (editor) => editor.page.children.length > 0, run: (editor) => editor.set({ selection: siblings(editor) }) },
   selectNone: { title: 'Select none', keys: '', group: 'Edit', views: true, run: (editor) => editor.set({ selection: [] }) },
-  group: { title: 'Group', keys: 'Ctrl G', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: false }) }) },
-  frameSelection: { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'group', ids: editor.selection, frame: true }) }) },
+  group: { title: 'Group', keys: 'Ctrl G', group: 'Arrange', can: movable, run: (editor) => wrap(editor, { type: 'group', frame: false }) },
+  frameSelection: { title: 'Frame selection', keys: 'Ctrl Alt G', group: 'Arrange', can: movable, run: (editor) => wrap(editor, { type: 'group', frame: true }) },
   ungroup: {
     title: 'Ungroup',
     keys: 'Ctrl Shift G',
@@ -234,17 +240,17 @@ const DEFINED = {
     can: (editor) => editor.selected().some((n) => n.kind === 'group' || n.kind === 'frame'),
     run: (editor) => editor.set({ selection: editor.apply({ type: 'ungroup', ids: editor.selection }) }),
   },
-  useAsMask: { title: 'Use as mask', keys: 'Ctrl Alt M', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'mask', ids: editor.selection }) }) },
+  useAsMask: { title: 'Use as mask', keys: 'Ctrl Alt M', group: 'Arrange', can: movable, run: (editor) => wrap(editor, { type: 'mask' }) },
   flatten: {
     title: 'Flatten',
     keys: 'Ctrl E',
     group: 'Arrange',
-    can: (editor) => movable(editor) && editor.selected().some((n) => n.kind === 'text' || n.kind === 'shape'),
-    run: (editor) => each(editor, (n) => (n.kind === 'text' || n.kind === 'shape') && editor.apply({ type: 'flatten', id: n.id })),
+    can: (editor) => movable(editor) && editor.selected().some(flattens),
+    run: (editor) => each(editor, (n) => flattens(n) && editor.apply({ type: 'flatten', id: n.id })),
   },
   flipHorizontal: { title: 'Flip horizontal', keys: 'Shift H', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: false }), editor.changeable()) },
   flipVertical: { title: 'Flip vertical', keys: 'Shift V', group: 'Arrange', run: (editor) => each(editor, (n) => editor.apply({ type: 'flip', id: n.id, vertical: true }), editor.changeable()) },
-  addAutoLayout: { title: 'Add auto layout', keys: 'Shift A', group: 'Arrange', can: movable, run: (editor) => editor.set({ selection: editor.apply({ type: 'autoLayout', ids: editor.selection }) }) },
+  addAutoLayout: { title: 'Add auto layout', keys: 'Shift A', group: 'Arrange', can: movable, run: (editor) => wrap(editor, { type: 'autoLayout' }) },
   removeAutoLayout: { title: 'Remove auto layout', keys: 'Alt Shift A', group: 'Arrange', run: (editor) => each(editor, (n) => n.direction !== 'none' && editor.apply({ type: 'set', id: n.id, direction: 'none' })) },
   bringForward: { title: 'Bring forward', keys: 'Ctrl ]', group: 'Arrange', can: movable, run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'forward' }) },
   bringToFront: { title: 'Bring to front', keys: 'Ctrl Shift ]', group: 'Arrange', can: movable, run: (editor) => editor.apply({ type: 'order', ids: editor.selection, to: 'front' }) },
@@ -269,7 +275,16 @@ const DEFINED = {
     can: (editor) => selected(editor) && Object.keys(editor.style).length > 0,
     run: (editor) => editor.batch(() => editor.selected().forEach((n) => editor.apply({ type: 'set', id: n.id, ...editor.style }))),
   },
-  rename: { title: 'Rename', keys: 'F2', group: 'Edit', can: selected, run: (editor) => editor.set({ renaming: editor.selection[0] ?? null }) },
+  rename: {
+    title: 'Rename',
+    keys: 'F2',
+    group: 'Edit',
+    can: selected,
+    run: (editor) => {
+      showPanel(editor, 'left', 'Layers')
+      editor.set({ renaming: editor.selection[0] ?? null })
+    },
+  },
   resetToMaster: {
     title: 'Reset to master',
     keys: '',

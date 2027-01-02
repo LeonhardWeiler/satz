@@ -109,6 +109,10 @@ impl Engine {
         Engine { doc: Doc::sample(), ..Engine::default() }
     }
 
+    pub fn open(bytes: &[u8]) -> Result<Engine, JsValue> {
+        Ok(Engine { doc: Doc::open(bytes, &[])?, ..Engine::default() })
+    }
+
     pub fn blank(w: f64, h: f64, pages: usize, facing: bool) -> Engine {
         Engine { doc: Doc::blank(w, h, pages, facing, ColorMode::Cmyk), ..Engine::default() }
     }

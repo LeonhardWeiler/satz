@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fromRgb, rgb, type Color } from './color'
+import { fromRgb, resolve, rgb, type Color } from './color'
 import { Chip, NO_SCOPE, Picker, SwatchOption } from './ColorPicker'
 import { ContextMenu } from './ContextMenu'
 import { Button, Check, Listbox, NameInput, Section } from './controls'
@@ -35,6 +35,11 @@ export function Swatches({ editor }: { editor: Editor }) {
       color: s.color,
       spot: s.spot,
     })
+  }
+  const process = (color: Color, spot: boolean) => {
+    const scope = scopeOf(snapshot)
+    const c = resolve(color, scope)
+    return spot && typeof c === 'number' ? fromRgb(rgb(c, scope), c, 'cmyk') : c
   }
   const set = (patch: { name?: string; color?: Color; spot?: boolean }) => editing && editor.apply({ type: 'setSwatch', id: editing, ...patch })
 
@@ -91,7 +96,7 @@ export function Swatches({ editor }: { editor: Editor }) {
             color={swatch.color}
             mode={swatch.spot ? 'cmyk' : mode}
             scope={scopeOf(snapshot)}
-            onChange={(color) => set({ color })}
+            onChange={(color) => set({ color: process(color, swatch.spot) })}
             onClose={() => setEditing(null)}
           >
             <div className="grid">
@@ -99,14 +104,7 @@ export function Swatches({ editor }: { editor: Editor }) {
                 <span className="field-label">Name</span>
                 <NameInput label="Name" value={swatch.name} onCommit={(name) => set({ name })} />
               </label>
-              <Check
-                label="Spot color"
-                value={swatch.spot}
-                set={(spot) => {
-                  const c = swatch.color
-                  set({ spot, color: spot && typeof c === 'number' ? fromRgb(rgb(c, scopeOf(snapshot)), c, 'cmyk') : c })
-                }}
-              />
+              <Check label="Spot color" value={swatch.spot} set={(spot) => set({ spot, color: process(swatch.color, spot) })} />
             </div>
           </Picker>,
           document.body,

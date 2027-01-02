@@ -16,6 +16,8 @@ type Lists = { id: string; x: number }[]
 type Menu = { id: string; master: boolean; x: number; y: number }
 
 const ZOOM: [number, number] = [80, 480]
+const LONGEST = 4800
+const pixels = (v: number) => Math.max(1, Math.round(v * devicePixelRatio))
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.round(Math.min(hi, Math.max(lo, v)))
 const resize = (patch: Partial<typeof settings.overview>) => setSettings({ overview: { ...settings.overview, ...patch } })
 
@@ -31,14 +33,14 @@ function makePainter(editor: Editor) {
   const used = new Set<string>()
   const show = (c: HTMLCanvasElement, picture?: ImageBitmap) => {
     if (!picture) return
-    ;[c.width, c.height] = [Math.round(c.clientWidth * devicePixelRatio), Math.round(c.clientHeight * devicePixelRatio)]
+    ;[c.width, c.height] = [pixels(c.clientWidth), pixels(c.clientHeight)]
     c.getContext('2d')!.drawImage(picture, 0, 0, c.width, c.height)
   }
   let frame = 0
   const draw = (c: HTMLCanvasElement, lists: Lists, sheets: Sheet[], snapshot: Snapshot) => {
     if (!c.isConnected) return
-    const width = Math.round(c.clientWidth * devicePixelRatio)
-    const height = Math.round(c.clientHeight * devicePixelRatio)
+    const width = pixels(c.clientWidth)
+    const height = pixels(c.clientHeight)
     const { colorMode, profile } = snapshot
     const key = JSON.stringify([lists, sheets])
     const of = JSON.stringify([width, height, colorMode, profile, lists.map((l) => editor.engine.listVersion(l.id))])
@@ -105,12 +107,13 @@ function Thumb({ paint, snapshot, lists, sheets, height }: { paint: ReturnType<t
   const ref = useRef<HTMLCanvasElement>(null)
   const w = Math.max(...sheets.map((s) => s.x + s.width)) - Math.min(...sheets.map((s) => s.x))
   const h = Math.max(...sheets.map((s) => s.height))
+  const scale = Math.min(height / h, LONGEST / w, LONGEST / h)
   const key = JSON.stringify([lists, sheets, height])
   useEffect(() => {
     const [l, s] = JSON.parse(key) as [Lists, Sheet[]]
     paint(ref.current!, l, s, snapshot)
   }, [paint, snapshot, key])
-  return <canvas ref={ref} className="thumb" style={{ width: Math.round((height * w) / h), height }} />
+  return <canvas ref={ref} className="thumb" style={{ width: Math.round(w * scale), height: h * scale }} />
 }
 
 function ghost(data: DataTransfer, grabbed: HTMLElement, ids: string[]) {
@@ -169,7 +172,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
 
   const [focusList] = useState(() => !editor.renamingPage)
   useEffect(() => {
-    if (focusList) list.current?.focus()
+    if (focusList && !document.activeElement?.matches('input')) list.current?.focus()
   }, [focusList])
   useEffect(() => {
     const el = scroller.current!
@@ -340,7 +343,7 @@ export function Overview({ editor, onClose }: { editor: Editor; onClose: () => v
   const rows = facing ? spreads.map((s) => pages.filter((p) => s.includes(p.id))) : pages.map((p) => [p])
   const lead = width(firstPage(snapshot))
   return (
-    <section className="overview" aria-label="Page overview" style={{ gridTemplateColumns: `${wide}px 1fr` }} onPointerDown={editor.gesture}>
+    <section className="overview" aria-label="Page overview" style={{ gridTemplateColumns: `${wide}px 1fr` }} onPointerDownCapture={editor.gesture}>
       <div className="ov-col" onPointerDown={(e) => marquee(e, masterIds, masterList.current)}>
         <header className="ov-head">
           <h2>Masters</h2>

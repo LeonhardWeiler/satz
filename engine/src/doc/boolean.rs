@@ -265,24 +265,26 @@ impl Doc {
     }
 
     pub(super) fn fill_area(&self, id: &str, x: f64, y: f64) -> Res<Vec<String>> {
-        let id = self.layer(id)?;
-        let m = self.meta(id);
-        if value(&m, "shape") != Some("path".into()) {
+        let n = self.loose(id)?;
+        if self.kind(n) != Some(NodeKind::Shape) {
             return Err(Error::AreaNotPath);
         }
         if !x.is_finite() || !y.is_finite() {
             return Err(Error::NotAPoint);
         }
-        let frame = self.bounds(id);
         let parent =
-            parent_node(self.tree.parent(id).ok_or(Error::NoParent)?).ok_or(Error::NoParent)?;
-        let unturn = geom::invert(geom::rotation(num(&m, "rotation"), frame));
-        let lines = self.lines_of(id)?;
-        let [x, y] = geom::apply(unturn, geom::apply(geom::invert(self.turn(parent)), [x, y]));
-        let [l, t, w, h] = frame.map(|v| v as f32);
+            parent_node(self.tree.parent(n).ok_or(Error::NoParent)?).ok_or(Error::NoParent)?;
+        let at =
+            Point::from(<(f64, f64)>::from(geom::apply(geom::invert(self.turn(parent)), [x, y])));
+        let lines = self.outline_of(n)?;
         let faces = faces(&lines)?;
-        let at = Point::new(x, y);
-        let here = area(&faces, at)?;
+        let here = match area(&faces, at) {
+            Err(Error::NoArea) => return Ok(vec![]),
+            here => here?,
+        };
+        self.flatten(id)?;
+        let (id, m) = (n, self.meta(n));
+        let [l, t, w, h] = self.bounds(id).map(|v| v as f32);
         let fills: Vec<Fill> = self.json(id, "fills");
         let saved: Vec<f32> = self.json(id, "areas");
         let mut seeds: Vec<Point> = geom::segments(&saved)
@@ -457,7 +459,20 @@ mod tests {
         assert_eq!(fill(25.0, 25.0).unwrap(), Vec::<[f32; 4]>::new());
         assert_eq!(fill(5.0, 5.0).unwrap(), [[0.0, 0.0, 20.0, 20.0]]);
         assert_eq!(fill(51.0, 6.0).unwrap(), [[0.0, 0.0, 55.0, 20.0]]);
-        assert_eq!(fill(80.0, 80.0).err(), Some(Error::NoArea));
+        assert_eq!(fill(80.0, 80.0).unwrap(), [[0.0, 0.0, 55.0, 20.0]]);
+    }
+
+    #[test]
+    fn a_bucket_beside_a_shape_changes_nothing_and_inside_makes_it_a_path() {
+        let (mut d, p) = empty();
+        let r = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 20.0, 20.0]);
+        let was = d.snapshot();
+        d.apply(Command::FillArea { id: r.clone(), x: 80.0, y: 80.0 }).unwrap();
+        assert_eq!(d.snapshot(), was);
+        d.apply(Command::FillArea { id: r, x: 10.0, y: 10.0 }).unwrap();
+        assert!(!page_ops(&d).iter().any(|o| matches!(o, Op::FillPath { .. })));
+        d.apply(Command::Undo).unwrap();
+        assert_eq!(d.snapshot().pages, was.pages);
     }
 
     #[test]

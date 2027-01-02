@@ -49,8 +49,8 @@ impl Doc {
                 t.delete_utf16(i, 1)?;
             }
         }
-        m.delete(ANCHORED)?;
-        m.delete(ANCHOR_AT)?;
+        clear(&m, ANCHORED)?;
+        clear(&m, ANCHOR_AT)?;
         if let Some((table, up)) = self.above_table(o) {
             self.reparent(&[o], up, self.index(table) + 1)?;
         }
@@ -78,11 +78,15 @@ impl Doc {
         for n in pasted.filter(|n| !named.contains(n)) {
             let m = self.meta(n);
             if value(&m, ANCHORED).is_some() {
-                m.delete(ANCHORED)?;
-                m.delete(ANCHOR_AT)?;
+                clear(&m, ANCHORED)?;
+                clear(&m, ANCHOR_AT)?;
             }
         }
         Ok(())
+    }
+
+    pub(super) fn anchoring(&self, id: TreeID) -> Option<Anchoring> {
+        value(&self.meta(id), ANCHORED).and_then(from_loro)
     }
 
     pub(super) fn object_size(&self, id: &str) -> [f64; 2] {
@@ -140,6 +144,9 @@ impl Doc {
                         self.meta(o).insert(ANCHOR_AT, loro(to)?)?;
                     }
                 }
+                let was = self.bounds(*f);
+                self.fit(*f)?;
+                moved |= self.bounds(*f) != was;
             }
         }
         Ok(moved)
@@ -225,6 +232,22 @@ mod tests {
             d.apply(Command::Unanchor { id: r.clone() }).err(),
             Some(Error::NotAnchored { id: r })
         );
+    }
+
+    #[test]
+    fn a_text_grows_with_the_inline_text_in_it() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
+        set_text(&mut d, &t, "ab");
+        let r = create(&mut d, &p, NewKind::Text, [0.0, 0.0, 0.0, 0.0]);
+        set_text(&mut d, &r, "x");
+        anchor(&mut d, &r, &t, 1).unwrap();
+        set_text(&mut d, &r, "x\ny\nz");
+        let was = d.render(&p);
+        let [.., h] = d.bounds(d.node(&t).unwrap());
+        let [.., inner] = d.bounds(d.node(&r).unwrap());
+        assert!(h > inner, "{h} > {inner}");
+        assert_eq!(was, Doc::load(&d.save()).unwrap().render(&p));
     }
 
     #[test]

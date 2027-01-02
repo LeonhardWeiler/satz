@@ -1,4 +1,4 @@
-import { expect, test, open } from './util'
+import { expect, test, open, option } from './util'
 
 test('a field takes expressions with units, steps with the arrow keys, reverts on escape and shakes off invalid input', async ({ page }) => {
   await open(page)
@@ -36,6 +36,25 @@ test('a field takes expressions with units, steps with the arrow keys, reverts o
   await expect(x).toHaveValue('51')
   await expect(x).toHaveAttribute('aria-invalid', 'true')
   await expect(panel.locator('.field.bad')).toHaveAttribute('title', /not a number/)
+})
+
+test('the page overview that loads while a field is typed in leaves the focus there', async ({ page }) => {
+  let load = () => {}
+  const gate = new Promise<void>((done) => (load = done))
+  await page.route('**/Overview-*.js', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await open(page)
+  const w = page.getByRole('complementary', { name: 'Properties' }).getByRole('textbox', { name: 'W in mm' })
+  const was = await w.inputValue()
+  await page.keyboard.press('.')
+  await w.fill('7')
+  load()
+  await expect(option(page, 1)).toBeVisible()
+  await expect(w).toBeFocused()
+  await w.press('Escape')
+  await expect(w).toHaveValue(was)
 })
 
 test('dragging the label of a field scrubs it in one undo step and a cancelled touch ends it', async ({ page }) => {

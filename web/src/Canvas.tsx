@@ -3,7 +3,6 @@ import { matches, REDUCED_MOTION } from './media'
 import { CLIP, MM, RUNS, bounds, ends, insertion, timed, useEditor, type Editor, type Point, type Tool } from './editor'
 import type { Container, NewKind, Node, Page, TextNode } from './model'
 import { radii, rounded } from './model'
-import { penPath } from './pen'
 import { rowOf, setGap, type Row } from './align'
 import { gapHandles, handleAt, portAt, portsOf, radiusHandles, rect, upright } from './handles'
 import { drawOthers } from './presence'
@@ -76,7 +75,7 @@ type Drag =
   | { kind: 'pen'; start: Point }
   | { kind: 'knot'; start: Point; cs: Contour[]; at: At[]; part: 'point' | 'in' | 'out' }
   | { kind: 'text' }
-  | { kind: 'swap'; id: string; at: Point }
+  | { kind: 'swap'; id: string; start: Point; at: Point }
   | { kind: 'image'; start: Point; node: Node; turn: number }
   | { kind: 'guide'; axis: 'x' | 'y'; id: string; dx: number; index: number; grouped: boolean }
 
@@ -495,7 +494,6 @@ export function Canvas({ editor }: { editor: Editor }) {
       const found = editor.found.slice(0, 200).flatMap((m) => editor.spread.map((p) => ({ ops: editor.engine.textOverlay(m.story, m.at, m.end, 0, p.id), x: p.x })))
       const spread = editor.spread
       const pen = editor.pen
-      const penDx = pen ? editor.dx(pen.id) : 0
       const flowDx = drag?.kind === 'move' && drag.flow ? editor.dx(drag.flow.id) : 0
       const insert = drag?.kind === 'move' ? drag.to?.line.map((q) => ({ x: q.x + flowDx, y: q.y })) : undefined
       const lists = spread.map((p) => ({ id: p.id, x: p.x, inks: editor.preflight ? inkedOf(p) : undefined }))
@@ -521,7 +519,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           radii: corners,
           gaps,
           ends: line,
-          pen: pen && { anchors: pen.anchors.map((a) => ({ ...a, x: a.x + penDx })), cursor: drag ? undefined : cursor },
+          pen: pen && { anchors: pen.anchors.map((a) => ({ ...a, x: a.x + pen.dx })), cursor: drag ? undefined : cursor },
           insert: insert as [Point, Point] | undefined,
           grids: editor.grids && !editor.preflight,
           guide: guideOf(),
@@ -604,7 +602,7 @@ export function Canvas({ editor }: { editor: Editor }) {
     const closes = (p: Point) => {
       const pen = editor.pen
       const first = pen?.anchors[0]
-      return !!first && pen.anchors.length > 1 && Math.hypot(first.x - p.x + editor.dx(pen.id), first.y - p.y) * view.zoom <= HANDLE
+      return !!first && pen.anchors.length > 1 && Math.hypot(first.x - p.x + pen.dx, first.y - p.y) * view.zoom <= HANDLE
     }
     const imageBox = (n: Node, { x, y, w, h }: Box): Box | undefined => {
       const f = n.fills.find((f) => f.type === 'image')
@@ -864,9 +862,8 @@ export function Canvas({ editor }: { editor: Editor }) {
         const pen = editor.pen
         drag = { kind: 'pen', start: p }
         if (!pen) {
-          editor.beginGroup()
-          const { id, dx } = create('path', p)
-          editor.set({ pen: { id, anchors: [{ x: p.x - dx, y: p.y, hx: 0, hy: 0 }] }, selection: [] })
+          const { parent, dx } = parentAt(p)
+          editor.set({ pen: { parent, dx, anchors: [{ x: p.x - dx, y: p.y, hx: 0, hy: 0 }] }, selection: [] })
           editor.say(
             <>
               <Keys keys="Enter" /> finishes · click the start point closes
@@ -874,15 +871,12 @@ export function Canvas({ editor }: { editor: Editor }) {
           )
           return
         }
-        const anchor = { x: p.x - editor.dx(pen.id), y: p.y, hx: 0, hy: 0 }
         if (closes(p)) {
           drag = null
           editor.finishPen(true)
           return
         }
-        const anchors = [...pen.anchors, anchor]
-        editor.set({ pen: { ...pen, anchors } })
-        editor.apply({ type: 'setPath', id: pen.id, path: penPath(anchors, false) })
+        editor.drawPen({ ...pen, anchors: [...pen.anchors, { x: p.x - pen.dx, y: p.y, hx: 0, hy: 0 }] })
         return
       }
       if (editor.tool === 'eyedropper') {
@@ -924,7 +918,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           return
         }
         if (v.mode === 'fill') {
-          editor.changePath({ type: 'fillArea', id: v.id, x: q.x, y: q.y })
+          editor.apply({ type: 'fillArea', id: v.id, x: q.x, y: q.y })
           drag = null
           return
         }
@@ -979,7 +973,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       }
       const centre = swaps().find((s) => Math.hypot(s.x - p.x, s.y - p.y) * view.zoom <= HANDLE)
       if (centre) {
-        drag = { kind: 'swap', id: centre.id, at: p }
+        drag = { kind: 'swap', id: centre.id, start: p, at: p }
         return
       }
       const handle = handleUnder(e)
@@ -1126,9 +1120,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       } else if (drag.kind === 'pen') {
         const pen = editor.pen
         if (!pen || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.zoom <= DRAG) return
-        const { anchors, command } = penHandle(pen.id, pen.anchors, drag.start, p)
-        editor.set({ pen: { ...pen, anchors } })
-        editor.apply(command)
+        editor.drawPen({ ...pen, anchors: penHandle(pen.anchors, drag.start, p) })
       } else if (drag.kind === 'draw') {
         drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.zoom > DRAG
         if (!drag.moved) return
@@ -1261,8 +1253,8 @@ export function Canvas({ editor }: { editor: Editor }) {
         if (n?.kind === 'text') editor.set({ editing: { id: n.id, anchor: 0, focus: editor.storyOf(n).text.length } })
       }
       if (drag?.kind === 'swap') {
-        const { id, at } = drag
-        const to = swaps().find((s) => s.id !== id && at.x >= s.box.x && at.x <= s.box.x + s.box.w && at.y >= s.box.y && at.y <= s.box.y + s.box.h)
+        const { id, start, at } = drag
+        const to = Math.hypot(at.x - start.x, at.y - start.y) * view.zoom > DRAG && swaps().find((s) => s.id !== id && at.x >= s.box.x && at.x <= s.box.x + s.box.w && at.y >= s.box.y && at.y <= s.box.y + s.box.h)
         if (to) swap(id, to.id)
       }
       if (drag?.kind === 'move' && drag.flow && drag.to) {

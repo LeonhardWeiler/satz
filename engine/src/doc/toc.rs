@@ -8,7 +8,7 @@ impl Doc {
         self.own_text(n)?;
         let m = self.meta(n);
         if styles.is_empty() {
-            m.delete(TOC)?;
+            clear(&m, TOC)?;
             return Ok(vec![]);
         }
         for s in styles {
@@ -61,7 +61,7 @@ impl Doc {
         tocs
     }
 
-    fn is_toc(&self, n: TreeID) -> bool {
+    pub(super) fn is_toc(&self, n: TreeID) -> bool {
         self.on_sheet(n) && self.prev_of(n).is_none() && value(&self.meta(n), TOC).is_some()
     }
 
@@ -120,10 +120,11 @@ impl Doc {
             for f in frames {
                 let f = &flows[&f];
                 let s = &f.story;
+                let end = f.next.map_or(usize::MAX, |_| f.end);
                 for (b, _) in std::iter::once((0, '\n'))
                     .chain(s.text.char_indices().map(|(i, c)| (i + 1, c)))
                     .filter(|&(_, c)| c == '\n')
-                    .filter(|&(b, _)| (f.start..f.end).contains(&b))
+                    .filter(|&(b, _)| (f.start..end).contains(&b))
                 {
                     let style = &s.spans[span_at(&s.spans, utf16_of(&s.text, b))].attrs.text_style;
                     let Some(level) = styles.iter().position(|x| x == style) else {
@@ -193,6 +194,12 @@ mod tests {
             toc_of(&d),
             ("Intro\t1\nDetail\t1\nSecond\t2".into(), vec![h1.clone(), h2.clone()])
         );
+        let was = (d.undo.undo_count(), toc_of(&d));
+        set_text(&mut d, &toc, "a");
+        d.apply(Command::EditText { id: toc.clone(), range: [0, 2], text: "a".into() }).unwrap();
+        let runs = d.copy_text(&a, [0, 5]).unwrap();
+        d.apply(Command::PasteText { id: toc.clone(), range: [0, 2], runs }).unwrap();
+        assert_eq!((d.undo.undo_count(), toc_of(&d)), was);
         let s = d.flows()[&d.node(&toc).unwrap()].story.spans.clone();
         let t = s.iter().find(|s| s.attrs.indent_left == LEVEL).unwrap();
         assert_eq!((t.len, t.attrs.tabs[0].at), (9, 200.0));
@@ -205,6 +212,12 @@ mod tests {
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
         set_text(&mut d, &b, "First");
         assert_eq!(toc_of(&d).0, "First\t1\nIntro\t2");
+        d.apply(Command::Undo).unwrap();
+        let fixed = Some(Sizing { horizontal: Size::Fixed, vertical: Size::Fixed });
+        set(&mut d, &a, Props { sizing: fixed, ..Props::default() });
+        set_frame(&mut d, &a, [0.0, 200.0, 200.0, 2.0]);
+        assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
+        d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
         assert_eq!(toc_of(&d).0, "Second\t1\nIntro\t2");
         d.apply(Command::DeletePages { ids: vec![p1.clone()] }).unwrap();

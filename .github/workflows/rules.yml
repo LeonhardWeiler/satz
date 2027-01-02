@@ -10,17 +10,20 @@ permissions:
 
 concurrency: rules
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TRACES: /tmp/traces
+
 jobs:
-  rules:
+  built:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     permissions:
-      contents: read
       actions: read
-      issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    outputs:
+      run: ${{ steps.built.outputs.run }}
+      sha: ${{ steps.built.outputs.sha }}
     steps:
       - id: built
         run: |
@@ -30,36 +33,122 @@ jobs:
           fi
           gh run list --workflow ci.yml --branch main --status success --limit 1 --json databaseId,headSha,updatedAt |
             jq -r --arg last "$last" '.[0] | select(.updatedAt > $last) | "run=\(.databaseId)\nsha=\(.headSha)"' >> "$GITHUB_OUTPUT"
-      - if: steps.built.outputs.run
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+  random:
+    needs: built
+    if: needs.built.outputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ steps.built.outputs.sha }}
-      - if: steps.built.outputs.run
-        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
-      - if: steps.built.outputs.run
-        run: gh run download ${{ steps.built.outputs.run }} --name dist --dir web/dist
-      - if: steps.built.outputs.run
-        run: nix develop .#rules -c ./check rules 900
-        env:
-          TRACES: ${{ runner.temp }}/traces
-      - if: always() && steps.built.outputs.run
-        id: traces
+          ref: ${{ needs.built.outputs.sha }}
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
+      - run: gh run download ${{ needs.built.outputs.run }} --name dist --dir web/dist
+      - run: nix develop .#rules -c ./check rules 900
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: traces
-          path: ${{ runner.temp }}/traces
-      - if: failure() && steps.traces.outputs.artifact-url
+          name: traces-random
+          path: ${{ env.TRACES }}
+
+  interface:
+    name: interface, round ${{ matrix.round }}
+    needs: built
+    if: needs.built.outputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        round: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.built.outputs.sha }}
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
+      - run: gh run download ${{ needs.built.outputs.run }} --name dist --dir web/dist
+      - if: matrix.round > 1
+        run: gh run download ${{ github.run_id }} --name traces-interface --dir "$TRACES"
+      - run: nix develop .#rules -c ./check rules every
+        env:
+          MINUTES: ${{ matrix.round < 5 && 300 || 1000 }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: traces-interface
+          path: ${{ env.TRACES }}
+          overwrite: true
+
+  engine:
+    name: engine ${{ matrix.part }}/12
+    needs: built
+    if: needs.built.outputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      CARGO_INCREMENTAL: 0
+      PART: ${{ matrix.part }}/12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.built.outputs.sha }}
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            relay/target
+            ~/.cache/satz
+          key: cargo-fuzz-${{ hashFiles('**/Cargo.lock', 'flake.lock', '**/Cargo.toml') }}
+      - shell: bash
         run: |
-          cd "$RUNNER_TEMP/traces"
-          gh issue list --state open --label bug --limit 500 --json number,body > "$RUNNER_TEMP/open.json"
-          for rule in $(jq -r '.broken | keys[]' report.json); do
-            jq -r --arg rule "$rule" '"Found by the rule `\($rule)` in \(env.RUN), with the traces.\n\n~~~\n\(.broken[$rule])\n~~~"' report.json > "$RUNNER_TEMP/body.md"
-            open=$(jq --arg rule "rule \`$rule\`" '[.[] | select(.body | contains($rule))][0].number // empty' "$RUNNER_TEMP/open.json")
+          mkdir -p "$TRACES"
+          nix develop .#rust -c ./check every | tee "$TRACES/log"
+      - if: always()
+        run: |
+          jq -Rn '[inputs | select(test("^[0-9]+ × "))][:20] | {broken: (if length > 0 then {engine: join("\n")} else {} end)}' "$TRACES/log" > "$TRACES/report.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: traces-engine-${{ matrix.part }}
+          path: ${{ env.TRACES }}
+
+  file:
+    needs: [random, interface, engine]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    env:
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          gh run download ${{ github.run_id }} --pattern 'traces-*' --dir "$TRACES"
+          cd "$TRACES"
+          jq -s '[.[].broken | to_entries[]] | group_by(.key) | map({key: .[0].key, value: (map(.value) | join("\n\n") | .[:20000])}) | from_entries' */report.json > broken.json
+          gh issue list --state open --label bug --limit 500 --json number,body > open.json
+          for rule in $(jq -r 'keys[]' broken.json); do
+            jq -r --arg rule "$rule" '"Found by the rule `\($rule)` in \(env.RUN), with the traces.\n\n~~~\n\(.[$rule])\n~~~"' broken.json > body.md
+            open=$(jq --arg rule "rule \`$rule\`" '[.[] | select(.body | contains($rule))][0].number // empty' open.json)
             if [ "$open" ]; then
-              gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+              gh issue comment "$open" --body-file body.md
             else
-              gh issue create --label bug --title "rules: a random run breaks $rule" --body-file "$RUNNER_TEMP/body.md"
+              gh issue create --label bug --title "rules: the nightly run breaks $rule" --body-file body.md
             fi
           done
-        env:
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

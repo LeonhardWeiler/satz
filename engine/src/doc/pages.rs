@@ -330,10 +330,10 @@ impl Doc {
     pub(super) fn leave_master(&self, p: TreeID) -> Res<()> {
         for c in self.children(p) {
             if self.override_of(c).is_some() {
-                self.meta(c).delete(OVERRIDE_OF)?;
+                clear(&self.meta(c), OVERRIDE_OF)?;
             }
         }
-        self.meta(p).delete(DETACHED).map_err(err)
+        clear(&self.meta(p), DETACHED).map_err(err)
     }
 
     pub(super) fn override_of(&self, id: TreeID) -> Option<String> {
@@ -543,7 +543,7 @@ impl Doc {
                 s.check()?;
                 m.insert(SECTION, loro(s)?)?;
             }
-            None => m.delete(SECTION)?,
+            None => clear(&m, SECTION)?,
         }
         Ok(vec![])
     }
@@ -637,7 +637,7 @@ impl Doc {
             {
                 let clip = self.clip(c);
                 let copy = self.paste(&clip, p.into(), clips.len())?;
-                self.meta(copy).delete(OVERRIDE_OF)?;
+                clear(&self.meta(copy), OVERRIDE_OF)?;
                 if dx != 0.0 {
                     let [x, y, w, h] = self.bounds(copy);
                     self.set_frame(copy, [x + dx, y, w, h])?;
@@ -667,7 +667,7 @@ impl Doc {
             self.each(|p, _| {
                 if self.master_of(p) == Some(m) {
                     self.leave_master(p)?;
-                    self.meta(p).delete(MASTER)?;
+                    clear(&self.meta(p), MASTER)?;
                 }
                 Ok(())
             })?;
@@ -685,7 +685,7 @@ impl Doc {
             }
             match m {
                 Some(m) => self.meta(p).insert(MASTER, m.to_string()),
-                None => self.meta(p).delete(MASTER),
+                None => clear(&self.meta(p), MASTER),
             }?;
         }
         Ok(vec![])
@@ -731,7 +731,7 @@ impl Doc {
                 for c in copies {
                     self.remove(c)?;
                 }
-                self.meta(p).delete(DETACHED)?;
+                clear(&self.meta(p), DETACHED)?;
                 continue;
             }
             let Ok(c) = self.node(&id) else { continue };

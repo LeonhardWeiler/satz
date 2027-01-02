@@ -215,7 +215,7 @@ export default defineConfig({
         files: ['src/controls.tsx', 'src/Popover.tsx', 'src/Find.tsx', 'src/Paints.tsx', 'src/Overview.tsx'],
         rules: Object.fromEntries(['no-noninteractive-element-interactions', 'no-static-element-interactions', 'click-events-have-key-events', 'interactive-supports-focus'].map((r) => [`jsx-a11y/${r}`, 'off'])),
       },
-      { files: ['e2e/**', 'rules/**', 'shots/**', 'src/**/*.test.ts', 'lint/**/*.test.ts', 'playwright.config.ts', 'shots/playwright.config.ts'], rules: { 'satz/no-test-timing': 'error' } },
+      { files: ['e2e/**', 'rules/**', 'shots/**', 'src/**/*.test.ts', 'lint/**/*.test.ts', 'playwright.config.ts', 'shots/playwright.config.ts'], excludeFiles: ['rules/every.ts'], rules: { 'satz/no-test-timing': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/**/*.test.ts', 'src/ColorPicker.tsx', 'src/Canvas.tsx'], rules: { 'satz/no-hex-color': 'error' } },
       { files: ['src/**'], excludeFiles: ['src/controls.tsx'], rules: { 'satz/primitives': 'error' } },
       { files: ['src/**'], rules: { 'satz/own-css': 'error', 'satz/message-period': 'error', 'satz/no-engine-literal': 'error', 'satz/no-cached-rejection': 'error', 'satz/no-shortcut-in-title': 'error' } },

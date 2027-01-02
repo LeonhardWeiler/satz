@@ -175,7 +175,7 @@ pub enum Error {
     NotAnOverride { id: String },
     #[error("no area there")]
     NoArea,
-    #[error("only paths have areas")]
+    #[error("only shapes have areas")]
     AreaNotPath,
     #[error("not a point")]
     NotAPoint,

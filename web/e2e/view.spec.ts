@@ -46,6 +46,19 @@ test('the centre of one of several selected layers dragged onto another swaps th
   await expect(panel.getByRole('textbox', { name: 'W in mm' })).toHaveValue('20')
 })
 
+test('a click on the centre of a layer over another swaps nothing', async ({ page }) => {
+  await open(page)
+  await page.keyboard.press('r')
+  await drag(page, await screen(page, 20, 20), await screen(page, 60, 60))
+  await page.keyboard.press('r')
+  await drag(page, await screen(page, 30, 30), await screen(page, 80, 60))
+  const rects = page.getByRole('tree', { name: 'Layers' }).getByRole('button', { name: 'Rectangle' })
+  await rects.nth(1).click({ modifiers: ['Control'] })
+  await page.mouse.click(...(await screen(page, 55, 45)))
+  await rects.first().click()
+  await expect(page.getByRole('complementary', { name: 'Properties' }).getByRole('textbox', { name: 'X in mm' })).toHaveValue('30')
+})
+
 test('the centre of a layer in a selected group dragged onto another in it swaps their places', async ({ page }) => {
   await open(page)
   const panel = page.getByRole('complementary', { name: 'Properties' })

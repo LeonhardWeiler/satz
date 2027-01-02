@@ -556,7 +556,7 @@ impl Doc {
         self.tocs.take();
         match to {
             Some(t) => self.meta(id).insert(NEXT, t.to_string()),
-            None => self.meta(id).delete(NEXT),
+            None => clear(&self.meta(id), NEXT),
         }
         .map_err(err)
     }
@@ -603,7 +603,7 @@ impl Doc {
         for k in STORY {
             match value(&from, k) {
                 Some(v) => to.insert(k, v)?,
-                None => to.delete(k)?,
+                None => clear(&to, k)?,
             }
         }
         let mut b = self.bindings(x);
@@ -877,16 +877,22 @@ impl Doc {
     }
 
     pub(super) fn set_text(&self, id: &str, text: &str) -> Res<Vec<String>> {
-        self.text(self.node(id)?)?
-            .update(text, UpdateOptions::default())
-            .map_err(|e| err(format!("{e:?}")))?;
+        let n = self.story(self.node(id)?);
+        let t = self.text(n)?;
+        if !self.is_toc(n) {
+            t.update(text, UpdateOptions::default()).map_err(|e| err(format!("{e:?}")))?;
+        }
         Ok(vec![])
     }
 
     pub(super) fn edit_text(&self, id: &str, range: [usize; 2], text: &str) -> Res<Vec<String>> {
         let [a, b] = range;
-        let t = self.text(self.node(id)?)?;
+        let n = self.story(self.node(id)?);
+        let t = self.text(n)?;
         check_range(&t, range)?;
+        if self.is_toc(n) {
+            return Ok(vec![]);
+        }
         if b > a {
             t.delete_utf16(a, b - a)?;
         }
@@ -951,7 +957,7 @@ impl Doc {
     }
 
     pub(super) fn scale_text(&self, n: TreeID, by: f64) -> Res<()> {
-        for (range, props) in self.scaled(n, by)? {
+        for (range, props) in self.scaled(n, by)?.into_iter().filter(|_| by != 1.0) {
             self.format(&self.story(n).to_string(), range, &props)?;
         }
         Ok(())
@@ -1092,7 +1098,7 @@ impl Doc {
             if toc.iter().any(|s| s == id) {
                 toc.retain(|s| s != id);
                 if toc.is_empty() {
-                    self.meta(n).delete(TOC)
+                    clear(&self.meta(n), TOC)
                 } else {
                     self.meta(n).insert(TOC, loro(&toc)?)
                 }?;
@@ -1175,7 +1181,7 @@ impl Doc {
         if let Some(f) = fills {
             self.meta(b).insert("fills", f)?;
         }
-        self.meta(if head { a } else { b }).delete(TOC)?;
+        clear(&self.meta(if head { a } else { b }), TOC)?;
         for f in [a, b] {
             let old = self.layout(f).sizing;
             let last = self.next_of(f).is_none();
@@ -1687,6 +1693,8 @@ mod tests {
         assert!(w2 > w1 * 1.5 && close(h2, 2.0 * LEADING), "{w2} {h2}");
         set_text(&mut d, &t, "Satz sets type in the browser. The engine shapes it.");
         assert_eq!(page(&d).children[0].name, "Satz sets type in the browser. The…");
+        set_text(&mut d, &t, "\t\u{200b}");
+        assert_eq!(page(&d).children[0].name, "Text");
         set_text(&mut d, &t, "Text\nText text");
         let (c, m) = collection(&mut d, "Type");
         let v = variable(&mut d, &c, "Size", Value::Number(24.0)).unwrap();

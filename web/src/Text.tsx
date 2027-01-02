@@ -111,12 +111,14 @@ function Specimen({ editor, spans, format }: { editor: Editor; spans: Attrs[]; f
     : []
   const create = () => {
     if (!first) return
-    const [id] = editor.apply({
-      type: 'addTextStyle',
-      name: { next: 'Text style' },
-      ...own(first),
+    editor.batch(() => {
+      const [id] = editor.apply({
+        type: 'addTextStyle',
+        name: { next: 'Text style' },
+        ...own(first),
+      })
+      if (id) format({ textStyle: id })
     })
-    if (id) format({ textStyle: id })
   }
   return (
     <>

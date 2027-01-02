@@ -5,6 +5,7 @@ import { Editor, MM, onTrap } from './editor'
 import { Engine, initSync } from './engine/engine'
 import { onKey } from './keys'
 import type { Command, EngineError, Snapshot } from './model'
+import { insert } from './textEdit'
 
 test('the snapshot the editor merges from changes equals the full one', () => {
   initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
@@ -211,6 +212,24 @@ test('a field that holds a node id is cleared when its node is deleted', () => {
   }
 })
 
+test('threading goes on over pages and ends between a page and a master', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  const editor = new Editor(Engine.blank(100, 100, 2, false))
+  const [first, second] = editor.snapshot.pages.map((p) => p.id)
+  const [master] = editor.apply({ type: 'addMaster', like: first! })
+  for (const [from, to, stays] of [
+    [first, second, true],
+    [second, master, false],
+    [master, first, false],
+  ] as const) {
+    editor.showPage(from!)
+    const [id] = editor.apply({ type: 'create', parent: from!, kind: 'text', x: 0, y: 0, w: 50, h: 20 })
+    editor.set({ threading: { id: id!, before: false } })
+    editor.showPage(to!)
+    expect(editor.threading !== null).toBe(stays)
+  }
+})
+
 test('a gesture ends its undo group on pointerup and on pointercancel', () => {
   initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
   vi.stubGlobal('window', new EventTarget())
@@ -246,4 +265,43 @@ test('arrow nudges in a row undo as one step and close after a pause', () => {
   editor.apply({ type: 'undo' })
   expect(x()).toBeCloseTo(start, 3)
   vi.useRealTimers()
+})
+
+test('a rename ends when its layer or its panel leaves the screen', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  for (const leave of [(e: Editor) => e.showPage(e.snapshot.pages[1]!.id), (e: Editor) => e.set({ hidden: { ...e.hidden, left: true } }), (e: Editor) => e.set({ tab: 'Assets' })]) {
+    const editor = new Editor(Engine.blank(100, 100, 2, false))
+    const [id] = editor.apply({ type: 'create', parent: editor.pageId, kind: 'rect', x: 0, y: 0, w: 50, h: 20 })
+    editor.set({ selection: [id!], renaming: id! })
+    leave(editor)
+    expect(editor.renaming, String(leave)).toBeNull()
+  }
+})
+
+test('a path given up at its first point leaves no undo step and one drawn is one step', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  const editor = new Editor(Engine.blank(100, 100, 1, false))
+  const at = (x: number) => ({ x, y: 10, hx: 0, hy: 0 })
+  const pen = { parent: editor.pageId, dx: 0, anchors: [at(10)] }
+  editor.drawPen(pen)
+  editor.finishPen(false)
+  expect([editor.pen, editor.snapshot.canUndo, editor.groups]).toEqual([null, false, 0])
+  editor.drawPen(pen)
+  editor.drawPen({ ...editor.pen!, anchors: [at(10), at(30)] })
+  editor.drawPen({ ...editor.pen!, anchors: [at(10), at(30), at(50)] })
+  editor.finishPen(false)
+  expect(editor.selected()[0]).toMatchObject({ kind: 'shape', w: 40 })
+  editor.apply({ type: 'undo' })
+  expect([editor.page.children, editor.snapshot.canUndo]).toEqual([[], false])
+})
+
+test('typing goes on when threaded text runs on to a page that is not shown', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  const editor = new Editor(Engine.blank(200, 200, 4, false))
+  const text = (page: string, w: number, h: number) => editor.apply({ type: 'create', parent: page, kind: 'text', x: 0, y: 0, w, h })[0]!
+  const [from, to] = [text(editor.pageId, 30, 6), text(editor.snapshot.pages[3]!.id, 60, 60)]
+  editor.apply({ type: 'thread', from, to })
+  editor.set({ editing: { id: from, anchor: 0, focus: 0 } })
+  for (const c of 'one two three') insert(editor, c)
+  expect(Object.values(editor.snapshot.stories).map((s) => s.text)).toEqual(['one two three'])
 })

@@ -1,5 +1,5 @@
 use super::*;
-use loro::{Frontiers, ID, IdSpan};
+use loro::{Frontiers, ID, IdSpan, event::DiffBatch};
 
 const RESTORED: &str = "restore";
 
@@ -132,13 +132,35 @@ impl Doc {
             None => return Ok(()),
         }
         self.changed.lock().unwrap().take();
+        self.purge();
+        self.prevs.take();
         self.invalidate();
         self.retain_images()
     }
 
     pub(super) fn restore(&self, peer: &str, counter: i32) -> Res<Vec<String>> {
-        self.doc.revert_to(&self.at(peer, counter)?)?;
-        self.spares.take();
+        let to = self.at(peer, counter)?;
+        let mut gone = HashSet::new();
+        let mut diff = DiffBatch::default();
+        diff.set_full_state(true);
+        for (id, d) in self.doc.diff(&self.doc.state_frontiers(), &to)?.iter() {
+            let mut d = d.clone();
+            if let Diff::Tree(tree) = &mut d {
+                tree.to_mut().diff.retain(|i| {
+                    let goes = matches!(i.action, TreeExternalDiff::Delete { .. });
+                    goes.then(|| gone.insert(i.target)).is_none()
+                });
+            }
+            let _ = diff.push(id.clone(), d);
+        }
+        self.doc.apply_diff(diff)?;
+        let trash = self.trash()?;
+        for &n in &gone {
+            let parent = self.tree.parent(n).and_then(parent_node);
+            if n != trash && parent.is_none_or(|p| p != trash && !gone.contains(&p)) {
+                self.tree.mov(n, trash)?;
+            }
+        }
         self.retain_images()?;
         self.message.set(Some(RESTORED));
         Ok(vec![])
@@ -172,7 +194,8 @@ mod tests {
         let one = d.versions()[0].clone();
         d.doc.set_next_commit_message("apart");
         create(&mut d, &p, NewKind::Ellipse, [0.0, 0.0, 10.0, 10.0]);
-        assert_eq!(page(&d).children.len(), 2);
+        let both = page(&d);
+        assert_eq!(both.children.len(), 2);
         let saved = Doc::load(&d.save()).unwrap();
         assert!(!saved.versions().contains(&one));
         assert_eq!(page(&saved).children.len(), 2);
@@ -187,7 +210,7 @@ mod tests {
         create(&mut d, &p, NewKind::Table, [0.0, 0.0, 90.0, 60.0]);
         d.apply(Command::Undo).unwrap();
         d.apply(Command::Undo).unwrap();
-        assert_eq!(page(&d).children.len(), 2);
+        assert_eq!(page(&d), both);
     }
 
     #[test]
@@ -212,6 +235,17 @@ mod tests {
         let ids = vec![page(&saved).children[0].id.clone()];
         saved.apply(Command::Delete { ids }).unwrap();
         assert_eq!(saved.versions()[0].page.as_deref(), Some(p.as_str()));
+    }
+
+    #[test]
+    fn undoing_a_restore_brings_the_image_back_with_its_layer() {
+        let (mut d, p) = empty();
+        create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+        let Version { peer, counter, .. } = d.versions()[0].clone();
+        let hash = d.add_image(&image::tests::png(31, 20), None).unwrap().hash;
+        d.apply(Command::Restore { peer, counter }).unwrap();
+        d.apply(Command::Undo).unwrap();
+        assert!(image::info(&hash).is_some());
     }
 
     #[test]

@@ -164,7 +164,7 @@ export function Preflight({ editor, exporting, onExport }: { editor: Editor; exp
   const highest = previewed?.highest ?? 0
 
   return (
-    <section ref={panel} className="preflight" aria-label="Preflight">
+    <section ref={panel} className="preflight" aria-label="Preflight" onPointerDownCapture={editor.gesture}>
       <header className="panel-header">
         <h2>Preflight</h2>
         <span className="pf-sum">{issues.length > 0 && `${count(errors, 'error')}, ${count(issues.length - errors, 'warning')}`}</span>

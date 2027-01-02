@@ -857,6 +857,37 @@ fn undo_reverts_one_command_and_redo_reapplies_it() {
 }
 
 #[test]
+fn a_command_that_changes_nothing_leaves_no_undo_step() {
+    let (mut d, p) = empty();
+    let a = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
+    let b = create(&mut d, &p, NewKind::Rect, [20.0, 0.0, 10.0, 10.0]);
+    let ids = vec![a.clone(), b.clone()];
+    let g = d.apply(Command::Group { ids: ids.clone(), frame: false }).unwrap().remove(0);
+    set(&mut d, &g, Props { rotation: Some(33.0), ..Props::default() });
+    let mut d = Doc::load(&d.save()).unwrap();
+    let [x, y, w, h] = d.bounds(d.node(&a).unwrap());
+    let text = fixed_text(&mut d, &p, [50.0, 50.0, 40.0, 20.0]);
+    let row = d.apply(Command::AutoLayout { ids: vec![text.clone()] }).unwrap().remove(0);
+    let wide = Props { padding_left: Some(9.0), ..Props::default() };
+    set(&mut d, &row, wide);
+    let d = &mut Doc::load(&d.save()).unwrap();
+    for (i, c) in [
+        Command::ScaleText { id: text.clone(), by: 1.0 },
+        Command::Align { ids: vec![text], how: align::Alignment::Left },
+        Command::Move { ids: ids.clone(), parent: g.clone(), index: 0 },
+        Command::Move { ids: vec![b.clone()], parent: g, index: 1 },
+        Command::Order { ids: vec![b], to: Order::Front },
+        Command::SetFrame { id: a, x, y, w, h, crop: false },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        d.apply(c).unwrap();
+        assert!(!d.snapshot().can_undo, "{i}");
+    }
+}
+
+#[test]
 fn an_undo_group_is_undone_in_one_step() {
     let mut d = Doc::sample();
     let before = d.build_snapshot().pages;
@@ -919,6 +950,23 @@ fn redo_brings_created_nodes_back_with_their_ids() {
     let after = d.snapshot();
     assert_eq!(after.pages, before.pages);
     assert_eq!(after.masters, before.masters);
+}
+
+#[test]
+fn redo_keeps_the_ids_of_many_layers_and_of_a_group_begun_after_an_undo() {
+    let (mut d, p) = empty();
+    let ids: Vec<_> = (0..70).map(|_| create(&mut d, &p, NewKind::Rect, [0.0; 4])).collect();
+    d.apply(Command::Duplicate { ids: ids[..1].to_vec(), by: None }).unwrap();
+    d.apply(Command::Undo).unwrap();
+    d.apply(Command::BeginUndoGroup).unwrap();
+    d.apply(Command::Duplicate { ids: ids[..40].to_vec(), by: None }).unwrap();
+    d.apply(Command::Duplicate { ids: ids[10..].to_vec(), by: None }).unwrap();
+    d.apply(Command::EndUndoGroup).unwrap();
+    let all = page(&d);
+    d.apply(Command::Undo).unwrap();
+    assert_eq!(page(&d).children.len(), 70);
+    d.apply(Command::Redo).unwrap();
+    assert_eq!(page(&d), all);
 }
 
 #[test]
@@ -1091,6 +1139,23 @@ fn a_group_in_an_auto_layout_lays_out_the_same_again() {
 }
 
 #[test]
+fn a_hugging_text_keeps_its_height_when_its_frame_grows() {
+    let (mut d, p) = empty();
+    let [text, other] = [50.0, 90.0].map(|y| fixed_text(&mut d, &p, [50.0, y, 40.0, 20.0]));
+    let row = d.apply(Command::AutoLayout { ids: vec![text.clone(), other] }).unwrap().remove(0);
+    let free = Props {
+        absolute: Some(true),
+        sizing: Some(Sizing { horizontal: Size::Fixed, vertical: Size::Hug }),
+        constraints: Some(Constraints { vertical: Constraint::Scale, ..Constraints::default() }),
+        ..Props::default()
+    };
+    set(&mut d, &text, free);
+    let was = d.bounds(d.node(&text).unwrap())[3];
+    create(&mut d, &row, NewKind::Rect, [50.0, 50.0, 10.0, 400.0]);
+    assert_eq!(d.bounds(d.node(&text).unwrap())[3], was);
+}
+
+#[test]
 fn a_command_that_fails_leaves_the_document_as_it_was() {
     let (mut d, p) = empty();
     let r = create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
@@ -1182,6 +1247,10 @@ fn a_command_that_fails_leaves_the_document_as_it_was() {
         (path(vec![LINE, 1.0, 1.0]), Error::NotAPath),
         (path(vec![MOVE, f32::NAN, 0.0]), Error::NotAPath),
         (path(vec![MOVE, 0.0]), Error::NotAPath),
+        (
+            Command::SetPath { id: t.clone(), path: vec![MOVE, 0.0, 0.0, LINE, 9.0, 9.0] },
+            Error::NotAPath,
+        ),
         (
             Command::SetDocument(Settings {
                 raster_ppi: Some(5000.0),
@@ -1283,7 +1352,7 @@ fn a_command_that_fails_leaves_the_document_as_it_was() {
             Error::NotAnOverride { id: r.clone() },
         ),
         (Command::Delete { ids: vec![r.clone(), p.clone()] }, Error::NotALayer { id: p.clone() }),
-        (Command::FillArea { id: r.clone(), x: 1e6, y: 1e6 }, Error::AreaNotPath),
+        (Command::FillArea { id: t.clone(), x: 1e6, y: 1e6 }, Error::AreaNotPath),
         (Command::Flip { id: p.clone(), vertical: false }, Error::NotALayer { id: p.clone() }),
         (
             Command::Format { id: t.clone(), range: None, props: sized(f64::NAN) },
@@ -2394,7 +2463,31 @@ fn a_layout_past_the_size_limit_stays_usable() {
         let v = variable(d, &c, "Big", Value::Number(100_000.0)).unwrap();
         bind(d, &r, prop, Some(&v)).unwrap();
     };
-    let cases: [Case; 8] = [
+    let pushed = |d: &mut Doc, far: String| {
+        let p = page(d).id.clone();
+        let [near, edge] =
+            [-30.0, -20.0].map(|x| create(d, &p, NewKind::Rect, [x, 0.0, 10.0, 10.0]));
+        d.apply(Command::AutoLayout { ids: vec![near.clone(), edge, far] }).unwrap();
+        set_frame(d, &near, [-30.0, 0.0, 60.0, 10.0]);
+        set_frame(d, &near, [-30.0, 0.0, 20.0, 10.0]);
+    };
+    let cases: [Case; 10] = [
+        ("pushed auto layout", &|d| {
+            let p = page(d).id.clone();
+            let ids = [0.0, 50_000.0, 50_010.0].map(|x| {
+                let w = if x == 0.0 { 50_000.0 } else { 10.0 };
+                create(d, &p, NewKind::Rect, [x, 0.0, w, 10.0])
+            });
+            let row = d.apply(Command::AutoLayout { ids: ids.to_vec() }).unwrap().remove(0);
+            set_frame(d, &ids[1], [50_000.0, 0.0, 50_000.0, 10.0]);
+            pushed(d, row);
+        }),
+        ("pushed table", &|d| {
+            let p = page(d).id.clone();
+            let t = create(d, &p, NewKind::Table, [20.0, 0.0, 50_000.0, 60.0]);
+            set_frame(d, &t, [20.0, 0.0, 56_690.0, 60.0]);
+            pushed(d, t);
+        }),
         ("wide text", &|d| drop(hug(d, &"wide ".repeat(2520)))),
         ("tall text", &|d| drop(hug(d, &"tall\n".repeat(5000)))),
         ("anchored layer", &|d| {
@@ -2431,6 +2524,11 @@ fn a_layout_past_the_size_limit_stays_usable() {
     for (name, run) in cases {
         let (mut d, p) = empty();
         run(&mut d);
+        assert_eq!(
+            Doc::load(&d.save()).unwrap().build_snapshot().pages,
+            d.build_snapshot().pages,
+            "{name}"
+        );
         create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         let kept = page(&d).children.len();
         d.apply(Command::Undo).unwrap();

@@ -375,6 +375,7 @@ export async function save(editor: Editor, as: boolean) {
 export function ask(question: string, yes: string): Promise<boolean> {
   const d = document.createElement('dialog')
   d.className = 'ask'
+  d.ariaLabel = question
   d.innerHTML = '<form method="dialog"><p></p><div><button value="" class="button" autofocus>Cancel</button><button value="yes" class="button danger"></button></div></form>'
   d.querySelector('p')!.textContent = question
   d.querySelector('[value=yes]')!.textContent = yes

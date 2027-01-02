@@ -36,5 +36,6 @@ debug = "line-tables-only"
 
 [profile.fuzz]
 inherits = "test"
+opt-level = 2
 debug-assertions = false
 overflow-checks = false

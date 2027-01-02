@@ -22,6 +22,19 @@ test('dot opens the page overview on the current page with drawn thumbnails kept
   expect(await colors()).toBeGreaterThan(3)
   await page.keyboard.press('Escape')
   await expect(region).toHaveCount(0)
+  const field = (name: string) => page.getByRole('textbox', { name: `${name} in mm`, exact: true })
+  await field('H').fill('1')
+  await field('H').press('Enter')
+  await field('W').fill('20000')
+  await field('W').press('Enter')
+  await page.keyboard.press('.')
+  await expect
+    .poll(() =>
+      option(page, 1)
+        .locator('canvas')
+        .evaluate((c: HTMLCanvasElement) => c.width),
+    )
+    .toBeLessThan(10000)
 })
 
 test('shift click fills up to a page before or after the selected ones and drops those after one among them', async ({ page }) => {

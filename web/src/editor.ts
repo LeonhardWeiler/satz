@@ -17,7 +17,7 @@ import { matches, NO_QUERY, type Match, type Query } from './find'
 
 export type Shape = 'rect' | 'line' | 'ellipse' | 'polygon' | 'star'
 export type Tool = 'move' | 'frame' | 'text' | 'pen' | 'eyedropper' | 'table' | Shape
-export type Pen = { id: string; anchors: Anchor[] }
+export type Pen = { parent: string; dx: number; id?: string; anchors: Anchor[] }
 export type Dialog = 'palette' | 'help' | 'settings' | 'history' | 'glyphs' | 'share'
 export type Menu = { x: number; y: number; sub?: 'transform' | 'table' | 'zoom' }
 export type Viewport = { fit(): void; fitSelection(): void; zoomTo(zoom: number): void; zoomBy(factor: number): void }
@@ -599,6 +599,7 @@ export class Editor {
       >
     >,
   ) {
+    if (patch.tab || patch.hidden) patch = { renaming: null, ...patch }
     if (this.viewing) patch = Object.fromEntries(Object.entries(patch).filter(([k]) => !EDITING.has(k)))
     const leaves = this.editing && patch.selection && !patch.selection.includes(this.editing.id)
     if (this.vector && ((patch.selection && !patch.selection.includes(this.vector.id)) || (patch.tool && patch.tool !== 'move'))) patch = { vector: null, ...patch }
@@ -728,10 +729,11 @@ export class Editor {
     if (id === this.pageId) return
     this.finishPen(false)
     this.stopEditing()
+    const paged = [id, this.pageId].every((id) => this.snapshot.pages.some((p) => p.id === id))
     this.w.back = back
     this.w.pageId = id
     this.w.nodes = this.index()
-    this.set({ selection: [] })
+    this.set({ selection: [], renaming: null, threading: paged ? this.threading : null })
   }
 
   deletePages(del: string[]) {
@@ -778,16 +780,12 @@ export class Editor {
     const v = this.vector!
     if (!cs.length) this.apply({ type: 'delete', ids: [v.id] })
     else {
-      this.changePath({ type: 'setPath', id: v.id, path: toPath(cs) })
+      this.batch(() => {
+        this.apply({ type: 'flatten', id: v.id })
+        this.apply({ type: 'setPath', id: v.id, path: toPath(cs) })
+      })
       this.set({ vector: { ...v, at } })
     }
-  }
-
-  changePath(cmd: Command) {
-    this.batch(() => {
-      this.apply({ type: 'flatten', id: this.vector!.id })
-      this.apply(cmd)
-    })
   }
 
   setTool(tool: Tool) {
@@ -818,15 +816,28 @@ export class Editor {
     this.emit()
   }
 
+  drawPen(pen: Pen) {
+    const [first, second] = pen.anchors
+    if (first && second && !pen.id) {
+      this.beginGroup()
+      const [id] = this.apply({ type: 'create', parent: pen.parent, kind: 'path', x: first.x, y: first.y, w: 0, h: 0 })
+      if (id) pen = { ...pen, id }
+      else this.endGroup()
+    }
+    this.set({ pen })
+    if (pen.id) this.apply({ type: 'setPath', id: pen.id, path: penPath(pen.anchors, false) })
+  }
+
   finishPen(closed: boolean) {
     const pen = this.pen
     if (!pen) return
     this.w.pen = null
-    if (pen.anchors.length < 2) this.apply({ type: 'delete', ids: [pen.id] })
-    else this.apply({ type: 'setPath', id: pen.id, path: penPath(pen.anchors, closed) })
-    this.endGroup()
+    if (pen.id) {
+      this.apply({ type: 'setPath', id: pen.id, path: penPath(pen.anchors, closed) })
+      this.endGroup()
+    }
     this.w.status = ''
-    this.set({ tool: 'move', selection: pen.anchors.length < 2 ? [] : [pen.id] })
+    this.set({ tool: 'move', selection: pen.id ? [pen.id] : [] })
   }
 
   gesture = () => {

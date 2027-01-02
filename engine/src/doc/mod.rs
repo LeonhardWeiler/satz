@@ -25,9 +25,9 @@ use loro::cursor::PosType;
 use loro::event::{ContainerDiff, Diff};
 use loro::{
     Container, ContainerID, ExpandType, ExportMode, Index, LoroBinaryValue, LoroDoc, LoroMap,
-    LoroText, LoroTree, LoroValue, StyleConfig, StyleConfigMap, Subscription, TextDelta,
-    TreeExternalDiff, TreeID, TreeParentId, UndoManager, UpdateOptions, ValueOrContainer,
-    VersionVector,
+    LoroResult, LoroText, LoroTree, LoroValue, StyleConfig, StyleConfigMap, Subscription,
+    TextDelta, TreeExternalDiff, TreeID, TreeParentId, UndoManager, UpdateOptions,
+    ValueOrContainer, VersionVector,
 };
 use serde::de::value::{Error as DeError, MapAccessDeserializer, MapDeserializer, SeqDeserializer};
 use serde::de::{DeserializeOwned, Deserializer, IntoDeserializer, Visitor};
@@ -778,6 +778,7 @@ pub struct Doc {
     tree: LoroTree,
     undo: UndoManager,
     grouped: bool,
+    begun: bool,
     batched: bool,
     spares: RefCell<Option<Vec<TreeID>>>,
     clipboard: Vec<(Clip, Option<TreeID>)>,
@@ -1015,6 +1016,13 @@ fn write(m: &LoroMap, v: impl Serialize) -> Res<()> {
     Ok(())
 }
 
+fn clear(m: &LoroMap, key: &str) -> LoroResult<()> {
+    if value(m, key).is_some() {
+        m.delete(key)?;
+    }
+    Ok(())
+}
+
 fn check_frame([x, y, w, h]: [f64; 4]) -> Res<()> {
     within(Some(x), -MAX_LENGTH, MAX_LENGTH, "x")?;
     within(Some(y), -MAX_LENGTH, MAX_LENGTH, "y")?;
@@ -1159,6 +1167,7 @@ impl Doc {
             message: Cell::default(),
             undo: undo_manager(&doc),
             grouped: false,
+            begun: false,
             batched: false,
             spares: RefCell::default(),
             version: format!("{:?}", doc.oplog_frontiers()),
@@ -1421,7 +1430,7 @@ impl Doc {
         let m = self.doc.get_map("document");
         match icc {
             Some(icc) => m.insert("profile", LoroValue::Binary(icc.into())),
-            None => m.delete("profile"),
+            None => clear(&m, "profile"),
         }?;
         self.finish(vec![], false)?;
         self.version = format!("{:?}", self.doc.oplog_frontiers());
@@ -1616,7 +1625,7 @@ impl Doc {
         self.each(|n, _| {
             if left(n) {
                 self.leave_master(n)?;
-                self.meta(n).delete(MASTER)?;
+                clear(&self.meta(n), MASTER)?;
             }
             used += &serde_json::to_string(&self.meta(n).get_deep_value())?;
             if let Ok(t) = self.own_text(n) {
@@ -1822,14 +1831,12 @@ impl Doc {
         self.notes.take();
         self.message.take();
         let history = matches!(cmd, Command::Undo | Command::Redo);
-        let alone = !history && !self.grouped;
         if history {
             self.spares.take();
-        } else if alone {
-            self.refill()?;
-        }
-        if alone {
+        } else if !self.begun {
+            self.refill(self.made(&cmd))?;
             self.undo.group_start()?;
+            self.begun = true;
         }
         let out = self.run(self.rounded(cmd));
         debug_assert!(
@@ -1843,8 +1850,9 @@ impl Doc {
             }
             out => out.and_then(|out| self.finish(out, history)),
         };
-        if alone {
+        if !self.grouped {
             self.undo.group_end();
+            self.begun = false;
         }
         let out = out?;
         #[cfg(test)]
@@ -1972,17 +1980,15 @@ impl Doc {
             Command::Restore { peer, counter } => self.restore(&peer, counter),
             Command::Undo | Command::Redo | Command::BeginUndoGroup | Command::EndUndoGroup => {
                 self.undo.group_end();
-                self.grouped = false;
-                match cmd {
-                    Command::Undo => self.undo.undo().map(drop),
-                    Command::Redo => self.undo.redo().map(drop),
-                    Command::BeginUndoGroup => self.undo.group_start(),
-                    _ => Ok(()),
-                }?;
-                if matches!(cmd, Command::Undo | Command::Redo) {
-                    self.drop_doubles()?;
-                }
+                self.begun = false;
                 self.grouped = matches!(cmd, Command::BeginUndoGroup);
+                match cmd {
+                    Command::Undo => self.undo.undo(),
+                    Command::Redo => self.undo.redo(),
+                    _ => return Ok(vec![]),
+                }?;
+                self.register_images()?;
+                self.drop_doubles()?;
                 Ok(vec![])
             }
             Command::Duplicate { ids, by } => self.duplicate(&ids, by),
@@ -2171,6 +2177,7 @@ impl Doc {
             if changed && rounds < 8 {
                 rounds += 1;
                 done.clear();
+                placed.clear();
             }
             commit();
             self.purge();
@@ -2215,6 +2222,11 @@ impl Doc {
         l
     }
 
+    fn placed_by_layout(&self, id: TreeID) -> bool {
+        let parent = self.tree.parent(id).and_then(parent_node);
+        !self.layout(id).absolute && parent.is_some_and(|p| self.layout(p).axes().is_some())
+    }
+
     fn lay_out(&self, id: TreeID) -> Res<()> {
         let kids = self.children(id);
         for &c in &kids {
@@ -2233,7 +2245,8 @@ impl Doc {
         let Some((horizontal, pad)) = l.axes() else {
             return Ok(());
         };
-        let flow: Vec<TreeID> = kids.into_iter().filter(|&c| !self.layout(c).absolute).collect();
+        let (free, flow): (Vec<_>, Vec<_>) =
+            kids.into_iter().partition(|&c| self.layout(c).absolute);
         let mut fixed = Vec::new();
         for (a, side) in [(true, "width"), (false, "height")] {
             if l.size(a) == Size::Hug && flow.iter().all(|&c| self.layout(c).size(a) == Size::Fill)
@@ -2282,6 +2295,9 @@ impl Doc {
             let frame = unaxes([[m0, size[0]], [c0, size[1]]]);
             if apart(frame, old) {
                 self.set_frame(id, frame)?;
+                for &c in &free {
+                    self.lay_out(c)?;
+                }
             }
             let mut again = false;
             for (&c, [[a0, a], [b0, b]]) in flow.iter().zip(boxes) {
@@ -2289,10 +2305,8 @@ impl Doc {
                 let new = unaxes([[m0 + a0, a], [c0 + b0, b]]);
                 if apart(new, old) {
                     self.set_frame(c, new)?;
-                    if new[2..] != old[2..] {
-                        self.lay_out(c)?;
-                        again |= self.bounds(c)[2..] != new[2..];
-                    }
+                    self.lay_out(c)?;
+                    again |= self.bounds(c)[2..] != new[2..];
                 }
             }
             if !again {
@@ -2435,6 +2449,13 @@ impl Doc {
         }
     }
 
+    fn place(&self, id: TreeID, parent: TreeParentId, index: usize) -> Res<()> {
+        if self.tree.parent(id) != Some(parent) || self.index(id) != index {
+            self.tree.mov_to(id, parent, index)?;
+        }
+        Ok(())
+    }
+
     fn reparent(&self, ids: &[TreeID], to: TreeID, index: usize) -> Res<()> {
         let places = self.places();
         let back = geom::invert(self.turn(to));
@@ -2443,6 +2464,10 @@ impl Doc {
         for &id in ids {
             let p = self.tree.parent(id).and_then(parent_node).ok_or(Error::NoParent)?;
             let [x, y, w, h] = self.bounds(id);
+            if p == to {
+                moves.push((id, [x, y, w, h], num(&self.meta(id), "rotation")));
+                continue;
+            }
             let c = [x + w / 2.0, y + h / 2.0];
             let [sx, sy] = geom::apply(self.turn(p), c);
             let [nx, ny] = geom::apply(back, [sx + self.apart(&places, id, to), sy]);
@@ -2463,7 +2488,7 @@ impl Doc {
         }
         groups.sort_by_key(|&(g, _)| std::cmp::Reverse(self.depth(g)));
         for (i, (id, frame, r)) in moves.into_iter().enumerate() {
-            self.tree.mov_to(id, to, index + i)?;
+            self.place(id, to.into(), index + i)?;
             self.set_frame(id, frame)?;
             if r != num(&self.meta(id), "rotation") {
                 self.meta(id).insert("rotation", r)?;
@@ -2556,7 +2581,31 @@ impl Doc {
         Ok(t)
     }
 
-    fn refill(&self) -> Res<()> {
+    fn made(&self, cmd: &Command) -> usize {
+        let under = |ids: &[String]| {
+            let mut all = Vec::new();
+            ids.iter().flat_map(|id| self.node(id)).for_each(|n| self.walk(n, &mut all));
+            all.len()
+        };
+        match cmd {
+            Command::Paste { .. } => self.clipboard.iter().map(|c| c.0.size()).sum(),
+            Command::Duplicate { ids, .. } => under(ids),
+            Command::DuplicatePage { id } | Command::Override { id, .. } => {
+                under(std::slice::from_ref(id))
+            }
+            Command::AddMaster { .. } | Command::SetDocument(_) => {
+                (self.tree.roots().into_iter().filter(|&r| self.is_sheet(r)))
+                    .map(|r| under(&[r.to_string()]))
+                    .sum()
+            }
+            Command::TableInsert { id, .. } | Command::SplitCell { id } => (self.node(id).ok())
+                .and_then(|c| self.table(parent_node(self.tree.parent(c)?)?))
+                .map_or(0, |t| t.columns.len() * t.rows.len()),
+            _ => 0,
+        }
+    }
+
+    fn refill(&self, made: usize) -> Res<()> {
         let mut spares = self.spares.borrow_mut();
         if spares.is_none() {
             let trash = self.trash_root();
@@ -2571,12 +2620,12 @@ impl Doc {
             );
         }
         let spares = spares.as_mut().unwrap();
-        if spares.len() >= SPARES / 2 {
+        if spares.len() >= made + SPARES {
             return Ok(());
         }
         self.doc.set_next_commit_origin(LAYOUT_ORIGIN);
         let trash = self.trash()?;
-        while spares.len() < SPARES {
+        while spares.len() < made + 2 * SPARES {
             spares.push(self.tree.create(trash)?);
         }
         self.doc.commit();
@@ -2774,21 +2823,33 @@ impl Doc {
         Ok(())
     }
 
-    fn reframe(&self, id: &str, x: f64, y: f64, w: f64, h: f64, crop: bool) -> Res<Vec<String>> {
+    fn reframe(
+        &self,
+        id: &str,
+        mut x: f64,
+        mut y: f64,
+        w: f64,
+        h: f64,
+        crop: bool,
+    ) -> Res<Vec<String>> {
         let id = self.layer(id)?;
         check_frame([x, y, w, h])?;
+        if self.is_cell(id) {
+            return Ok(vec![]);
+        }
         let fills: Vec<Fill> = self.json(id, "fills");
         let cropped = crop && fills.iter().any(|f| f.kind == FillKind::Image);
         if cropped && (w <= 0.0 || h <= 0.0) {
             return Err(Error::CropToNothing);
         }
         let was = self.bounds(id);
-        let [.., ow, oh] = was;
+        let [ox, oy, ow, oh] = was;
+        if self.anchoring(id) == Some(Anchoring::Inline) || self.placed_by_layout(id) {
+            (x, y) = (ox, oy);
+        }
         self.unbind(id, |p| p == "w" && w != ow || p == "h" && h != oh)?;
         self.fix_size(id, [w != ow, h != oh])?;
-        if self.table(id).is_some() {
-            self.scale_table(id, w, h)?;
-        }
+        let [w, h] = self.scale_table(id, w, h)?.unwrap_or([w, h]);
         self.resize(id, [x, y, w, h], !crop)?;
         if cropped {
             let r = num(&self.meta(id), "rotation");
@@ -2850,7 +2911,7 @@ impl Doc {
 
     fn set_path(&self, id: &str, path: &[f32]) -> Res<Vec<String>> {
         let id = self.layer(id)?;
-        if !geom::valid(path) {
+        if self.kind(id) != Some(NodeKind::Shape) || !geom::valid(path) {
             return Err(Error::NotAPath);
         }
         check_frame(bounds(path).map(f64::from))?;
@@ -3037,7 +3098,7 @@ impl Doc {
         check_frame(bounds(path).map(f64::from))?;
         let m = self.meta(id);
         if self.kind(id) == Some(NodeKind::Text) {
-            m.delete("text")?;
+            clear(&m, "text")?;
             for k in STORY.into_iter().filter(|&k| k != "fills") {
                 m.delete(k)?;
             }
@@ -3048,7 +3109,7 @@ impl Doc {
         }
         m.insert("shape", "path")?;
         m.insert("rotation", 0.0)?;
-        m.delete("areas")?;
+        clear(&m, "areas")?;
         self.set(id, Props { path: Some(fit(path, [0.0, 0.0, 1.0, 1.0])), ..Props::default() })?;
         self.set_frame(id, bounds(path).map(f64::from))
     }
@@ -3104,7 +3165,7 @@ impl Doc {
             let parent = self.tree.parent(g).and_then(parent_node).ok_or(Error::NoParent)?;
             let kids = self.children(g);
             for &c in kids.iter().filter(|&&c| self.is_cell(c)) {
-                self.meta(c).delete(CELL)?;
+                clear(&self.meta(c), CELL)?;
             }
             self.reparent(&kids, parent, self.index(g))?;
             out.extend(kids.iter().map(std::string::ToString::to_string));
@@ -3183,7 +3244,8 @@ impl Doc {
 
     fn move_layers(&self, ids: &[String], parent: &str, index: usize) -> Res<Vec<String>> {
         let p = self.container(parent)?;
-        let ids = self.sorted_loose(ids)?;
+        let mut ids = self.sorted_loose(ids)?;
+        ids.retain(|&id| self.anchoring(id).is_none() || self.root(id) == self.root(p));
         let mut up = Some(p);
         while let Some(n) = up {
             if ids.contains(&n) {
@@ -3202,21 +3264,22 @@ impl Doc {
 
     fn order(&self, ids: &[String], to: Order) -> Res<Vec<String>> {
         let mut ids = self.sorted_loose(ids)?;
-        if matches!(to, Order::Forward | Order::Back) {
+        if matches!(to, Order::Forward | Order::Front) {
             ids.reverse();
         }
-        for &id in &ids {
+        for (k, &id) in ids.iter().enumerate() {
             let parent = self.tree.parent(id).ok_or(Error::NoParent)?;
+            let done = ids[..k].iter().filter(|&&o| self.tree.parent(o) == Some(parent)).count();
             let siblings = self.children(parent);
             let (i, n) = (self.index(id), siblings.len());
             let free = |j: usize| siblings.get(j).filter(|s| !ids.contains(s)).map_or(i, |_| j);
             let to = match to {
                 Order::Forward => free(i + 1),
                 Order::Backward => free(i.wrapping_sub(1)),
-                Order::Front => n - 1,
-                Order::Back => 0,
+                Order::Front => n - 1 - done,
+                Order::Back => done,
             };
-            self.tree.mov_to(id, parent, to)?;
+            self.place(id, parent, to)?;
         }
         Ok(vec![])
     }

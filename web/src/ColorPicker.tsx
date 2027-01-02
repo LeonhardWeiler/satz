@@ -230,11 +230,12 @@ export function Picker({
             variant="icon"
             label="Add to swatches"
             onClick={() => {
-              const name = { next: 'Swatch' }
-              const [swatch] = editor.apply({ type: 'addSwatch', name, color: withAlpha(process, 100), spot: false })
-              if (!swatch) return
-              onChange({ swatch, tint: 1, alpha: alpha(process) / 100 })
-              setTab('swatches')
+              editor.batch(() => {
+                const [swatch] = editor.apply({ type: 'addSwatch', name: { next: 'Swatch' }, color: withAlpha(process, 100), spot: false })
+                if (!swatch) return
+                onChange({ swatch, tint: 1, alpha: alpha(process) / 100 })
+                setTab('swatches')
+              })
             }}
             icon="plus"
           />

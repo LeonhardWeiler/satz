@@ -119,7 +119,8 @@ impl Doc {
         let mut layers = Vec::new();
         for id in ids {
             let n = self.layer(id)?;
-            if value(&self.meta(n), "locked").and_then(|v| v.into_bool().ok()) != Some(true) {
+            let locked = value(&self.meta(n), "locked").and_then(|v| v.into_bool().ok());
+            if locked != Some(true) && !self.is_cell(n) {
                 layers.push(n);
             }
         }
@@ -197,12 +198,12 @@ impl Doc {
         within(Some(gap), 0.0, MAX_LENGTH, "gap")?;
         let nodes = ids
             .iter()
-            .map(|id| Ok((self.layer(id)?, self.bounds(self.layer(id)?))))
+            .map(|id| self.layer(id).map(|n| (n, self.bounds(n))))
             .collect::<Res<Vec<_>>>()?;
         let k = usize::from(vertical);
         let mut at = nodes.first().map_or(0.0, |n| n.1[k]);
         let mut moves = Vec::new();
-        for (id, b) in nodes {
+        for (id, b) in nodes.into_iter().filter(|n| !self.is_cell(n.0)) {
             if b[k] != at {
                 let mut to = b;
                 to[k] = at;

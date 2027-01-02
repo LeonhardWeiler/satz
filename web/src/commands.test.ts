@@ -118,6 +118,22 @@ test('order, frame, auto layout and swatch commands change the selected layer', 
   expect(editor.selection).toEqual([])
 })
 
+test('grouping a text left empty selects nothing and a threaded text does not flatten', () => {
+  initSync({ module: readFileSync(new URL('engine/engine_bg.wasm', import.meta.url)) })
+  const editor = new Editor(Engine.blank(100, 100, 1, false))
+  const text = () => editor.apply({ type: 'create', parent: editor.pageId, kind: 'text', x: 0, y: 0, w: 30, h: 10 })[0]!
+  const empty = text()
+  editor.set({ selection: [empty], editing: { id: empty, anchor: 0, focus: 0 } })
+  ACTIONS.group.run(editor)
+  expect([editor.selection, editor.page.children]).toEqual([[], []])
+
+  const [from, to] = [text(), text()]
+  editor.set({ selection: [from] })
+  expect(ACTIONS.flatten.can!(editor)).toBe(true)
+  editor.apply({ type: 'thread', from, to })
+  expect(ACTIONS.flatten.can!(editor)).toBe(false)
+})
+
 test('custom shortcuts stored under a title move to the action id', async () => {
   const { byId } = await import('./keys')
   expect(byId({ 'Zoom to 100%': 'Ctrl 1', zoomIn: 'Ctrl =', Gone: 'X' })).toEqual({ zoomTo100: 'Ctrl 1', zoomIn: 'Ctrl =' })
@@ -142,7 +158,7 @@ test('dialogs, find and panels open through the editor without a mounted app', (
 })
 
 test('a panel sends only commands an action covers or that edit one item in it', () => {
-  const sent = /(?:apply|batch)\(\s*\[?\s*\{\s*type: '(\w+)'/g
+  const sent = /(?:apply|batch|wrap)\((?:editor, )?\s*\[?\s*\{\s*type: '(\w+)'/g
   const types = (files: string[]) => new Set(files.flatMap((f) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(sent)].map((m) => m[1]!)))
   const panels = Object.keys(import.meta.glob('./*.tsx'))
   const actions = types(['./commands.ts'])
@@ -160,6 +176,7 @@ test('a panel sends only commands an action covers or that edit one item in it',
     'duplicateVariable',
     'editText',
     'embed',
+    'fillArea',
     'fitImage',
     'format',
     'move',

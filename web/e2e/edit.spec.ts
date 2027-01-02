@@ -1,4 +1,4 @@
-import { expect, test, MM, drag, open, pixels, screen } from './util'
+import { expect, test, MM, drag, open, pixels, screen, steady } from './util'
 
 const lines = (n: number) => String(Math.round(((n * 16.452) / MM) * 100) / 100)
 
@@ -289,6 +289,7 @@ test('the bucket empties and fills the area under the pointer in the path itself
   await page.mouse.click(...(await screen(page, 100, 150)))
   await expect(items).toHaveCount(n)
   await expect(tools).toBeVisible()
+  expect(await steady(() => page.getByRole('status').allTextContents())).not.toContainEqual(expect.stringContaining('Could not'))
 })
 
 test('shift h and shift v flip the selection', async ({ page }) => {
