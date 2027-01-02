@@ -30,7 +30,7 @@ CI runs e2e in 12 shards (`SHARD=i/12`) that split the spec files of each browse
 A new rule is only added once a fault put in the app breaks it.
 `./check every` tries every command with every kind of value on 3 documents and every pair of commands, and `./check rules every` every action in every
 state of the interface; both end when nothing is left, after hours of one core. `PART=1/12` takes a share, `DOC=poster` one document, `ONLY="set.wrap move"` some commands;
-`./check rules every` goes on where it was stopped when `TRACES` names the same folder, `./check rules every replay FILE` tries a fault's trace again. What needs 3 or more particular steps in a row is left to the random runs.
+`./check rules every` goes on where it was stopped (`MINUTES=300` stops it) when `TRACES` names the same folder, `./check rules every replay FILE` tries a fault's trace again. What needs 3 or more particular steps in a row is left to the random runs.
 All of it runs nightly on the last green build of `main` and files what it finds.
 `SATZ_WRITE_FIXTURES=1 cargo test fixture` writes the generated files in `web/src`
 (`types.ts`, `testdata`, `unicode-names.txt`); `cargo test` fails when one is stale.

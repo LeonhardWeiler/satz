@@ -24,7 +24,7 @@ const keys = [...readFileSync('src/commands.ts', 'utf8').matchAll(/keys: '([^']+
   )
 
 const replay = process.argv[2] === 'replay' ? (JSON.parse(readFileSync(process.argv[3]!, 'utf8')) as Todo[]) : undefined
-const limit = Number(process.env.LIMIT ?? Infinity)
+const end = Date.now() + Number(process.env.MINUTES ?? Infinity) * 60_000
 const count = replay ? 1 : Number(process.env.WORKERS ?? Math.max(1, Math.min(Math.floor(availableParallelism() / 2), Math.floor(freemem() / 1e9))))
 const traces = process.env.TRACES ?? mkdtempSync(join(tmpdir(), 'satz-every-'))
 mkdirSync(traces, { recursive: true })
@@ -63,6 +63,7 @@ const save = () => {
       at: [...at].map(([state, todo]) => [state, some(todo.keys())]),
       edges: [...edges].map(([state, to]) => [state, [...to].flatMap(([pair, next]) => (ids.has(pair) ? [[ids.get(pair), next]] : []))]),
       ways: [...to].map(([way, pairs]) => [some(pairs), some(way.map((t) => t.pair))]),
+      tries: [...tries],
       faults: [...faults],
       steps,
     }),
@@ -70,7 +71,17 @@ const save = () => {
   renameSync(`${saved}.new`, saved)
 }
 if (!replay && existsSync(saved)) {
-  type Saved = { todos: Todo[]; done: number[]; hidden: number[]; at: [string, number[]][]; edges: [string, [number, string][]][]; ways: [number[], number[]][]; faults: [string, { fault: string; trace: string; path: string[] }][]; steps: number }
+  type Saved = {
+    todos: Todo[]
+    done: number[]
+    hidden: number[]
+    at: [string, number[]][]
+    edges: [string, [number, string][]][]
+    ways: [number[], number[]][]
+    tries?: [string, number][]
+    faults: [string, { fault: string; trace: string; path: string[] }][]
+    steps: number
+  }
   const s = JSON.parse(readFileSync(saved, 'utf8')) as Saved
   const todo = (i: number) => s.todos[i]!
   for (const i of s.done) done.add(todo(i).pair)
@@ -81,6 +92,7 @@ if (!replay && existsSync(saved)) {
     const way = ids.map(todo)
     for (const i of to) ways.set(todo(i).pair, way)
   }
+  for (const t of s.tries ?? []) tries.set(...t)
   for (const f of s.faults) faults.set(...f)
   steps = s.steps
 }
@@ -166,7 +178,7 @@ async function walk(way: Todo[]) {
   let goal: { state: string; path: string[] } | undefined
   let last: { state: string; pair: string } | undefined
   try {
-    while (path.length < way.length + WALK && steps < limit) {
+    while (path.length < way.length + WALK && Date.now() < end) {
       const { state, todo } = await within(page.evaluate((keys) => every.survey(keys), keys))
       const known = at.get(state) ?? new Map<string, Todo>()
       at.set(state, known)
@@ -244,7 +256,7 @@ const clock = setInterval(() => {
 }, 30_000)
 const running = new Set<Promise<void>>()
 for (let started = 0; ; started++) {
-  const way = steps >= limit || running.size === count ? undefined : started < count ? (replay ?? []) : replay ? undefined : farther()
+  const way = Date.now() >= end || running.size === count ? undefined : started < count ? (replay ?? []) : replay ? undefined : farther()
   if (way) {
     const walking = walk(way).finally(() => running.delete(walking))
     running.add(walking)
