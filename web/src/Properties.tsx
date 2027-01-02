@@ -7,7 +7,7 @@ import { bounds, ends, MM, scopeOf, useEditor, type Editor } from './editor'
 import { Icon, KindIcon } from './icons'
 import { ColorModeSelect, FORMATS, GridFields, ORIENTATIONS, formatOf } from './Start'
 import { canLink, pickProfile } from './file'
-import { length, setSettings, useSettings } from './settings'
+import { MAX_LENGTH, length, setSettings, useSettings } from './settings'
 import type { Bindable as Prop, Blend, Constraint, Command, DateFormat, Grid, LineStyle, Node, Page, Props, Section as Numbers, Anchoring, TextNode, Wrap } from './model'
 import { isOpen, pageName, radiusOf, rounded } from './model'
 import { MAX_PAGE } from './types'
@@ -115,11 +115,12 @@ export function Properties({ editor }: { editor: Editor }) {
   }
   const frame = (key: 'x' | 'y' | 'w' | 'h') => (v: number) => {
     const b = bounds(nodes)
-    const by = nodes.every((n) => n.keepRatio) && (key === 'w' || key === 'h') && b[key] ? v / b[key] : 1
-    const t = { x: b.x, y: b.y, w: b.w * by, h: b.h * by, [key]: v }
+    const linked = nodes.every((n) => n.keepRatio) && (key === 'w' || key === 'h') && b[key]
+    const by = linked ? Math.min(v / linked, MAX_LENGTH / Math.max(b.w, b.h)) : 1
+    const t = { x: b.x, y: b.y, w: b.w * by, h: b.h * by, ...(!linked && { [key]: v }) }
     const sx = b.w ? t.w / b.w : 1
     const sy = b.h ? t.h / b.h : 1
-    each((n) => ({ type: 'setFrame', id: n.id, x: t.x + (n.x - b.x) * sx, y: t.y + (n.y - b.y) * sy, w: b.w ? n.w * sx : t.w, h: b.h ? n.h * sy : t.h }))
+    each((n) => ({ type: 'setFrame', id: n.id, x: t.x + (n.x - b.x) * sx, y: t.y + (n.y - b.y) * sy, w: Math.min(MAX_LENGTH, b.w ? n.w * sx : t.w), h: Math.min(MAX_LENGTH, b.h ? n.h * sy : t.h) }))
   }
 
   const one = nodes.length === 1 ? nodes[0] : undefined
