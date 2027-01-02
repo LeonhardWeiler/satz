@@ -4,7 +4,7 @@ const red = (width: number, height: number) => png('red.png', width, height, () 
 
 const isRed = ([r, g, b]: RGB) => r > 240 && g < 15 && b < 15
 
-test('a placed image draws at 300 ppi, preflight reports it enlarged, and it stays after a reload', async ({ page }) => {
+test('a placed image draws at 300 ppi, preflight reports it enlarged, and it stays after a look at the projects and a reload', async ({ page }) => {
   await open(page)
   await place(page, red(600, 300))
   const layers = page.getByRole('tree', { name: 'Layers' })
@@ -16,6 +16,12 @@ test('a placed image draws at 300 ppi, preflight reports it enlarged, and it sta
   await expect(width).toHaveValue('50.8')
   const middle = await screen(page, 148 / 2, 210 / 2)
   expect((await colors(page, [middle])).map(isRed)).toEqual([true])
+
+  await page.getByRole('button', { name: 'Projects' }).click()
+  const projects = page.getByRole('dialog', { name: 'Projects' })
+  await expect(projects.getByRole('list', { name: 'Examples' }).locator('img')).toHaveCount(3)
+  await projects.press('Escape')
+  await expect(projects).toBeHidden()
 
   await width.fill('101.6')
   await width.press('Enter')

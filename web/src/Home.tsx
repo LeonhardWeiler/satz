@@ -39,16 +39,13 @@ export function Home({ editor, onNew, children }: { editor: Editor; onNew: () =>
     void evictable().then(setAtRisk, console.error)
     void Promise.all(
       EXAMPLES.map(async ([, , url]) => {
-        const e = url ? new Engine() : Engine.sample()
+        const e = url ? Engine.open(new Uint8Array(await (await fetch(url)).arrayBuffer())) : Engine.sample()
         try {
-          if (url) e.load(new Uint8Array(await (await fetch(url)).arrayBuffer()), [])
           return cover(e, JSON.parse(e.snapshot()) as Snapshot)
-        } catch {
-          return undefined
         } finally {
           e.free()
         }
-      }),
+      }).map((cover) => cover.catch(() => undefined)),
     ).then(setThumbs)
   }, [])
 
