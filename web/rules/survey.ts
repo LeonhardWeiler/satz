@@ -19,11 +19,14 @@ let rest: { project: string | null; was: string; inert: boolean } | null = null
 let told: unknown
 
 const plain = (text: string) =>
-  text
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[\d.,]*\d/g, '#')
+  [
+    ...text
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[\d.,]*\d/g, '#'),
+  ]
     .slice(0, 48)
+    .join('')
 const nameOf = (el: Element) => plain([el.ariaLabel, el instanceof HTMLInputElement && el.labels?.[0]?.textContent, (el as HTMLElement).title, el.textContent].find((t): t is string => !!t) ?? '')
 
 function kindOf(e: Editor, n: Node) {

@@ -243,7 +243,7 @@ async function walk(way: Todo[]) {
 const left = () => [...at].flatMap(([state, todo]) => [...todo.keys()].filter((p) => !done.has(p)).map((p) => `${state} :: ${p}`))
 const began = Date.now()
 const unreached = () => [...new Set(left().map((l) => l.split(' :: ')[1]!))]
-const told = ([id, { fault, trace, path }]: [string, { fault: string; trace: string; path: string[] }]) => `${id}\n  ${fault.slice(0, 500)}\n  replay ${basename(trace)}\n  ${path.join('\n  ')}`
+const told = ([id, { fault, trace, path }]: [string, { fault: string; trace: string; path: string[] }]) => `${id}\n  ${[...fault].slice(0, 500).join('')}\n  replay ${basename(trace)}\n  ${path.join('\n  ')}`
 const report = () => {
   const broken: Record<string, string> = {}
   for (const f of faults) broken[f[0].split(':')[0]!] ??= told(f)
