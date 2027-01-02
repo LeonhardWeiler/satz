@@ -228,6 +228,9 @@ test('hyphenation is switched per paragraph with its language', async ({ page })
   await page.keyboard.press('Control+z')
   await expect(hyphenate).toBeChecked()
   await expect(lang).toHaveText('LanguageGerman')
+  const patterns = page.waitForResponse(/\/it-[^/]*\.bin$/)
+  await choose(lang, 'Italian')
+  expect((await patterns).ok()).toBe(true)
 })
 
 test('insets, columns, vertical alignment, baseline grid, max lines, trim and whole point baselines are set in the text frame section', async ({ page }) => {

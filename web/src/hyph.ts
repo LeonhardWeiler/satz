@@ -1,6 +1,6 @@
 import type { Lang } from './types'
 
-const urls = import.meta.glob<string>('./hyph/*.bin', { query: '?url', import: 'default', eager: true })
+const urls = import.meta.glob<string>('./hyph/*.bin', { query: '?url&no-inline', import: 'default', eager: true })
 const loading = new Map<Lang, Promise<Uint8Array>>()
 
 const fetched = (lang: Lang) =>
