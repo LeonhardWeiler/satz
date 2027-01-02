@@ -75,7 +75,7 @@ type Drag =
   | { kind: 'pen'; start: Point }
   | { kind: 'knot'; start: Point; cs: Contour[]; at: At[]; part: 'point' | 'in' | 'out' }
   | { kind: 'text' }
-  | { kind: 'swap'; id: string; at: Point }
+  | { kind: 'swap'; id: string; start: Point; at: Point }
   | { kind: 'image'; start: Point; node: Node; turn: number }
   | { kind: 'guide'; axis: 'x' | 'y'; id: string; dx: number; index: number; grouped: boolean }
 
@@ -973,7 +973,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       }
       const centre = swaps().find((s) => Math.hypot(s.x - p.x, s.y - p.y) * view.zoom <= HANDLE)
       if (centre) {
-        drag = { kind: 'swap', id: centre.id, at: p }
+        drag = { kind: 'swap', id: centre.id, start: p, at: p }
         return
       }
       const handle = handleUnder(e)
@@ -1253,8 +1253,8 @@ export function Canvas({ editor }: { editor: Editor }) {
         if (n?.kind === 'text') editor.set({ editing: { id: n.id, anchor: 0, focus: editor.storyOf(n).text.length } })
       }
       if (drag?.kind === 'swap') {
-        const { id, at } = drag
-        const to = swaps().find((s) => s.id !== id && at.x >= s.box.x && at.x <= s.box.x + s.box.w && at.y >= s.box.y && at.y <= s.box.y + s.box.h)
+        const { id, start, at } = drag
+        const to = Math.hypot(at.x - start.x, at.y - start.y) * view.zoom > DRAG && swaps().find((s) => s.id !== id && at.x >= s.box.x && at.x <= s.box.x + s.box.w && at.y >= s.box.y && at.y <= s.box.y + s.box.h)
         if (to) swap(id, to.id)
       }
       if (drag?.kind === 'move' && drag.flow && drag.to) {
