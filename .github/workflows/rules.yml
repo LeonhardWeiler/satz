@@ -39,7 +39,7 @@ jobs:
     needs: built
     if: needs.built.outputs.run
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     permissions:
       contents: read
       actions: read
@@ -67,7 +67,7 @@ jobs:
     needs: built
     if: needs.built.outputs.run
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:

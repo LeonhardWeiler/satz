@@ -329,19 +329,21 @@ impl Doc {
         Ok(rows)
     }
 
-    pub(super) fn scale_table(&self, id: TreeID, w: f64, h: f64) -> Res<()> {
+    pub(super) fn scale_table(&self, id: TreeID, w: f64, h: f64) -> Res<Option<[f64; 2]>> {
         let Some(mut t) = self.table(id) else {
-            return Ok(());
+            return Ok(None);
         };
         let rows = self.row_heights(id, &t)?;
-        let sh: f64 = rows.iter().sum();
-        if w > 0.0 {
+        let [sw, sh] = [&t.columns, &rows].map(|v| v.iter().sum::<f64>());
+        if w > 0.0 && (w - sw).abs() > 1e-9 {
             widen(&mut t.columns, w);
         }
-        if h > 0.0 && sh > 0.0 {
+        if h > 0.0 && sh > 0.0 && (h - sh).abs() > 1e-9 {
             t.rows = rows.iter().map(|r| r * h / sh).collect();
         }
-        self.meta(id).insert(TABLE, loro(&t)?).map_err(err)
+        self.meta(id).insert(TABLE, loro(&t)?)?;
+        let rows = self.row_heights(id, &t)?;
+        Ok(Some([t.columns, rows].map(|v| v.iter().sum())))
     }
 
     pub(super) fn table_width(&self, id: TreeID, w: f64) -> Res<f64> {
@@ -396,6 +398,19 @@ mod tests {
         let t = d.table(n).unwrap();
         let (c, _) = d.cells(n, &t).into_iter().find(|c| c.1[..2] == at).unwrap();
         c.to_string()
+    }
+
+    #[test]
+    fn a_table_given_the_size_it_has_takes_no_undo_step() {
+        let (mut d, p) = empty();
+        let t = create(&mut d, &p, NewKind::Table, [0.0, 0.0, 200.0, 60.0]);
+        let n = d.node(&t).unwrap();
+        set_frame(&mut d, &t, [12.0, 12.0, 12.0, 12.0]);
+        let (steps, was) = (d.undo.undo_count(), d.bounds(n));
+        for [w, h] in [[12.0, 12.0], [0.0, 12.0], [was[2], was[3]]] {
+            set_frame(&mut d, &t, [12.0, 12.0, w, h]);
+            assert_eq!((d.undo.undo_count(), d.bounds(n)), (steps, was), "{w} {h}");
+        }
     }
 
     #[test]

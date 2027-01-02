@@ -2849,9 +2849,7 @@ impl Doc {
         }
         self.unbind(id, |p| p == "w" && w != ow || p == "h" && h != oh)?;
         self.fix_size(id, [w != ow, h != oh])?;
-        if self.table(id).is_some() {
-            self.scale_table(id, w, h)?;
-        }
+        let [w, h] = self.scale_table(id, w, h)?.unwrap_or([w, h]);
         self.resize(id, [x, y, w, h], !crop)?;
         if cropped {
             let r = num(&self.meta(id), "rotation");
@@ -2913,7 +2911,7 @@ impl Doc {
 
     fn set_path(&self, id: &str, path: &[f32]) -> Res<Vec<String>> {
         let id = self.layer(id)?;
-        if !geom::valid(path) {
+        if self.kind(id) != Some(NodeKind::Shape) || !geom::valid(path) {
             return Err(Error::NotAPath);
         }
         check_frame(bounds(path).map(f64::from))?;

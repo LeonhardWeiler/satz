@@ -1248,6 +1248,10 @@ fn a_command_that_fails_leaves_the_document_as_it_was() {
         (path(vec![MOVE, f32::NAN, 0.0]), Error::NotAPath),
         (path(vec![MOVE, 0.0]), Error::NotAPath),
         (
+            Command::SetPath { id: t.clone(), path: vec![MOVE, 0.0, 0.0, LINE, 9.0, 9.0] },
+            Error::NotAPath,
+        ),
+        (
             Command::SetDocument(Settings {
                 raster_ppi: Some(5000.0),
                 facing_pages: Some(true),
