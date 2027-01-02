@@ -1,5 +1,5 @@
 import { chromium, type Page } from '@playwright/test'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { availableParallelism, freemem, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { build, preview } from 'vite'
@@ -46,6 +46,39 @@ const ways = new Map<string, Todo[]>()
 const tries = new Map<string, number>()
 const faults = new Map<string, { fault: string; trace: string; path: string[] }>()
 let steps = 0
+
+const saved = join(traces, 'state.json')
+const save = () => {
+  const all = new Map([...at.values()].flatMap((todo) => [...todo]))
+  const ids = new Map([...all.keys()].map((pair, i) => [pair, i]))
+  const some = (pairs: Iterable<string>) => [...pairs].flatMap((p) => ids.get(p) ?? [])
+  writeFileSync(
+    `${saved}.new`,
+    JSON.stringify({
+      todos: [...all.values()],
+      done: some(done),
+      hidden: some(hidden),
+      at: [...at].map(([state, todo]) => [state, some(todo.keys())]),
+      edges: [...edges].map(([state, to]) => [state, [...to].flatMap(([pair, next]) => (ids.has(pair) ? [[ids.get(pair), next]] : []))]),
+      ways: [...ways].map(([state, way]) => [state, some(way.map((t) => t.pair))]),
+      faults: [...faults],
+      steps,
+    }),
+  )
+  renameSync(`${saved}.new`, saved)
+}
+if (!replay && existsSync(saved)) {
+  type Saved = { todos: Todo[]; done: number[]; hidden: number[]; at: [string, number[]][]; edges: [string, [number, string][]][]; ways: [string, number[]][]; faults: [string, { fault: string; trace: string; path: string[] }][]; steps: number }
+  const s = JSON.parse(readFileSync(saved, 'utf8')) as Saved
+  const todo = (i: number) => s.todos[i]!
+  for (const i of s.done) done.add(todo(i).pair)
+  for (const i of s.hidden) hidden.add(todo(i).pair)
+  for (const [state, all] of s.at) at.set(state, new Map(all.map((i) => [todo(i).pair, todo(i)])))
+  for (const [state, to] of s.edges) edges.set(state, new Map(to.map(([i, next]) => [todo(i).pair, next])))
+  for (const [state, way] of s.ways) ways.set(state, way.map(todo))
+  for (const f of s.faults) faults.set(...f)
+  steps = s.steps
+}
 
 const open = (state: string) => [...(at.get(state)?.values() ?? [])].find((t) => !done.has(t.pair) && !taken.has(t.pair))
 const tried = (key: string) => (tries.get(key) ?? 0) >= TRIES
@@ -197,7 +230,10 @@ const report = () => {
   writeFileSync(join(traces, 'report.json'), JSON.stringify({ broken, faults: Object.fromEntries(faults), unreached: unreached(), hidden: [...hidden], states: [...at.keys()] }, null, 1))
   console.log(`${Math.round((Date.now() - began) / 1000)} s: ${done.size} tried in ${at.size} states, ${unreached().length} open, ${faults.size} faults, ${steps} steps`)
 }
-const clock = setInterval(report, 30_000)
+const clock = setInterval(() => {
+  report()
+  if (!replay) save()
+}, 30_000)
 const running = new Set<Promise<void>>()
 for (let started = 0; ; started++) {
   const way = steps >= limit || running.size === count ? undefined : started < count ? (replay ?? []) : replay ? undefined : farther()
@@ -211,6 +247,7 @@ clearInterval(clock)
 await browser.close()
 await server.close()
 report()
+if (!replay) save()
 for (const f of faults) console.log(`\nbroken: ${told(f)}`)
 console.log(`\n${unreached().length} seen but not reached again, ${hidden.size} covered, all in ${traces}/report.json`)
 process.exitCode = faults.size ? 1 : 0

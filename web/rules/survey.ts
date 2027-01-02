@@ -211,13 +211,16 @@ export async function verdict(act: Act) {
     const is = doc(e)
     if (same) judge(act.how === 'key' ? 'modal' : (act.how as 'escape'), differ(was, is))
     else if (is !== was && resting(e) && !typing() && !modal() && !e.snapshot.canRedo) {
-      const history = (shift: boolean) => press('z', { code: 'KeyZ', ctrl: true, shift, on: document.body })
-      history(false)
-      await until(() => quiet(e), 300)
-      if (!modal()) {
-        if (act.how !== 'double' || e.vector?.mode !== 'fill') judge('step', differ(was, doc(e)))
-        history(true)
+      const history = async (shift: boolean) => {
+        press('z', { code: 'KeyZ', ctrl: true, shift, on: document.body })
         await until(() => quiet(e), 300)
+      }
+      await history(false)
+      const clicks = act.how === 'double' && !modal() && differ(was, doc(e)) ? 2 : 1
+      if (clicks === 2) await history(false)
+      if (!modal()) {
+        judge('step', differ(was, doc(e)))
+        for (let i = 0; i < clicks; i++) await history(true)
         if (!modal()) judge('undo', differ(is, doc(e)))
       }
     }
