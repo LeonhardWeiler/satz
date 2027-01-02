@@ -877,16 +877,22 @@ impl Doc {
     }
 
     pub(super) fn set_text(&self, id: &str, text: &str) -> Res<Vec<String>> {
-        self.text(self.node(id)?)?
-            .update(text, UpdateOptions::default())
-            .map_err(|e| err(format!("{e:?}")))?;
+        let n = self.story(self.node(id)?);
+        let t = self.text(n)?;
+        if !self.is_toc(n) {
+            t.update(text, UpdateOptions::default()).map_err(|e| err(format!("{e:?}")))?;
+        }
         Ok(vec![])
     }
 
     pub(super) fn edit_text(&self, id: &str, range: [usize; 2], text: &str) -> Res<Vec<String>> {
         let [a, b] = range;
-        let t = self.text(self.node(id)?)?;
+        let n = self.story(self.node(id)?);
+        let t = self.text(n)?;
         check_range(&t, range)?;
+        if self.is_toc(n) {
+            return Ok(vec![]);
+        }
         if b > a {
             t.delete_utf16(a, b - a)?;
         }

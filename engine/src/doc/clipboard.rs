@@ -325,10 +325,10 @@ impl Doc {
         let runs = runs.into_iter().map(|r| self.adopt(r)).collect::<Res<Vec<_>>>()?;
         let text: String = runs.iter().map(|r| &*r.0).collect();
         self.edit_text(id, [a, b], &text)?;
-        if text.is_empty() {
+        let head = self.story(self.node(id)?);
+        if text.is_empty() || self.is_toc(head) {
             return Ok(());
         }
-        let head = self.story(self.node(id)?);
         let id = &head.to_string();
         let t = self.text(head)?;
         let end = a + text.encode_utf16().count();

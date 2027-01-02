@@ -61,7 +61,7 @@ impl Doc {
         tocs
     }
 
-    fn is_toc(&self, n: TreeID) -> bool {
+    pub(super) fn is_toc(&self, n: TreeID) -> bool {
         self.on_sheet(n) && self.prev_of(n).is_none() && value(&self.meta(n), TOC).is_some()
     }
 
@@ -194,6 +194,12 @@ mod tests {
             toc_of(&d),
             ("Intro\t1\nDetail\t1\nSecond\t2".into(), vec![h1.clone(), h2.clone()])
         );
+        let was = (d.undo.undo_count(), toc_of(&d));
+        set_text(&mut d, &toc, "a");
+        d.apply(Command::EditText { id: toc.clone(), range: [0, 2], text: "a".into() }).unwrap();
+        let runs = d.copy_text(&a, [0, 5]).unwrap();
+        d.apply(Command::PasteText { id: toc.clone(), range: [0, 2], runs }).unwrap();
+        assert_eq!((d.undo.undo_count(), toc_of(&d)), was);
         let s = d.flows()[&d.node(&toc).unwrap()].story.spans.clone();
         let t = s.iter().find(|s| s.attrs.indent_left == LEVEL).unwrap();
         assert_eq!((t.len, t.attrs.tabs[0].at), (9, 200.0));
