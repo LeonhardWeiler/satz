@@ -2459,7 +2459,31 @@ fn a_layout_past_the_size_limit_stays_usable() {
         let v = variable(d, &c, "Big", Value::Number(100_000.0)).unwrap();
         bind(d, &r, prop, Some(&v)).unwrap();
     };
-    let cases: [Case; 8] = [
+    let pushed = |d: &mut Doc, far: String| {
+        let p = page(d).id.clone();
+        let [near, edge] =
+            [-30.0, -20.0].map(|x| create(d, &p, NewKind::Rect, [x, 0.0, 10.0, 10.0]));
+        d.apply(Command::AutoLayout { ids: vec![near.clone(), edge, far] }).unwrap();
+        set_frame(d, &near, [-30.0, 0.0, 60.0, 10.0]);
+        set_frame(d, &near, [-30.0, 0.0, 20.0, 10.0]);
+    };
+    let cases: [Case; 10] = [
+        ("pushed auto layout", &|d| {
+            let p = page(d).id.clone();
+            let ids = [0.0, 50_000.0, 50_010.0].map(|x| {
+                let w = if x == 0.0 { 50_000.0 } else { 10.0 };
+                create(d, &p, NewKind::Rect, [x, 0.0, w, 10.0])
+            });
+            let row = d.apply(Command::AutoLayout { ids: ids.to_vec() }).unwrap().remove(0);
+            set_frame(d, &ids[1], [50_000.0, 0.0, 50_000.0, 10.0]);
+            pushed(d, row);
+        }),
+        ("pushed table", &|d| {
+            let p = page(d).id.clone();
+            let t = create(d, &p, NewKind::Table, [20.0, 0.0, 50_000.0, 60.0]);
+            set_frame(d, &t, [20.0, 0.0, 56_690.0, 60.0]);
+            pushed(d, t);
+        }),
         ("wide text", &|d| drop(hug(d, &"wide ".repeat(2520)))),
         ("tall text", &|d| drop(hug(d, &"tall\n".repeat(5000)))),
         ("anchored layer", &|d| {
@@ -2496,6 +2520,11 @@ fn a_layout_past_the_size_limit_stays_usable() {
     for (name, run) in cases {
         let (mut d, p) = empty();
         run(&mut d);
+        assert_eq!(
+            Doc::load(&d.save()).unwrap().build_snapshot().pages,
+            d.build_snapshot().pages,
+            "{name}"
+        );
         create(&mut d, &p, NewKind::Rect, [0.0, 0.0, 10.0, 10.0]);
         let kept = page(&d).children.len();
         d.apply(Command::Undo).unwrap();

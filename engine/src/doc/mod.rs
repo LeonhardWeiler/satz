@@ -2305,10 +2305,8 @@ impl Doc {
                 let new = unaxes([[m0 + a0, a], [c0 + b0, b]]);
                 if apart(new, old) {
                     self.set_frame(c, new)?;
-                    if new[2..] != old[2..] {
-                        self.lay_out(c)?;
-                        again |= self.bounds(c)[2..] != new[2..];
-                    }
+                    self.lay_out(c)?;
+                    again |= self.bounds(c)[2..] != new[2..];
                 }
             }
             if !again {
